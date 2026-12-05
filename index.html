@@ -2,10 +2,13 @@
 <html lang="en" class="dark">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-    <title>BlurBubble — Tactical Privacy Shield & Signal Manager</title>
-    <meta name="description" content="Decentralized privacy shield and RFC-9402 compliance manager defending against unauthorized AI recordings, biometric facial scans, and audio surveillance." />
-    
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <title>BlurBubble — Privacy Shield &amp; Opt-Out Signal Manager</title>
+    <meta name="description" content="Interactive universal privacy-protection and opt-out signal manager. Protect your face, devices, valuables, art, and intellectual property from unwanted AI recordings and smart camera scans." />
+    <meta property="og:title" content="BlurBubble — Privacy Shield &amp; Opt-Out Signal Manager" />
+    <meta property="og:description" content="Interactive universal privacy-protection and opt-out signal manager. Protect your face, devices, valuables, art, and intellectual property from unwanted AI recordings and smart camera scans." />
+    <meta property="og:type" content="website" />
+
     <!-- PWA & Mobile Web App Meta Tags -->
     <meta name="theme-color" content="#020617" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
@@ -13,24 +16,14 @@
     <meta name="apple-mobile-web-app-title" content="BlurBubble" />
     <meta name="application-name" content="BlurBubble" />
     <meta name="format-detection" content="telephone=no" />
-    
-    <!-- Web App Manifest -->
+
+    <!-- Icons & Web App Manifest -->
+    <link rel="icon" type="image/svg+xml" href="/icon.svg" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
     <link rel="manifest" href="/manifest.webmanifest" />
   </head>
   <body class="bg-slate-950 text-slate-100 selection:bg-emerald-500/30 selection:text-emerald-300">
     <div id="root"></div>
     <script type="module" src="/src/main.tsx"></script>
-    <script>
-      if ('serviceWorker' in navigator) {
-        try {
-          navigator.serviceWorker.getRegistrations().then(function(registrations) {
-            for (var registration of registrations) {
-              registration.unregister();
-            }
-          }).catch(function() {});
-        } catch (e) {}
-      }
-    </script>
   </body>
 </html>
-

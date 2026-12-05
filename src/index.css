@@ -1,11 +1,13 @@
 @import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700&display=swap');
 @import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
 
 @theme {
   --font-sans: "Plus Jakarta Sans", "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
   --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
   
   --color-brand-emerald: #10b981;
+  --color-slate-750: #293548;
   --color-slate-850: #1e293b;
 }
 
@@ -85,7 +87,7 @@ input:focus, select:focus, textarea:focus {
 /* Header & Footer Panels */
 .theme-visibility header,
 .theme-visibility footer,
-.theme-visibility header bg-slate-950,
+.theme-visibility header .bg-slate-950,
 .theme-visibility .bg-slate-950\/80,
 .theme-visibility .bg-slate-950\/90,
 .theme-visibility .bg-slate-950\/95,
@@ -137,16 +139,35 @@ input:focus, select:focus, textarea:focus {
   color: #52525b !important;
 }
 
-/* Global Border overrides */
-.theme-visibility *,
+/* Neutral slate border overrides (preserve semantic emerald/rose/amber/cyan/blue borders) */
+.theme-visibility .border-slate-950,
 .theme-visibility .border-slate-900,
+.theme-visibility .border-slate-900\/60,
 .theme-visibility .border-slate-850,
+.theme-visibility .border-slate-850\/60,
 .theme-visibility .border-slate-800,
 .theme-visibility .border-slate-800\/80,
 .theme-visibility .border-slate-750,
 .theme-visibility .border-slate-700,
 .theme-visibility .border-slate-700\/60 {
   border-color: #cbd5e1 !important;
+}
+
+.theme-visibility [class*="border-emerald"] {
+  border-color: #10b981 !important;
+}
+.theme-visibility [class*="border-rose"],
+.theme-visibility [class*="border-red"] {
+  border-color: #f43f5e !important;
+}
+.theme-visibility [class*="border-amber"] {
+  border-color: #f59e0b !important;
+}
+.theme-visibility [class*="border-cyan"] {
+  border-color: #06b6d4 !important;
+}
+.theme-visibility [class*="border-blue"] {
+  border-color: #3b82f6 !important;
 }
 
 /* Text color high-contrast overrides */

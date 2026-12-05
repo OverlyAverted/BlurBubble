@@ -96,10 +96,12 @@ BlurBubble is designed to run on off-the-shelf, open hardware and existing consu
 ## 💻 The Tech Stack
 
 This learning project utilizes a modern, highly optimized full-stack developer architecture:
-*   **Frontend Library**: React 19 (fully responsive layout, custom hooks, and isolated state structures)
-*   **Styling**: Tailwind CSS v4 (incorporating our deep, high-contrast Slate-Cyberpunk theme, custom container borders, and emerald glows)
+*   **Frontend Library**: React 19 with `React.lazy()` route/modal code splitting and isolated memoized timers (`LiveStatusClock`, `ShieldUptimeTimer`)
+*   **Styling**: Tailwind CSS v4 with `@custom-variant dark`, custom design tokens (`--color-slate-750`), and semantic `.theme-visibility` light-mode rules
 *   **Animations & State Transitions**: Framer Motion (`motion/react`) simulating physical hardware switches and alert ripples
-*   **DSP Engine**: Web Audio API (for dynamic multi-frequency sound scramblers and visual spectrum analyzers)
+*   **PWA & Offline Support**: `vite-plugin-pwa` + Workbox (`sw.js`) precaching, Web App Manifest (`/manifest.webmanifest`), and `usePWAInstall` install flow
+*   **DSP & Crypto Engine**: Web Audio API synthesis + Web Crypto (`SubtleCrypto`) ECDSA P-256 digital signatures with live verification
+*   **Optional AI Backend Proxy**: Express (`server.ts`) + `@google/genai` (`gemini-4-hydrogen`) server-side proxy with per-IP rate limiting and strict payload validation
 *   **Icons**: Exclusively imported from `lucide-react`
 *   **Build & Compiling**: Vite & ESBuild for optimal tree-shaking, fast module bundling, and zero-latency preview refreshes
 
@@ -124,9 +126,9 @@ For technology giants or hardware OEMs (e.g. Apple, Meta, Google, GoPro) who wis
 ## 🛡️ No Sensitive Data & Safe for GitHub
 
 If you are a developer looking at this repo, or if you are preparing to share this fork publicly:
-1. **NO API Keys or Secrets**: This repository is a 100% serverless, client-side simulation. There are no Google, AWS, Firebase, or Meta credentials, keys, or private system keys stored in the files.
+1. **NO Hardcoded API Keys or Secrets**: Core shield, beacon, passport, and simulation workflows run 100% locally in the browser with zero backend dependencies. Optional AI features proxy requests through `server.ts` using server-side environment variables (`GEMINI_API_KEY`) configured via runtime secrets — never committed to source files or exposed in client bundles.
 2. **NO Personal Location Data**: All coordinates, biometrics, profiles, and active logs are stored inside your browser's private `localStorage` and never leave your machine.
-3. **Robust `.gitignore` Configured**: Our updated file excludes all local environment setups (`.env`, `.env.local`), intermediate compiler directories (`dist/`, `build/`), node modules, and system metadata files, making it completely safe to push to any public forum.
+3. **Robust `.gitignore` Configured**: Excludes local environment setups (`.env`, `.env.local`), build artifacts (`dist/`, `build/`), `node_modules/`, and system metadata files so the codebase stays safe for public sharing.
 
 ---
 
@@ -148,7 +150,11 @@ We welcome open-source contributions, patent feedback, and physical hardware fla
    ```bash
    npm run dev
    ```
-4. **Compile the production bundle**:
+4. **Run the automated cryptographic & rules test suite**:
+   ```bash
+   npm test
+   ```
+5. **Compile the production bundle**:
    ```bash
    npm run build
    ```
@@ -158,21 +164,25 @@ We welcome open-source contributions, patent feedback, and physical hardware fla
 ## 🌟 Key Product Capabilities
 
 - **Dual-Experience Interface**:
-  - **🌱 Simple Citizen Mode**: An ultra-clean, minimalist interface designed for everyday users and families with zero technical jargon, big tactile buttons, friendly masking options, and clear range badges.
-  - **⚡ Tactical Pro Mode**: Advanced RF telemetry, D3 signal propagation maps, calibrated RSSI gauges, Recharts 6-hour power consumption area charts, and raw cryptographic registers.
-- **1-Click Privacy Lifestyle Profiles**:
+  - **🌱 Simple Citizen Mode**: An ultra-clean, minimalist interface designed for everyday users and families with a dismissible 10-second Quick Privacy Setup, big tactile buttons, friendly masking options, and clear range badges.
+  - **⚡ Tactical Pro Mode**: Advanced RF telemetry, D3 signal propagation maps, calibrated RSSI gauges, lazy Recharts power & signal history area charts, and raw cryptographic registers.
+- **1-Click Privacy Lifestyle Profiles & Reactive Auto-Scheduling**:
   - 🚇 *Transit / Commute*: 6m radius, strict face blur, acoustic watermarking, high haptic alerts.
   - ☕ *Public Cafe & Work*: 10m radius, AI background magic removal, silent notifications.
   - 🚶 *Street & Park Walk*: 20m radius, smart glasses and drone detection, balanced battery.
   - 👻 *Ghost Stealth Cloak*: 40m radius, full ultrasonic microphone saturation, zero retention, rotating IDs.
   - 🏠 *Home Safe Zone*: 3m radius, battery saver, trusted beacon whitelist.
-- **RFC-9402 Citizen Privacy Passport & Compliance Certificate**:
-  - Web Crypto ECDSA P-256 digital signatures with SHA-256 digest validation.
-  - Verifiable opt-out declaration with legal citations (GDPR Art. 5/17/21, CCPA, EU AI Act 2026).
-  - One-click print-ready export (`window.print()`) and downloadable JSON passport for security personnel and venues.
-- **D3 Radial RSSI Signal Gauge**: Real-time Link Budget, Link Margin (dB), and Packet Delivery Ratio (PDR %) with live RF jitter simulation.
-- **Recharts Historical Power Area Chart**: 6-hour power consumption matrix across registered wearables and tags.
-- **Global Hotkey Navigation**: `Ctrl+K` for instant command palette search, `S` for shield toggle, `M` for audio mute, `1-4` for view tabs, `Esc` to dismiss.
+  - Reactive 30-second schedule evaluator automatically applies active `scheduleSlots` transitions while preserving manual overrides.
+- **RFC-9402 Scannable QR Privacy Passport & Offline Verifier**:
+  - Real Web Crypto ECDSA P-256 asymmetric keypair generation, SHA-256 digest signing, scannable QR code credential, and an independent **Verify Any Passport** tab to validate third-party JSON/QR signatures offline.
+  - Verifiable opt-out declaration with legal citations (GDPR Art. 5/17/21, CCPA, EU AI Act 2026), print-ready certificate, and JSON export.
+- **Encrypted Profile Portability & Live Browser Hardware Hooks**:
+  - PBKDF2 + AES-256-GCM passphrase-encrypted backup export & schema-validated restore across devices with zero cloud dependency and 100% offline SVG avatars.
+  - Opt-in Web Bluetooth physical beacon pairing (`Pair BLE Beacon`), Web Audio 1.2s live microphone FFT spectrum sampling, and live GlassesHUD frame inspection.
+- **Installable Progressive Web App (PWA)**:
+  - Full Web App Manifest (`/manifest.webmanifest`), SVG & rasterized PNG icons (`192x192`, `512x512`, maskable, and Apple touch icon), offline Workbox precaching, and interactive install prompts (`usePWAInstall`).
+- **D3 Radial RSSI Signal Gauge & Lazy Recharts Telemetry**: Real-time Link Budget, Link Margin (dB), and Packet Delivery Ratio (PDR %), plus 6-hour power consumption and signal history area charts.
+- **Global Hotkey Navigation & Reduced Motion**: `Ctrl+K` for instant command palette search, `S` for shield toggle, `M` for audio mute, `1-4` for view tabs, `Esc` to dismiss, and `<MotionConfig reducedMotion="user">`.
 
 To learn more about the legal frameworks, patented ideas, and core math behind this project, review our documentation suite:
 - 📑 **[LEARNING_PROJECT.md](./LEARNING_PROJECT.md)**: Educational sandbox overview.

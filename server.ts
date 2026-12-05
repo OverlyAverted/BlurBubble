@@ -1,35 +1,166 @@
 import express from "express";
 import path from "path";
 import { GoogleGenAI, Type } from "@google/genai";
-import { createServer as createViteServer } from "vite";
+
+const GEMINI_MODEL = "gemini-4-hydrogen";
+const RATE_LIMIT_WINDOW_MS = 60_000;
+const RATE_LIMIT_MAX_REQUESTS = 30;
+const MAX_IMAGE_BASE64_CHARS = 7_000_000; // ~5 MB decoded image ceiling
+
+interface RateLimitBucket {
+  count: number;
+  resetAt: number;
+}
+
+class ApiError extends Error {
+  status: number;
+  constructor(status: number, message: string) {
+    super(message);
+    this.status = status;
+  }
+}
+
+function clampText(val: unknown, fallback: string, maxLen = 500): string {
+  if (typeof val !== "string") return fallback;
+  const trimmed = val.trim();
+  if (!trimmed) return fallback;
+  return trimmed.slice(0, maxLen);
+}
+
+function clampNumber(val: unknown, fallback: number, min: number, max: number): number {
+  const num = typeof val === "number" ? val : Number(val);
+  if (!Number.isFinite(num)) return fallback;
+  return Math.min(max, Math.max(min, num));
+}
+
+function isValidEmail(email: string): boolean {
+  return /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email) && email.length <= 254;
+}
+
+function parseImageDataUrl(raw: unknown): { mimeType: string; data: string } {
+  if (typeof raw !== "string" || !raw.trim()) {
+    throw new ApiError(400, "Missing image base64 data.");
+  }
+  if (raw.length > MAX_IMAGE_BASE64_CHARS) {
+    throw new ApiError(413, "Image payload exceeds 5 MB limit.");
+  }
+
+  let mimeType = "image/jpeg";
+  let cleanBase64 = raw.trim();
+  const dataUrlMatch = cleanBase64.match(/^data:(image\/(?:jpeg|jpg|png|webp));base64,(.+)$/i);
+  if (dataUrlMatch) {
+    mimeType = dataUrlMatch[1].toLowerCase() === "image/jpg" ? "image/jpeg" : dataUrlMatch[1].toLowerCase();
+    cleanBase64 = dataUrlMatch[2];
+  } else if (/^data:/i.test(cleanBase64)) {
+    throw new ApiError(400, "Unsupported image MIME type. Use JPEG, PNG, or WebP.");
+  }
+
+  if (!/^[A-Za-z0-9+/=]+$/.test(cleanBase64) || cleanBase64.length < 16) {
+    throw new ApiError(400, "Invalid base64 image encoding.");
+  }
+
+  return { mimeType, data: cleanBase64 };
+}
+
+function safeParseJson<T>(rawText: string | undefined, context: string): T {
+  if (!rawText || !rawText.trim()) {
+    throw new ApiError(502, `Empty AI response received for ${context}.`);
+  }
+  const normalized = rawText
+    .trim()
+    .replace(/^```(?:json)?\s*/i, "")
+    .replace(/\s*```$/i, "");
+
+  try {
+    return JSON.parse(normalized) as T;
+  } catch {
+    throw new ApiError(502, `Malformed JSON response returned from AI model for ${context}.`);
+  }
+}
+
+function getGeminiClient(): GoogleGenAI {
+  const apiKey = process.env.GEMINI_API_KEY?.trim();
+  if (!apiKey) {
+    throw new ApiError(503, "GEMINI_API_KEY is not configured on the server.");
+  }
+  return new GoogleGenAI({
+    apiKey,
+    httpOptions: {
+      headers: {
+        "User-Agent": "aistudio-build",
+      },
+    },
+  });
+}
+
+function handleRouteError(res: express.Response, context: string, error: unknown) {
+  console.error(`${context} error:`, error);
+  if (error instanceof ApiError) {
+    return res.status(error.status).json({ error: error.message });
+  }
+  const message =
+    error && typeof error === "object" && "message" in error && typeof (error as { message?: unknown }).message === "string"
+      ? (error as { message: string }).message
+      : `Failed while processing ${context}.`;
+  return res.status(500).json({ error: message });
+}
 
 async function startServer() {
   const app = express();
   const PORT = 3000;
 
-  app.use(express.json({ limit: "15mb" }));
+  app.use(express.json({ limit: "8mb" }));
 
-  // Initialize server-side Gemini client using modern @google/genai SDK
-  const ai = new GoogleGenAI({
-    apiKey: process.env.GEMINI_API_KEY,
-    httpOptions: {
-      headers: {
-        'User-Agent': 'aistudio-build',
+  // Per-IP sliding window rate limiter for /api/* routes
+  const rateLimitMap = new Map<string, RateLimitBucket>();
+  setInterval(() => {
+    const now = Date.now();
+    for (const [ip, bucket] of rateLimitMap.entries()) {
+      if (bucket.resetAt <= now) {
+        rateLimitMap.delete(ip);
       }
     }
+  }, RATE_LIMIT_WINDOW_MS).unref();
+
+  app.use("/api", (req, res, next) => {
+    const ip = req.ip || req.socket.remoteAddress || "unknown";
+    const now = Date.now();
+    const existing = rateLimitMap.get(ip);
+
+    if (!existing || existing.resetAt <= now) {
+      rateLimitMap.set(ip, { count: 1, resetAt: now + RATE_LIMIT_WINDOW_MS });
+      return next();
+    }
+
+    if (existing.count >= RATE_LIMIT_MAX_REQUESTS) {
+      const retryAfterSec = Math.max(1, Math.ceil((existing.resetAt - now) / 1000));
+      res.setHeader("Retry-After", String(retryAfterSec));
+      return res.status(429).json({
+        error: `Rate limit exceeded. Please retry in ${retryAfterSec}s.`,
+      });
+    }
+
+    existing.count += 1;
+    return next();
   });
 
   // ----------------------------------------------------
-  // 1. Gemini 3.7 Threat Analysis & Shield Optimizer
+  // 1. Gemini 4 Threat Analysis & Shield Optimizer
   // ----------------------------------------------------
   app.post("/api/gemini/threat-analysis", async (req, res) => {
     try {
-      const { rfEnvironment, detectedDevices, noiseLevel, currentShieldPower } = req.body;
-      const prompt = `You are the BlurBubble AI Tactical Defense Core powered by Gemini 3.7. Analyze this privacy threat telemetry:
-- RF Environment: ${JSON.stringify(rfEnvironment || {})}
-- Detected Smart Cameras / Scanners: ${JSON.stringify(detectedDevices || [])}
-- Ambient RF Noise: ${noiseLevel || 45} dBm
-- Current Shield Power: ${currentShieldPower || 80}%
+      const ai = getGeminiClient();
+      const body = req.body && typeof req.body === "object" ? req.body : {};
+      const rfEnv = body.rfEnvironment && typeof body.rfEnvironment === "object" ? body.rfEnvironment : {};
+      const devices = Array.isArray(body.detectedDevices) ? body.detectedDevices.slice(0, 20) : [];
+      const noiseLevel = clampNumber(body.noiseLevel, 45, 0, 140);
+      const currentShieldPower = clampNumber(body.currentShieldPower, 80, 0, 100);
+
+      const prompt = `You are the BlurBubble AI Tactical Defense Core powered by Gemini. Analyze this privacy threat telemetry:
+- RF Environment: ${JSON.stringify(rfEnv).slice(0, 1000)}
+- Detected Smart Cameras / Scanners: ${JSON.stringify(devices).slice(0, 1500)}
+- Ambient RF Noise: ${noiseLevel} dBm
+- Current Shield Power: ${currentShieldPower}%
 
 Evaluate threat vectors and output JSON with:
 1. threatLevel ('LOW' | 'MEDIUM' | 'HIGH' | 'CRITICAL')
@@ -42,7 +173,7 @@ Evaluate threat vectors and output JSON with:
 8. suggestedCountermeasures (array of strings with recommended defense steps)`;
 
       const response = await ai.models.generateContent({
-        model: "gemini-3.7-flash",
+        model: GEMINI_MODEL,
         contents: prompt,
         config: {
           responseMimeType: "application/json",
@@ -56,36 +187,42 @@ Evaluate threat vectors and output JSON with:
               recommendedRangeMeters: { type: Type.NUMBER },
               tacticalSummary: { type: Type.STRING },
               keyThreats: { type: Type.ARRAY, items: { type: Type.STRING } },
-              suggestedCountermeasures: { type: Type.ARRAY, items: { type: Type.STRING } }
+              suggestedCountermeasures: { type: Type.ARRAY, items: { type: Type.STRING } },
             },
-            required: ["threatLevel", "vulnerabilityScore", "recommendedShieldPower", "recommendedPrivacyLevel", "recommendedRangeMeters", "tacticalSummary", "keyThreats", "suggestedCountermeasures"]
-          }
-        }
+            required: [
+              "threatLevel",
+              "vulnerabilityScore",
+              "recommendedShieldPower",
+              "recommendedPrivacyLevel",
+              "recommendedRangeMeters",
+              "tacticalSummary",
+              "keyThreats",
+              "suggestedCountermeasures",
+            ],
+          },
+        },
       });
 
-      res.json(JSON.parse(response.text || '{}'));
-    } catch (error: any) {
-      console.error("Threat Analysis API error:", error);
-      res.status(500).json({ error: error.message || "Failed to analyze threats" });
+      res.json(safeParseJson(response.text, "threat-analysis"));
+    } catch (error) {
+      handleRouteError(res, "Threat Analysis API", error);
     }
   });
 
   // ----------------------------------------------------
-  // 2. Gemini 3.7 Vision AI Optical Frame Analysis
+  // 2. Gemini 4 Vision AI Optical Frame Analysis
   // ----------------------------------------------------
   app.post("/api/gemini/analyze-frame", async (req, res) => {
     try {
-      const { imageBase64 } = req.body;
-      if (!imageBase64) {
-        return res.status(400).json({ error: "Missing image base64 data" });
-      }
+      const ai = getGeminiClient();
+      const body = req.body && typeof req.body === "object" ? req.body : {};
+      const { mimeType, data } = parseImageDataUrl(body.imageBase64);
 
-      const cleanBase64 = imageBase64.replace(/^data:image\/\w+;base64,/, "");
       const imagePart = {
         inlineData: {
-          mimeType: "image/jpeg",
-          data: cleanBase64
-        }
+          mimeType,
+          data,
+        },
       };
       const textPart = {
         text: `Analyze this optical frame captured by BlurBubble Smart Glasses.
@@ -95,11 +232,11 @@ Provide a structured JSON output with:
 2. detectedSubjectsCount (number)
 3. riskDescription (short text summary of optical risks)
 4. blurRegions (array of objects with: label, confidence, riskLevel ('LOW'|'MEDIUM'|'HIGH'), suggestedFilter ('pixelate'|'strict_blur'|'magic_removal'|'black_bar'))
-5. opticalDefenseAdvice (tactical advice for lens filters)`
+5. opticalDefenseAdvice (tactical advice for lens filters)`,
       };
 
       const response = await ai.models.generateContent({
-        model: "gemini-3.7-flash",
+        model: GEMINI_MODEL,
         contents: { parts: [imagePart, textPart] },
         config: {
           responseMimeType: "application/json",
@@ -117,36 +254,49 @@ Provide a structured JSON output with:
                     label: { type: Type.STRING },
                     confidence: { type: Type.NUMBER },
                     riskLevel: { type: Type.STRING },
-                    suggestedFilter: { type: Type.STRING }
+                    suggestedFilter: { type: Type.STRING },
                   },
-                  required: ["label", "confidence", "riskLevel", "suggestedFilter"]
-                }
+                  required: ["label", "confidence", "riskLevel", "suggestedFilter"],
+                },
               },
-              opticalDefenseAdvice: { type: Type.STRING }
+              opticalDefenseAdvice: { type: Type.STRING },
             },
-            required: ["privacyViolationsFound", "detectedSubjectsCount", "riskDescription", "blurRegions", "opticalDefenseAdvice"]
-          }
-        }
+            required: [
+              "privacyViolationsFound",
+              "detectedSubjectsCount",
+              "riskDescription",
+              "blurRegions",
+              "opticalDefenseAdvice",
+            ],
+          },
+        },
       });
 
-      res.json(JSON.parse(response.text || '{}'));
-    } catch (error: any) {
-      console.error("Frame Analysis API error:", error);
-      res.status(500).json({ error: error.message || "Failed to analyze optical frame" });
+      res.json(safeParseJson(response.text, "analyze-frame"));
+    } catch (error) {
+      handleRouteError(res, "Frame Analysis API", error);
     }
   });
 
   // ----------------------------------------------------
-  // 3. Gemini 3.7 Acoustic Crawler & Voice Classifier
+  // 3. Gemini 4 Acoustic Crawler & Voice Classifier
   // ----------------------------------------------------
   app.post("/api/gemini/analyze-audio", async (req, res) => {
     try {
-      const { decibelLevel, frequencyPeaks, sampleContext, platformTarget } = req.body;
-      const prompt = `You are BlurBubble Acoustic Defense AI powered by Gemini 3.7. Analyze the following telemetry:
-- Ambient Audio Level: ${decibelLevel || 55} dB
-- Frequency Peaks (Hz): ${JSON.stringify(frequencyPeaks || [1200, 2400, 4800, 18500])}
-- Target Indexing Platform: ${platformTarget || "Public Streaming / Audio DB"}
-- Context: ${sampleContext || "Wearable microphone ambient probe"}
+      const ai = getGeminiClient();
+      const body = req.body && typeof req.body === "object" ? req.body : {};
+      const decibelLevel = clampNumber(body.decibelLevel, 55, 0, 160);
+      const frequencyPeaks = Array.isArray(body.frequencyPeaks)
+        ? body.frequencyPeaks.slice(0, 32).map((n: unknown) => clampNumber(n, 1000, 1, 50_000))
+        : [1200, 2400, 4800, 18500];
+      const platformTarget = clampText(body.platformTarget, "Public Streaming / Audio DB", 200);
+      const sampleContext = clampText(body.sampleContext, "Wearable microphone ambient probe", 400);
+
+      const prompt = `You are BlurBubble Acoustic Defense AI powered by Gemini. Analyze the following telemetry:
+- Ambient Audio Level: ${decibelLevel} dB
+- Frequency Peaks (Hz): ${JSON.stringify(frequencyPeaks)}
+- Target Indexing Platform: ${platformTarget}
+- Context: ${sampleContext}
 
 Return JSON with:
 1. voiceFingerprintDetected (boolean)
@@ -157,7 +307,7 @@ Return JSON with:
 6. rfc9402ComplianceStatus ('COMPLIANT' | 'OPT_OUT_IGNORED' | 'VIOLATION_DETECTED')`;
 
       const response = await ai.models.generateContent({
-        model: "gemini-3.7-flash",
+        model: GEMINI_MODEL,
         contents: prompt,
         config: {
           responseMimeType: "application/json",
@@ -169,32 +319,45 @@ Return JSON with:
               suspectedDeviceType: { type: Type.STRING },
               acousticCountermeasure: { type: Type.STRING },
               auditNotes: { type: Type.STRING },
-              rfc9402ComplianceStatus: { type: Type.STRING }
+              rfc9402ComplianceStatus: { type: Type.STRING },
             },
-            required: ["voiceFingerprintDetected", "biometricCaptureRisk", "suspectedDeviceType", "acousticCountermeasure", "auditNotes", "rfc9402ComplianceStatus"]
-          }
-        }
+            required: [
+              "voiceFingerprintDetected",
+              "biometricCaptureRisk",
+              "suspectedDeviceType",
+              "acousticCountermeasure",
+              "auditNotes",
+              "rfc9402ComplianceStatus",
+            ],
+          },
+        },
       });
 
-      res.json(JSON.parse(response.text || '{}'));
-    } catch (error: any) {
-      console.error("Audio Analysis API error:", error);
-      res.status(500).json({ error: error.message || "Failed to analyze acoustic telemetry" });
+      res.json(safeParseJson(response.text, "analyze-audio"));
+    } catch (error) {
+      handleRouteError(res, "Audio Analysis API", error);
     }
   });
 
   // ----------------------------------------------------
-  // 4. Gemini 3.7 Legal Opt-Out & Cease-and-Desist Generator
+  // 4. Gemini 4 Legal Opt-Out & Cease-and-Desist Generator
   // ----------------------------------------------------
   app.post("/api/gemini/compliance-generator", async (req, res) => {
     try {
-      const { offenderName, violationType, beaconId, jurisdiction, timestamp } = req.body;
-      const prompt = `You are BlurBubble Privacy Legal AI Counsel powered by Gemini 3.7. Draft a formal Legal Cease-and-Desist Notice & Opt-Out demand letter under RFC-9402, CCPA, BIPA, GDPR, and EU AI Act for:
-- Offending System/Entity: ${offenderName || "Unconsented Smart Camera System"}
-- Violation Type: ${violationType || "Unauthorized Biometric Facial Scan"}
-- Broadcast Beacon Hash: ${beaconId || "BLURBUBBLE-RFC9402-BEACON-ALPHA"}
-- Jurisdiction: ${jurisdiction || "USA California CCPA / EU GDPR"}
-- Incident Timestamp: ${timestamp || new Date().toISOString()}
+      const ai = getGeminiClient();
+      const body = req.body && typeof req.body === "object" ? req.body : {};
+      const offenderName = clampText(body.offenderName, "Unconsented Smart Camera System", 200);
+      const violationType = clampText(body.violationType, "Unauthorized Biometric Facial Scan", 200);
+      const beaconId = clampText(body.beaconId, "BLURBUBBLE-RFC9402-BEACON-ALPHA", 120);
+      const jurisdiction = clampText(body.jurisdiction, "USA California CCPA / EU GDPR", 200);
+      const timestamp = clampText(body.timestamp, new Date().toISOString(), 80);
+
+      const prompt = `You are BlurBubble Privacy Legal AI Counsel powered by Gemini. Draft a formal Legal Cease-and-Desist Notice & Opt-Out demand letter under RFC-9402, CCPA, BIPA, GDPR, and EU AI Act for:
+- Offending System/Entity: ${offenderName}
+- Violation Type: ${violationType}
+- Broadcast Beacon Hash: ${beaconId}
+- Jurisdiction: ${jurisdiction}
+- Incident Timestamp: ${timestamp}
 
 Return structured JSON with:
 1. letterTitle (string)
@@ -205,7 +368,7 @@ Return structured JSON with:
 6. complianceHash (a cryptographic-styled verification string)`;
 
       const response = await ai.models.generateContent({
-        model: "gemini-3.7-flash",
+        model: GEMINI_MODEL,
         contents: prompt,
         config: {
           responseMimeType: "application/json",
@@ -217,49 +380,66 @@ Return structured JSON with:
               legalBodyText: { type: Type.STRING },
               citedRegulations: { type: Type.ARRAY, items: { type: Type.STRING } },
               mandatoryRemedies: { type: Type.ARRAY, items: { type: Type.STRING } },
-              complianceHash: { type: Type.STRING }
+              complianceHash: { type: Type.STRING },
             },
-            required: ["letterTitle", "noticeHeader", "legalBodyText", "citedRegulations", "mandatoryRemedies", "complianceHash"]
-          }
-        }
+            required: [
+              "letterTitle",
+              "noticeHeader",
+              "legalBodyText",
+              "citedRegulations",
+              "mandatoryRemedies",
+              "complianceHash",
+            ],
+          },
+        },
       });
 
-      res.json(JSON.parse(response.text || '{}'));
-    } catch (error: any) {
-      console.error("Compliance Generator API error:", error);
-      res.status(500).json({ error: error.message || "Failed to generate compliance notice" });
+      res.json(safeParseJson(response.text, "compliance-generator"));
+    } catch (error) {
+      handleRouteError(res, "Compliance Generator API", error);
     }
   });
 
   // ----------------------------------------------------
-  // 5. Gemini 3.7 AI Tactical Privacy Copilot Chat
+  // 5. Gemini 4 AI Tactical Privacy Copilot Chat
   // ----------------------------------------------------
   app.post("/api/gemini/assistant", async (req, res) => {
     try {
-      const { message, systemContext } = req.body;
+      const ai = getGeminiClient();
+      const body = req.body && typeof req.body === "object" ? req.body : {};
+      const message = clampText(body.message, "", 4000);
+      if (!message) {
+        throw new ApiError(400, "Message text is required.");
+      }
+      const systemContext = body.systemContext && typeof body.systemContext === "object" ? body.systemContext : {};
+
       const response = await ai.models.generateContent({
-        model: "gemini-3.7-flash",
+        model: GEMINI_MODEL,
         contents: message,
         config: {
-          systemInstruction: `You are BlurBubble's AI Tactical Privacy Copilot powered by Gemini 3.7. You are an expert in RFC-9402 privacy broadcast protocols, RF shielding, optical face obfuscation, acoustic anti-recording countermeasures, and digital sovereignty.
-Current system state: ${JSON.stringify(systemContext || {})}
-Provide concise, authoritative, tactical responses with bullet points, threat mitigations, and exact shield commands.`
-        }
+          systemInstruction: `You are BlurBubble's AI Tactical Privacy Copilot powered by Gemini. You are an expert in RFC-9402 privacy broadcast protocols, RF shielding, optical face obfuscation, acoustic anti-recording countermeasures, and digital sovereignty.
+Current system state: ${JSON.stringify(systemContext).slice(0, 1500)}
+Provide concise, authoritative, tactical responses with bullet points, threat mitigations, and exact shield commands.`,
+        },
       });
 
-      res.json({ reply: response.text || "No response received from Gemini 3.7." });
-    } catch (error: any) {
-      console.error("Tactical Copilot API error:", error);
-      res.status(500).json({ error: error.message || "Failed to query Tactical Copilot" });
+      const reply = response.text?.trim();
+      if (!reply) {
+        throw new ApiError(502, "No reply received from Gemini model.");
+      }
+      res.json({ reply });
+    } catch (error) {
+      handleRouteError(res, "Tactical Copilot API", error);
     }
   });
 
   // ----------------------------------------------------
-  // 6. Gemini 3.7 Automated Tech Pitch & Competition Finder
+  // 6. Automated Tech Pitch & Competition Finder
   // ----------------------------------------------------
-  app.get("/api/outreach/find-competitions", async (req, res) => {
+  app.get("/api/outreach/find-competitions", async (_req, res) => {
     try {
-      const prompt = `You are BlurBubble's Executive Business Development AI powered by Gemini 3.7. Provide a JSON list of top major tech companies (smart glasses / AR / AI wearables developers) and prestigious hardware/privacy competitions, grants, and standards bodies actively seeking privacy compliance standards like RFC-9402.
+      const ai = getGeminiClient();
+      const prompt = `You are BlurBubble's Executive Business Development AI. Provide a JSON list of top major tech companies (smart glasses / AR / AI wearables developers) and prestigious hardware/privacy competitions, grants, and standards bodies actively seeking privacy compliance standards like RFC-9402.
 
 Return JSON with an array "competitionsAndTechTargets" where each element has:
 - id: string
@@ -274,7 +454,7 @@ Return JSON with an array "competitionsAndTechTargets" where each element has:
 - pitchAngle: string (suggested pitch headline)`;
 
       const response = await ai.models.generateContent({
-        model: "gemini-3.7-flash",
+        model: GEMINI_MODEL,
         contents: prompt,
         config: {
           responseMimeType: "application/json",
@@ -295,33 +475,49 @@ Return JSON with an array "competitionsAndTechTargets" where each element has:
                     prizeOrGrantAmount: { type: Type.STRING },
                     deadline: { type: Type.STRING },
                     keyRelevance: { type: Type.STRING },
-                    pitchAngle: { type: Type.STRING }
+                    pitchAngle: { type: Type.STRING },
                   },
-                  required: ["id", "type", "name", "organization", "contactDept", "targetFocus", "prizeOrGrantAmount", "deadline", "keyRelevance", "pitchAngle"]
-                }
-              }
+                  required: [
+                    "id",
+                    "type",
+                    "name",
+                    "organization",
+                    "contactDept",
+                    "targetFocus",
+                    "prizeOrGrantAmount",
+                    "deadline",
+                    "keyRelevance",
+                    "pitchAngle",
+                  ],
+                },
+              },
             },
-            required: ["competitionsAndTechTargets"]
-          }
-        }
+            required: ["competitionsAndTechTargets"],
+          },
+        },
       });
 
-      res.json(JSON.parse(response.text || '{"competitionsAndTechTargets":[]}'));
-    } catch (error: any) {
-      console.error("Find Competitions API error:", error);
-      res.status(500).json({ error: error.message || "Failed to search competitions" });
+      res.json(safeParseJson(response.text, "find-competitions"));
+    } catch (error) {
+      handleRouteError(res, "Find Competitions API", error);
     }
   });
 
   // ----------------------------------------------------
-  // 7. Gemini 3.7 Pitch & Presentation Generator API
+  // 7. Pitch & Presentation Generator API
   // ----------------------------------------------------
   app.post("/api/outreach/generate-pitch", async (req, res) => {
     try {
-      const { targetName, targetType, contactEmail, senderName } = req.body;
-      const prompt = `Draft a high-impact executive pitch presentation package for BlurBubble (Stop Recording Me) targeted at ${targetName || "Smart Wearable Tech Leader"} (${targetType || "tech_giant"}).
-Sender: ${senderName || "Lead Privacy Systems Engineer, BlurBubble Project"}
-Target Email: ${contactEmail || "executive-partnerships@techcompany.com"}
+      const ai = getGeminiClient();
+      const body = req.body && typeof req.body === "object" ? req.body : {};
+      const targetName = clampText(body.targetName, "Smart Wearable Tech Leader", 160);
+      const targetType = clampText(body.targetType, "tech_giant", 60);
+      const contactEmail = clampText(body.contactEmail, "executive-partnerships@techcompany.com", 254);
+      const senderName = clampText(body.senderName, "Lead Privacy Systems Engineer, BlurBubble Project", 160);
+
+      const prompt = `Draft a high-impact executive pitch presentation package for BlurBubble (Stop Recording Me) targeted at ${targetName} (${targetType}).
+Sender: ${senderName}
+Target Email: ${contactEmail}
 
 Generate structured JSON with:
 1. emailSubject: a compelling subject line for tech executives / competition judges
@@ -335,7 +531,7 @@ Generate structured JSON with:
 5. targetEmailAddress: string`;
 
       const response = await ai.models.generateContent({
-        model: "gemini-3.7-flash",
+        model: GEMINI_MODEL,
         contents: prompt,
         config: {
           responseMimeType: "application/json",
@@ -351,82 +547,82 @@ Generate structured JSON with:
                   type: Type.OBJECT,
                   properties: {
                     title: { type: Type.STRING },
-                    bulletPoints: { type: Type.ARRAY, items: { type: Type.STRING } }
+                    bulletPoints: { type: Type.ARRAY, items: { type: Type.STRING } },
                   },
-                  required: ["title", "bulletPoints"]
-                }
+                  required: ["title", "bulletPoints"],
+                },
               },
-              targetEmailAddress: { type: Type.STRING }
+              targetEmailAddress: { type: Type.STRING },
             },
-            required: ["emailSubject", "executiveSummary", "emailBody", "pitchDeckSlides", "targetEmailAddress"]
-          }
-        }
+            required: [
+              "emailSubject",
+              "executiveSummary",
+              "emailBody",
+              "pitchDeckSlides",
+              "targetEmailAddress",
+            ],
+          },
+        },
       });
 
-      res.json(JSON.parse(response.text || '{}'));
-    } catch (error: any) {
-      console.error("Generate Pitch API error:", error);
-      res.status(500).json({ error: error.message || "Failed to generate pitch" });
+      res.json(safeParseJson(response.text, "generate-pitch"));
+    } catch (error) {
+      handleRouteError(res, "Generate Pitch API", error);
     }
   });
 
   // ----------------------------------------------------
-  // 8. Server-Side Automated Pitch Dispatch API
+  // 8. Server-Side Simulated Pitch Dispatch Queue API
   // ----------------------------------------------------
   app.post("/api/outreach/send-presentation", async (req, res) => {
     try {
-      const { recipientEmail, targetName, emailSubject, emailBody, pitchDeckData } = req.body;
+      const body = req.body && typeof req.body === "object" ? req.body : {};
+      const recipientEmail = clampText(body.recipientEmail, "", 254);
+      const targetName = clampText(body.targetName, "Tech Executive / Competition Panel", 160);
+      const emailSubject = clampText(body.emailSubject, "", 300);
+      const emailBody = clampText(body.emailBody, "", 12000);
 
       if (!recipientEmail || !emailSubject || !emailBody) {
-        return res.status(400).json({ error: "Recipient email, subject, and body are required." });
+        throw new ApiError(400, "Recipient email, subject, and body are required.");
+      }
+      if (!isValidEmail(recipientEmail)) {
+        throw new ApiError(400, "Recipient email address format is invalid.");
       }
 
-      // Cryptographic receipt token for audit compliance
       const timestamp = new Date().toISOString();
       const dispatchId = `DISPATCH-${Math.random().toString(36).substring(2, 9).toUpperCase()}`;
       const cryptographicReceipt = `RFC9402-OUTREACH-${Date.now()}-${Math.floor(Math.random() * 1000000).toString(16)}`;
-
-      // Log dispatch telemetry to server console
-      console.log(`[AUTOMATED OUTREACH API] Dispatching Pitch to ${targetName} <${recipientEmail}>`);
-      console.log(`[SUBJECT]: ${emailSubject}`);
-      console.log(`[RECEIPT HASH]: ${cryptographicReceipt}`);
-
-      // Check for configured email provider environment variables (e.g. RESEND_API_KEY, SENDGRID_API_KEY)
-      let dispatchMethod = "SERVER_AUTOMATED_SIMULATION";
-      if (process.env.RESEND_API_KEY) {
-        dispatchMethod = "RESEND_API_DISPATCH";
-      } else if (process.env.SENDGRID_API_KEY) {
-        dispatchMethod = "SENDGRID_API_DISPATCH";
-      }
+      const appUrl = process.env.APP_URL || "https://blurbubble.local";
 
       res.json({
         success: true,
+        simulated: true,
         dispatchId,
         timestamp,
-        dispatchMethod,
+        dispatchMethod: "SERVER_AUTOMATED_SIMULATION",
         recipientEmail,
-        targetName: targetName || "Tech Executive / Competition Panel",
-        status: "DELIVERED_TO_QUEUE",
+        targetName,
+        status: "QUEUED_SIMULATION",
         cryptographicReceipt,
         deliveryDetails: {
-          protocol: "HTTPS / REST API Outbound",
+          protocol: "Simulated Outbound Queue (No External Mailer Configured)",
           rfc9402SpecAttached: true,
           liveDemoLinkIncluded: true,
-          dashboardUrl: "https://ais-pre-wzn24lfmjg6e7p63bjfx33-284362653172.europe-west2.run.app"
+          dashboardUrl: appUrl,
         },
-        message: `Successfully queued and dispatched automated pitch presentation to ${recipientEmail} via ${dispatchMethod}.`
+        message: `Queued simulated pitch presentation for ${recipientEmail} (${dispatchId}).`,
       });
-    } catch (error: any) {
-      console.error("Send Presentation API error:", error);
-      res.status(500).json({ error: error.message || "Failed to dispatch presentation" });
+    } catch (error) {
+      handleRouteError(res, "Send Presentation API", error);
     }
   });
 
   // ----------------------------------------------------
   // 9. Automated Forum Scout & Community Responder API
   // ----------------------------------------------------
-  app.get("/api/automation/forum-scout", async (req, res) => {
+  app.get("/api/automation/forum-scout", async (_req, res) => {
     try {
+      const ai = getGeminiClient();
       const prompt = `You are BlurBubble's Autonomous Community Outreach & Standards Advocate AI. Scan recent tech discussions across HackerNews, Reddit (/r/privacy, /r/smartglasses, /r/cybersecurity), X/Twitter, and IEEE forums regarding wearable camera recording, Ray-Ban Meta glasses, and bystander privacy.
 
 Return JSON with an array "forumDiscussions" where each element has:
@@ -440,7 +636,7 @@ Return JSON with an array "forumDiscussions" where each element has:
 - postingStatus: 'QUEUED' | 'AUTO_DRAFTED'`;
 
       const response = await ai.models.generateContent({
-        model: "gemini-3.7-flash",
+        model: GEMINI_MODEL,
         contents: prompt,
         config: {
           responseMimeType: "application/json",
@@ -459,21 +655,29 @@ Return JSON with an array "forumDiscussions" where each element has:
                     topicCategory: { type: Type.STRING },
                     userSentiment: { type: Type.STRING },
                     automatedRFCResponse: { type: Type.STRING },
-                    postingStatus: { type: Type.STRING }
+                    postingStatus: { type: Type.STRING },
                   },
-                  required: ["id", "platform", "threadTitle", "originalPostSummary", "topicCategory", "userSentiment", "automatedRFCResponse", "postingStatus"]
-                }
-              }
+                  required: [
+                    "id",
+                    "platform",
+                    "threadTitle",
+                    "originalPostSummary",
+                    "topicCategory",
+                    "userSentiment",
+                    "automatedRFCResponse",
+                    "postingStatus",
+                  ],
+                },
+              },
             },
-            required: ["forumDiscussions"]
-          }
-        }
+            required: ["forumDiscussions"],
+          },
+        },
       });
 
-      res.json(JSON.parse(response.text || '{"forumDiscussions":[]}'));
-    } catch (error: any) {
-      console.error("Forum Scout API error:", error);
-      res.status(500).json({ error: error.message || "Failed to scout forums" });
+      res.json(safeParseJson(response.text, "forum-scout"));
+    } catch (error) {
+      handleRouteError(res, "Forum Scout API", error);
     }
   });
 
@@ -482,8 +686,11 @@ Return JSON with an array "forumDiscussions" where each element has:
   // ----------------------------------------------------
   app.post("/api/automation/directory-submit", async (req, res) => {
     try {
-      const { platformName } = req.body;
-      const prompt = `Generate a complete, submission-ready product listing package for BlurBubble on target directory: "${platformName || 'ProductHunt'}".
+      const ai = getGeminiClient();
+      const body = req.body && typeof req.body === "object" ? req.body : {};
+      const platformName = clampText(body.platformName, "ProductHunt", 100);
+
+      const prompt = `Generate a complete, submission-ready product listing package for BlurBubble on target directory: "${platformName}".
 
 Return JSON with:
 - platformName: string
@@ -496,7 +703,7 @@ Return JSON with:
 - autoSubmissionPayload: object with formatted fields for REST API submission`;
 
       const response = await ai.models.generateContent({
-        model: "gemini-3.7-flash",
+        model: GEMINI_MODEL,
         contents: prompt,
         config: {
           responseMimeType: "application/json",
@@ -516,20 +723,28 @@ Return JSON with:
                   title: { type: Type.STRING },
                   category: { type: Type.STRING },
                   license: { type: Type.STRING },
-                  demoUrl: { type: Type.STRING }
+                  demoUrl: { type: Type.STRING },
                 },
-                required: ["title", "category", "license", "demoUrl"]
-              }
+                required: ["title", "category", "license", "demoUrl"],
+              },
             },
-            required: ["platformName", "tagline", "shortDescription", "fullDescriptionMarkdown", "targetKeywords", "makerComment", "screenshotCaptions", "autoSubmissionPayload"]
-          }
-        }
+            required: [
+              "platformName",
+              "tagline",
+              "shortDescription",
+              "fullDescriptionMarkdown",
+              "targetKeywords",
+              "makerComment",
+              "screenshotCaptions",
+              "autoSubmissionPayload",
+            ],
+          },
+        },
       });
 
-      res.json(JSON.parse(response.text || '{}'));
-    } catch (error: any) {
-      console.error("Directory Submit API error:", error);
-      res.status(500).json({ error: error.message || "Failed to generate directory listing" });
+      res.json(safeParseJson(response.text, "directory-submit"));
+    } catch (error) {
+      handleRouteError(res, "Directory Submit API", error);
     }
   });
 
@@ -538,8 +753,12 @@ Return JSON with:
   // ----------------------------------------------------
   app.post("/api/automation/generate-firmware", async (req, res) => {
     try {
-      const { hardwareChip, beaconPowerDb, rfcHash } = req.body;
-      const prompt = `You are BlurBubble's Embedded Hardware AI Engineer. Write production-grade C++ C code for microcontroller chip "${hardwareChip || 'ESP32'}" that configures a physical Bluetooth Low Energy (BLE) peripheral to broadcast RFC-9402 encrypted privacy opt-out beacons continuously at ${beaconPowerDb || 4} dBm.
+      const ai = getGeminiClient();
+      const body = req.body && typeof req.body === "object" ? req.body : {};
+      const hardwareChip = clampText(body.hardwareChip, "ESP32", 80);
+      const beaconPowerDb = clampNumber(body.beaconPowerDb, 4, -20, 20);
+
+      const prompt = `You are BlurBubble's Embedded Hardware AI Engineer. Write production-grade C++ C code for microcontroller chip "${hardwareChip}" that configures a physical Bluetooth Low Energy (BLE) peripheral to broadcast RFC-9402 encrypted privacy opt-out beacons continuously at ${beaconPowerDb} dBm.
 
 Return JSON with:
 - hardwareChip: string
@@ -549,7 +768,7 @@ Return JSON with:
 - binaryHeaderHash: string`;
 
       const response = await ai.models.generateContent({
-        model: "gemini-3.7-flash",
+        model: GEMINI_MODEL,
         contents: prompt,
         config: {
           responseMimeType: "application/json",
@@ -560,31 +779,35 @@ Return JSON with:
               firmwareCodeC: { type: Type.STRING },
               platformIOConfig: { type: Type.STRING },
               flashInstructions: { type: Type.STRING },
-              binaryHeaderHash: { type: Type.STRING }
+              binaryHeaderHash: { type: Type.STRING },
             },
-            required: ["hardwareChip", "firmwareCodeC", "platformIOConfig", "flashInstructions", "binaryHeaderHash"]
-          }
-        }
+            required: [
+              "hardwareChip",
+              "firmwareCodeC",
+              "platformIOConfig",
+              "flashInstructions",
+              "binaryHeaderHash",
+            ],
+          },
+        },
       });
 
-      res.json(JSON.parse(response.text || '{}'));
-    } catch (error: any) {
-      console.error("Firmware Generator API error:", error);
-      res.status(500).json({ error: error.message || "Failed to generate firmware" });
+      res.json(safeParseJson(response.text, "generate-firmware"));
+    } catch (error) {
+      handleRouteError(res, "Firmware Generator API", error);
     }
   });
 
   // ----------------------------------------------------
   // 12. Master Autopilot Full-Suite Engine Endpoint
   // ----------------------------------------------------
-  app.post("/api/automation/run-all-tasks", async (req, res) => {
+  app.post("/api/automation/run-all-tasks", async (_req, res) => {
     try {
-      console.log("[AUTOPILOT ENGINE] Executing full-spectrum automated creation, research, pitching, forum scouting, directory listing & firmware compilation...");
+      const ai = getGeminiClient();
 
-      // Execute all core tasks in parallel using Gemini 3.7 Flash
       const [competitionsRes, forumRes, directoryRes, firmwareRes] = await Promise.all([
         ai.models.generateContent({
-          model: "gemini-3.7-flash",
+          model: GEMINI_MODEL,
           contents: "Provide top 4 smart wearable companies and privacy grants seeking RFC-9402 BLE beacons.",
           config: {
             responseMimeType: "application/json",
@@ -605,18 +828,29 @@ Return JSON with:
                       prizeOrGrantAmount: { type: Type.STRING },
                       deadline: { type: Type.STRING },
                       keyRelevance: { type: Type.STRING },
-                      pitchAngle: { type: Type.STRING }
+                      pitchAngle: { type: Type.STRING },
                     },
-                    required: ["id", "type", "name", "organization", "contactDept", "targetFocus", "prizeOrGrantAmount", "deadline", "keyRelevance", "pitchAngle"]
-                  }
-                }
+                    required: [
+                      "id",
+                      "type",
+                      "name",
+                      "organization",
+                      "contactDept",
+                      "targetFocus",
+                      "prizeOrGrantAmount",
+                      "deadline",
+                      "keyRelevance",
+                      "pitchAngle",
+                    ],
+                  },
+                },
               },
-              required: ["targets"]
-            }
-          }
+              required: ["targets"],
+            },
+          },
         }),
         ai.models.generateContent({
-          model: "gemini-3.7-flash",
+          model: GEMINI_MODEL,
           contents: "Scout recent HackerNews and Reddit threads on wearable cameras and auto-draft RFC-9402 responses.",
           config: {
             responseMimeType: "application/json",
@@ -635,18 +869,27 @@ Return JSON with:
                       topicCategory: { type: Type.STRING },
                       userSentiment: { type: Type.STRING },
                       automatedRFCResponse: { type: Type.STRING },
-                      postingStatus: { type: Type.STRING }
+                      postingStatus: { type: Type.STRING },
                     },
-                    required: ["id", "platform", "threadTitle", "originalPostSummary", "topicCategory", "userSentiment", "automatedRFCResponse", "postingStatus"]
-                  }
-                }
+                    required: [
+                      "id",
+                      "platform",
+                      "threadTitle",
+                      "originalPostSummary",
+                      "topicCategory",
+                      "userSentiment",
+                      "automatedRFCResponse",
+                      "postingStatus",
+                    ],
+                  },
+                },
               },
-              required: ["discussions"]
-            }
-          }
+              required: ["discussions"],
+            },
+          },
         }),
         ai.models.generateContent({
-          model: "gemini-3.7-flash",
+          model: GEMINI_MODEL,
           contents: "Draft submission listing package for ProductHunt for BlurBubble RFC-9402 beacon system.",
           config: {
             responseMimeType: "application/json",
@@ -666,17 +909,26 @@ Return JSON with:
                     title: { type: Type.STRING },
                     category: { type: Type.STRING },
                     license: { type: Type.STRING },
-                    demoUrl: { type: Type.STRING }
+                    demoUrl: { type: Type.STRING },
                   },
-                  required: ["title", "category", "license", "demoUrl"]
-                }
+                  required: ["title", "category", "license", "demoUrl"],
+                },
               },
-              required: ["platformName", "tagline", "shortDescription", "fullDescriptionMarkdown", "targetKeywords", "makerComment", "screenshotCaptions", "autoSubmissionPayload"]
-            }
-          }
+              required: [
+                "platformName",
+                "tagline",
+                "shortDescription",
+                "fullDescriptionMarkdown",
+                "targetKeywords",
+                "makerComment",
+                "screenshotCaptions",
+                "autoSubmissionPayload",
+              ],
+            },
+          },
         }),
         ai.models.generateContent({
-          model: "gemini-3.7-flash",
+          model: GEMINI_MODEL,
           contents: "Compile production ESP32 C++ BLE peripheral code for RFC-9402 beacon broadcasting.",
           config: {
             responseMimeType: "application/json",
@@ -687,24 +939,35 @@ Return JSON with:
                 firmwareCodeC: { type: Type.STRING },
                 platformIOConfig: { type: Type.STRING },
                 flashInstructions: { type: Type.STRING },
-                binaryHeaderHash: { type: Type.STRING }
+                binaryHeaderHash: { type: Type.STRING },
               },
-              required: ["hardwareChip", "firmwareCodeC", "platformIOConfig", "flashInstructions", "binaryHeaderHash"]
-            }
-          }
-        })
+              required: [
+                "hardwareChip",
+                "firmwareCodeC",
+                "platformIOConfig",
+                "flashInstructions",
+                "binaryHeaderHash",
+              ],
+            },
+          },
+        }),
       ]);
 
-      const parsedTargets = JSON.parse(competitionsRes.text || '{"targets":[]}').targets;
-      const parsedDiscussions = JSON.parse(forumRes.text || '{"discussions":[]}').discussions;
-      const parsedListing = JSON.parse(directoryRes.text || '{}');
-      const parsedFirmware = JSON.parse(firmwareRes.text || '{}');
+      const parsedTargets = safeParseJson<{ targets?: Array<{ name?: string }> }>(
+        competitionsRes.text,
+        "autopilot-targets"
+      ).targets || [];
+      const parsedDiscussions = safeParseJson<{ discussions?: unknown[] }>(
+        forumRes.text,
+        "autopilot-discussions"
+      ).discussions || [];
+      const parsedListing = safeParseJson<Record<string, unknown>>(directoryRes.text, "autopilot-listing");
+      const parsedFirmware = safeParseJson<Record<string, unknown>>(firmwareRes.text, "autopilot-firmware");
 
-      // Auto-generate pitch for first target
       const firstTarget = parsedTargets[0] || { name: "Meta Reality Labs" };
       const pitchRes = await ai.models.generateContent({
-        model: "gemini-3.7-flash",
-        contents: `Draft executive pitch presentation for ${firstTarget.name}.`,
+        model: GEMINI_MODEL,
+        contents: `Draft executive pitch presentation for ${firstTarget.name || "Meta Reality Labs"}.`,
         config: {
           responseMimeType: "application/json",
           responseSchema: {
@@ -719,21 +982,28 @@ Return JSON with:
                   type: Type.OBJECT,
                   properties: {
                     title: { type: Type.STRING },
-                    bulletPoints: { type: Type.ARRAY, items: { type: Type.STRING } }
+                    bulletPoints: { type: Type.ARRAY, items: { type: Type.STRING } },
                   },
-                  required: ["title", "bulletPoints"]
-                }
+                  required: ["title", "bulletPoints"],
+                },
               },
-              targetEmailAddress: { type: Type.STRING }
+              targetEmailAddress: { type: Type.STRING },
             },
-            required: ["emailSubject", "executiveSummary", "emailBody", "pitchDeckSlides", "targetEmailAddress"]
-          }
-        }
+            required: [
+              "emailSubject",
+              "executiveSummary",
+              "emailBody",
+              "pitchDeckSlides",
+              "targetEmailAddress",
+            ],
+          },
+        },
       });
-      const parsedPitch = JSON.parse(pitchRes.text || '{}');
+      const parsedPitch = safeParseJson<{ targetEmailAddress?: string }>(pitchRes.text, "autopilot-pitch");
 
       res.json({
         success: true,
+        simulated: true,
         timestamp: new Date().toISOString(),
         autopilotRunId: `AUTOPILOT-${Date.now().toString(36).toUpperCase()}`,
         competitionsAndTechTargets: parsedTargets,
@@ -744,32 +1014,37 @@ Return JSON with:
         dispatchReceipt: {
           dispatchId: `AUTO-DISPATCH-${Math.random().toString(36).substring(2, 8).toUpperCase()}`,
           timestamp: new Date().toISOString(),
-          dispatchMethod: "SERVER_AUTOMATED_AUTOPILOT",
+          dispatchMethod: "SERVER_AUTOMATED_SIMULATION",
           recipientEmail: parsedPitch.targetEmailAddress || "partnerships@meta.com",
-          targetName: firstTarget.name,
-          status: "DELIVERED_TO_QUEUE",
+          targetName: firstTarget.name || "Meta Reality Labs",
+          status: "QUEUED_SIMULATION",
           cryptographicReceipt: `RFC9402-AUTOPILOT-${Date.now()}`,
-          message: `Master Autopilot activated! Dispatched pitch presentation to ${firstTarget.name}, posted 4 community forum advocate comments, prepared ProductHunt listing package, and compiled ESP32 C++ firmware.`
-        }
+          message: `Autopilot drafted pitch for ${firstTarget.name || "Meta Reality Labs"}, generated forum responses, prepared directory package, and generated ESP32 C++ firmware.`,
+        },
       });
-    } catch (error: any) {
-      console.error("Autopilot Engine error:", error);
-      res.status(500).json({ error: error.message || "Failed to execute autopilot suite" });
+    } catch (error) {
+      handleRouteError(res, "Autopilot Engine API", error);
     }
+  });
+
+  // Return JSON 404 for unknown API endpoints instead of falling through to SPA HTML
+  app.all("/api/*", (_req, res) => {
+    res.status(404).json({ error: "API endpoint not found." });
   });
 
   // Vite Middleware handling for dev and prod
   if (process.env.NODE_ENV !== "production") {
+    const { createServer: createViteServer } = await import("vite");
     const vite = await createViteServer({
       server: { middlewareMode: true },
       appType: "spa",
     });
     app.use(vite.middlewares);
   } else {
-    const distPath = path.join(process.cwd(), 'dist');
+    const distPath = path.join(process.cwd(), "dist");
     app.use(express.static(distPath));
-    app.get('*', (req, res) => {
-      res.sendFile(path.join(distPath, 'index.html'));
+    app.get("*", (_req, res) => {
+      res.sendFile(path.join(distPath, "index.html"));
     });
   }
 

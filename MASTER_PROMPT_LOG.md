@@ -201,11 +201,47 @@ TASK PROTOCOLS:
     - 🚶 **Street & Park Walk**: 20m range, smart drone & glasses alert, balanced battery.
     - 👻 **Ghost Stealth Cloak**: 40m range, full ultrasonic mic saturation, zero retention, rotating IDs.
     - 🏠 **Home Safe Zone**: 3m range, minimum power, alerts muted.
-  - **Cryptographically Signed Privacy Passport (`<PrivacyPassportModal />`)**:
-    - Web Crypto ECDSA P-256 digital signature engine (`signCompliancePayload`, `verifyCompliancePayload`).
-    - Generates verifiable RFC-9402 Citizen Compliance Certificate with public key fingerprint, timestamp, and legal clauses (GDPR Art. 5/17/21, CCPA, EU AI Act 2026).
-    - Real-time SubtleCrypto verification badge confirming authentic digital signature.
-    - Print-ready layout (`window.print()`) and downloadable JSON passport file for venues, schools, or security personnel.
-  - **Global Fast Navigation & Keyboard Control**:
-    - Instant hotkeys: `Ctrl+K` search, `S` shield toggle, `M` mute/unmute, `1-4` tab switching, `Esc` dismiss.
-    - Integrated with interface mode dropdown and global command palette.
+- **Cryptographically Signed Privacy Passport (`<PrivacyPassportModal />`)**:
+  - Web Crypto ECDSA P-256 digital signature engine (`signCompliancePayload`, `verifyCompliancePayload`).
+  - Generates verifiable RFC-9402 Citizen Compliance Certificate with public key fingerprint, timestamp, and legal clauses (GDPR Art. 5/17/21, CCPA, EU AI Act 2026).
+  - Real-time SubtleCrypto verification badge confirming authentic digital signature.
+  - Print-ready layout (`window.print()`) and downloadable JSON passport file for venues, schools, or security personnel.
+- **Global Fast Navigation & Keyboard Control**:
+  - Instant hotkeys: `Ctrl+K` search, `S` for shield toggle, `M` for mute/unmute, `1-4` for tab switching, `Esc` to dismiss.
+  - Integrated with interface mode dropdown and global command palette.
+
+---
+
+## 🔧 Milestone 7: Architecture Hardening, Real Crypto Verification, PWA Compliance & Backend Migration
+
+- **Cryptographic Integrity & State Fixes**:
+  - Fixed `PrivacyPassportModal` signature re-verification to verify the retained `{ publicKey, signedPayload }` artifact using Web Crypto `ECDSA P-256` (`verifyCompliancePayload`) instead of throwaway keypairs, removing hardcoded fallback hex fingerprints and surfacing genuine valid/invalid status.
+  - Mounted a single canonical `<PrivacyPassportModal />` in `App.tsx` wired to Simple Mode, Tactical Pro Mode, and Global Search (`Ctrl+K`), fixed stale shortcut listener closures with `latestKeyHandlerRef`, synced `alertsMuted` and `activePreset: 'custom'` behavior in `SimpleCitizenShield`, and eliminated redundant inline `localStorage` writes.
+- **Tailwind CSS v4 & Theme Accuracy**:
+  - Configured `@custom-variant dark` and `--color-slate-750` in `src/index.css`, replaced blanket `.theme-visibility *` border overrides with semantic color-preserving rules for light mode, and replaced all undefined Tailwind palette utilities (`-450`, `-855`, `border-slate-85`) across UI components.
+- **Progressive Web App (PWA) Compliance**:
+  - Installed `vite-plugin-pwa`, added `/public/icon.svg` and generated raster PNG icons (`192x192`, `512x512`, maskable `512x512`, and `apple-touch-icon.png`), configured `/public/manifest.webmanifest` and Workbox precaching (`NetworkOnly` for `/api/*`), wired `registerSW` in `src/main.tsx` and `usePWAInstall` in `AppStoreLaunchModal.tsx`.
+- **Performance Optimization & Code Splitting**:
+  - Isolated 1Hz intervals into `React.memo` components (`LiveStatusClock`, `ShieldUptimeTimer`), memoized `searchItems` in `App.tsx`, extracted beacon configuration constants to `src/data/privacyBeaconConfig.ts`, and converted 11 secondary modals/views, `PrivacyBeacon` (Tactical Pro Mode), `SimpleCitizenShield`'s `PrivacyPassportModal`, heavy `GlassesHUD`/`TechSpecs` sub-panels (`AudioLab`, `GpuShaderCore`, `PrivacyThreatMap`, `AiVisionCensorship`, `TechOutreachHub`), and `jsPDF` exports to lazy/dynamic imports.
+  - Compressed the application emblem to WebP (`5.5 KB` vs `395 KB`), removed dead D3 imports and leftover temp directories, switched `server.ts` to dynamic Vite dev middleware imports, and patched critical/high dependency advisories.
+- **Backend AI Hardening (`server.ts`)**:
+  - Upgraded `@google/genai` integration to `gemini-4-hydrogen`, enforced fail-closed `503` behavior when `GEMINI_API_KEY` is missing, added per-IP `/api` rate limiting (`30 req / 60s`), input/image validation, `safeParseJson()` (`502` on malformed output), honest `QUEUED_SIMULATION` metadata, and structured error propagation across all AI components and `TechOutreachHub`.
+
+---
+
+## 🚀 Milestone 8: Scannable QR Passport & Offline Verifier, AES-GCM Vault, Live Sensors, Auto-Rules & Test Suite
+
+- **Verifiable QR Privacy Passport & Offline Checker (`PrivacyPassportModal.tsx`, `privacyCrypto.ts`)**:
+  - Replaced static placeholder icon with a real scannable QR code (`qrcode`) encoding the canonical signed RFC-9402 payload, SPKI ECDSA P-256 public key, and signature.
+  - Added canonical `signedPayload` export in Passport JSON plus an independent **"Verify Any Passport"** tab allowing anyone to upload or paste an exported JSON/QR envelope and verify its ECDSA P-256 signature offline via `importPublicKeyFromSpki()` & `verifySignedPassportEnvelope()`.
+- **Encrypted Profile Portability & 100% Offline PWA Assets (`EncryptedBackupPanel.tsx`, `offlineAvatars.ts`)**:
+  - Added PBKDF2-SHA256 (100k iterations) + AES-256-GCM encrypted backup export and schema-validated restore (`backupSchema.ts`) in Simple Citizen Mode.
+  - Replaced all external Unsplash portrait URLs with self-contained inline SVG vector portraits (`offlineAvatars.ts`) and sanitized legacy saved profiles on hydration.
+- **Real Browser Sensor Integrations**:
+  - Added opt-in **1.2s Live Microphone FFT** spectrum sampling (`getUserMedia` + Web Audio `AnalyserNode`) to `AiAcousticClassifier.tsx`, live GlassesHUD camera frame capture (`onCaptureLiveFrame`) to `AiVisionCensorship.tsx`, and opt-in **Web Bluetooth physical beacon pairing** (`navigator.bluetooth.requestDevice`) to `SimpleCitizenShield.tsx`.
+- **Smart Auto-Rules, Onboarding & Accessibility**:
+  - Added a dismissible **10-Second Quick Privacy Setup** wizard in `SimpleCitizenShield.tsx`.
+  - Connected the reactive 30-second smart `scheduleSlots` evaluator (`scheduleRules.ts`) in `App.tsx` with boundary locking to preserve manual overrides, and wrapped UI animations in `<MotionConfig reducedMotion="user">`.
+- **Modularization & Automated Testing**:
+  - Extracted `PrivacyBeacon.tsx`'s inline Recharts Signal History chart into lazy-loaded `SignalHistoryAreaChart.tsx`.
+  - Added native TypeScript unit tests (`tests/privacyCrypto.test.ts`, `tests/scheduleRules.test.ts`) wired to `npm test`.

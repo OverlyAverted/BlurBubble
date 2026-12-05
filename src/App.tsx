@@ -1,5 +1,5 @@
-import React, { useState, useEffect, useRef } from 'react';
-import { motion, AnimatePresence } from 'motion/react';
+import React, { useState, useEffect, useRef, useMemo, lazy, Suspense } from 'react';
+import { motion, AnimatePresence, MotionConfig } from 'motion/react';
 import { haptics } from './lib/haptics';
 import { 
   Shield, 
@@ -58,26 +58,34 @@ import {
   Sliders,
   Gauge,
   Mic,
-  MicOff
+  MicOff,
+  LayoutGrid
 } from 'lucide-react';
-import { GlobalSearchModal, SearchItem } from './components/GlobalSearchModal';
-import { AppStoreLaunchModal } from './components/AppStoreLaunchModal';
-import { VoiceCommandController } from './components/VoiceCommandController';
+import type { SearchItem } from './components/GlobalSearchModal';
 import { CitizenState, DetectionLog, PrivacyLevel } from './types';
-// @ts-ignore
-import appLogo from './assets/images/app_logo_1783164957092.jpg';
-import PrivacyBeacon from './components/PrivacyBeacon';
-import GlassesHUD from './components/GlassesHUD';
-import TechSpecs from './components/TechSpecs';
-import ComplianceAudit from './components/ComplianceAudit';
-import OSHomeLauncher from './components/OSHomeLauncher';
+import appLogo from './assets/images/app_logo.webp';
+import SimpleCitizenShield from './components/SimpleCitizenShield';
 import NDAGatekeeper from './components/NDAGatekeeper';
 import RadarSweepOverlay from './components/RadarSweepOverlay';
-import { AiThreatOptimizer } from './components/AiThreatOptimizer';
-import { AutomatedShieldEngine } from './components/AutomatedShieldEngine';
-import { AiTacticalCopilot } from './components/AiTacticalCopilot';
+import { LiveStatusClock } from './components/LiveStatusClock';
+import { ShieldUptimeTimer } from './components/ShieldUptimeTimer';
 import { useI18n, languageNames, Language } from './lib/i18n';
 import { generateECDSAKeyPair, deriveKeyFingerprint, signCompliancePayload, verifyCompliancePayload } from './lib/privacyCrypto';
+import { AVATAR_CITIZEN_PRIMARY, AVATAR_CHILD_GUARD } from './lib/offlineAvatars';
+import { evaluateActiveScheduleSlot } from './lib/scheduleRules';
+
+const PrivacyBeacon = lazy(() => import('./components/PrivacyBeacon'));
+const GlassesHUD = lazy(() => import('./components/GlassesHUD'));
+const TechSpecs = lazy(() => import('./components/TechSpecs'));
+const ComplianceAudit = lazy(() => import('./components/ComplianceAudit'));
+const OSHomeLauncher = lazy(() => import('./components/OSHomeLauncher'));
+const PrivacyPassportModal = lazy(() => import('./components/PrivacyPassportModal'));
+const GlobalSearchModal = lazy(() => import('./components/GlobalSearchModal').then(m => ({ default: m.GlobalSearchModal })));
+const AppStoreLaunchModal = lazy(() => import('./components/AppStoreLaunchModal').then(m => ({ default: m.AppStoreLaunchModal })));
+const VoiceCommandController = lazy(() => import('./components/VoiceCommandController').then(m => ({ default: m.VoiceCommandController })));
+const AiThreatOptimizer = lazy(() => import('./components/AiThreatOptimizer').then(m => ({ default: m.AiThreatOptimizer })));
+const AutomatedShieldEngine = lazy(() => import('./components/AutomatedShieldEngine').then(m => ({ default: m.AutomatedShieldEngine })));
+const AiTacticalCopilot = lazy(() => import('./components/AiTacticalCopilot').then(m => ({ default: m.AiTacticalCopilot })));
 
 
 const INITIAL_CITIZEN_STATE: CitizenState = {
@@ -151,14 +159,14 @@ const INITIAL_CITIZEN_STATE: CitizenState = {
     {
       id: 'face-1',
       name: 'Paul (Myself)',
-      photoUrl: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=150&auto=format&fit=crop&q=80',
+      photoUrl: AVATAR_CITIZEN_PRIMARY,
       isRegistered: true,
       confidenceScore: 0.98
     },
     {
       id: 'face-2',
       name: 'Lily (My Child)',
-      photoUrl: 'https://images.unsplash.com/photo-1502086223501-7ea6ecd79368?w=150&auto=format&fit=crop&q=80',
+      photoUrl: AVATAR_CHILD_GUARD,
       isRegistered: true,
       confidenceScore: 0.95
     }
@@ -514,6 +522,7 @@ export default function App() {
   const [showCopilot, setShowCopilot] = useState(false);
   const [isAppStoreLaunchModalOpen, setIsAppStoreLaunchModalOpen] = useState(false);
   const [isVoiceCommandModalOpen, setIsVoiceCommandModalOpen] = useState(false);
+  const [isPassportOpen, setIsPassportOpen] = useState(false);
   const [statusbarRippleCount, setStatusbarRippleCount] = useState(0);
 
   // RF Link Budget and Obstruction Level state for statusbar-bubble-indicator
@@ -542,60 +551,11 @@ export default function App() {
     return 4.5;
   });
 
-  // Global keyboard shortcut listener
+  // Global keyboard shortcut listener backed by latest ref to avoid stale closures
+  const latestKeyHandlerRef = useRef<(e: KeyboardEvent) => void>(() => {});
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
-      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
-        e.preventDefault();
-        setIsSearchOpen((prev) => !prev);
-        return;
-      }
-
-      // Check if user is typing in an input or textarea
-      const target = e.target as HTMLElement;
-      const isInput = target && (
-        target.tagName === 'INPUT' || 
-        target.tagName === 'TEXTAREA' || 
-        target.isContentEditable || 
-        target.getAttribute('role') === 'textbox'
-      );
-
-      if (e.key === 'Escape') {
-        setIsSearchOpen(false);
-        setIsViewSelectorOpen(false);
-        setShowShieldContextMenu(false);
-        return;
-      }
-
-      if (!isInput && !e.metaKey && !e.ctrlKey && !e.altKey) {
-        if (e.key === 's' || e.key === 'S') {
-          e.preventDefault();
-          setCitizenState((prev) => {
-            const next = !prev.isBroadcasting;
-            addLog({
-              deviceModel: 'KEYBOARD_HOTKEY',
-              action: next ? 'censored' : 'ignored',
-              shieldApplied: next ? 'SHIELD_TOGGLED_ON_VIA_HOTKEY' : 'SHIELD_TOGGLED_OFF_VIA_HOTKEY',
-              distance: 0,
-              rotatedId: 'HOTKEY_TOGGLE'
-            });
-            return { ...prev, isBroadcasting: next };
-          });
-          playAlertSound('tactical_click', 50);
-        } else if (e.key === 'm' || e.key === 'M') {
-          e.preventDefault();
-          setAlertsMuted((prev) => !prev);
-          playAlertSound('tactical_click', 50);
-        } else if (e.key === '1') {
-          handleViewChangeWithHaptic('citizen');
-        } else if (e.key === '2') {
-          handleViewChangeWithHaptic('glasses');
-        } else if (e.key === '3') {
-          handleViewChangeWithHaptic('tech');
-        } else if (e.key === '4') {
-          handleViewChangeWithHaptic('audit');
-        }
-      }
+      latestKeyHandlerRef.current(e);
     };
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
@@ -797,19 +757,8 @@ export default function App() {
     audit: false
   });
 
-  // Real-time clock for top simulated OS Status Bar
-  const [statusBarTime, setStatusBarTime] = useState<string>(() => {
-    const d = new Date();
-    return d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
-  });
-
-  useEffect(() => {
-    const timer = setInterval(() => {
-      const d = new Date();
-      setStatusBarTime(d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' }));
-    }, 1000);
-    return () => clearInterval(timer);
-  }, []);
+  // Track broadcast start timestamp cleanly without 1Hz App re-renders
+  const [broadcastStartedAt, setBroadcastStartedAt] = useState<number>(() => Date.now());
 
   const VIEW_ORDER: Array<'citizen' | 'glasses' | 'tech' | 'audit'> = ['citizen', 'glasses', 'tech', 'audit'];
 
@@ -923,8 +872,19 @@ export default function App() {
       const saved = localStorage.getItem('blurbubble_citizen_state');
       if (saved) {
         const parsed = JSON.parse(saved);
+        const sanitizedFaces = Array.isArray(parsed.registeredFaces)
+          ? parsed.registeredFaces.map((face: any, idx: number) => ({
+              ...face,
+              photoUrl:
+                typeof face?.photoUrl === 'string' && face.photoUrl.includes('unsplash.com')
+                  ? idx % 2 === 0
+                    ? AVATAR_CITIZEN_PRIMARY
+                    : AVATAR_CHILD_GUARD
+                  : face?.photoUrl || AVATAR_CITIZEN_PRIMARY
+            }))
+          : INITIAL_CITIZEN_STATE.registeredFaces;
         // Merge to maintain forward-compatible types in case we update structure
-        return { ...INITIAL_CITIZEN_STATE, ...parsed };
+        return { ...INITIAL_CITIZEN_STATE, ...parsed, registeredFaces: sanitizedFaces };
       }
     } catch (e) {
       console.error('Error hydrating citizen state:', e);
@@ -938,7 +898,15 @@ export default function App() {
     }
   }, [citizenState.hapticIntensity]);
 
-  const searchItems: SearchItem[] = [
+  const searchActionRef = useRef<{
+    activateEmergency: () => void;
+    silenceAlerts: () => void;
+  }>({
+    activateEmergency: () => {},
+    silenceAlerts: () => {}
+  });
+
+  const searchItems: SearchItem[] = useMemo(() => [
     // --- SCREENS & VIEWS ---
     {
       id: 'screen-home',
@@ -1175,6 +1143,7 @@ export default function App() {
       onSelect: () => {
         setActiveView('citizen');
         setCitizenTab('overview');
+        setIsPassportOpen(true);
       }
     },
     {
@@ -1261,7 +1230,7 @@ export default function App() {
     {
       id: 'action-master-autopilot',
       title: '🚀 Execute Master Autopilot Suite',
-      description: 'Runs parallel Gemini 3.7 Flash pitching, forum scouting, ProductHunt listing generation & ESP32 C++ firmware compilation',
+      description: 'Runs parallel Gemini AI pitching, forum scouting, ProductHunt listing generation & ESP32 C++ firmware compilation',
       category: 'Automations & Tools',
       keywords: ['autopilot', 'automation', 'run', 'execute', 'pitch', 'forum', 'scout', 'listing', 'firmware', 'c++'],
       icon: <Zap className="w-4 h-4 text-emerald-400" />,
@@ -1312,7 +1281,7 @@ export default function App() {
       keywords: ['voice', 'emergency', 'lockdown', 'blurbubble emergency'],
       icon: <ShieldAlert className="w-4 h-4 text-rose-400" />,
       onSelect: () => {
-        activateEmergencyShield();
+        searchActionRef.current.activateEmergency();
       }
     },
     {
@@ -1323,33 +1292,16 @@ export default function App() {
       keywords: ['voice', 'silence', 'mute', 'blurbubble silence'],
       icon: <VolumeX className="w-4 h-4 text-cyan-400" />,
       onSelect: () => {
-        silenceAlerts();
+        searchActionRef.current.silenceAlerts();
       }
     }
-  ];
+  ], [alertsMuted]);
 
-  const [shieldActiveSeconds, setShieldActiveSeconds] = useState<number>(0);
-
-  // Active broadcasting counter effect
   useEffect(() => {
-    let intervalId: any = null;
     if (citizenState.isBroadcasting) {
-      intervalId = setInterval(() => {
-        setShieldActiveSeconds(prev => prev + 1);
-      }, 1000);
-    } else {
-      setShieldActiveSeconds(0);
+      setBroadcastStartedAt(Date.now());
     }
-    return () => {
-      if (intervalId) clearInterval(intervalId);
-    };
   }, [citizenState.isBroadcasting]);
-
-  const formatTimeActive = (secs: number) => {
-    const m = Math.floor(secs / 60);
-    const s = secs % 60;
-    return `${m}:${s < 10 ? '0' : ''}${s}`;
-  };
 
   const [autoHideInactive, setAutoHideInactive] = useState<boolean>(false);
 
@@ -1914,6 +1866,66 @@ export default function App() {
     );
   };
 
+  // Sync search modal actions to avoid stale closures inside memoized searchItems
+  searchActionRef.current = {
+    activateEmergency: activateEmergencyShield,
+    silenceAlerts
+  };
+
+  // Sync latest keyboard handler every render so shortcuts never read stale state/callbacks
+  latestKeyHandlerRef.current = (e: KeyboardEvent) => {
+    if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
+      e.preventDefault();
+      setIsSearchOpen((prev) => !prev);
+      return;
+    }
+
+    const target = e.target as HTMLElement | null;
+    const isInput = !!target && (
+      target.tagName === 'INPUT' ||
+      target.tagName === 'TEXTAREA' ||
+      target.tagName === 'SELECT' ||
+      target.isContentEditable ||
+      target.getAttribute('role') === 'textbox'
+    );
+
+    if (e.key === 'Escape') {
+      setIsSearchOpen(false);
+      setIsViewSelectorOpen(false);
+      setShowShieldContextMenu(false);
+      setIsPassportOpen(false);
+      return;
+    }
+
+    if (!isInput && !e.metaKey && !e.ctrlKey && !e.altKey) {
+      if (e.key === 's' || e.key === 'S') {
+        e.preventDefault();
+        const next = !citizenState.isBroadcasting;
+        setCitizenState((prev) => ({ ...prev, isBroadcasting: !prev.isBroadcasting }));
+        addLog({
+          deviceModel: 'KEYBOARD_HOTKEY',
+          action: next ? 'censored' : 'ignored',
+          shieldApplied: next ? 'SHIELD_TOGGLED_ON_VIA_HOTKEY' : 'SHIELD_TOGGLED_OFF_VIA_HOTKEY',
+          distance: 0,
+          rotatedId: 'HOTKEY_TOGGLE'
+        });
+        playAlertSound('tactical_click', 50);
+      } else if (e.key === 'm' || e.key === 'M') {
+        e.preventDefault();
+        setAlertsMuted((prev) => !prev);
+        playAlertSound('tactical_click', 50);
+      } else if (e.key === '1') {
+        handleViewChangeWithHaptic('citizen');
+      } else if (e.key === '2') {
+        handleViewChangeWithHaptic('glasses');
+      } else if (e.key === '3') {
+        handleViewChangeWithHaptic('tech');
+      } else if (e.key === '4') {
+        handleViewChangeWithHaptic('audit');
+      }
+    }
+  };
+
   // Auto-simulate pedestrian handshakes & crawler interceptions
   useEffect(() => {
     if (!citizenState.isBroadcasting) return;
@@ -2054,6 +2066,41 @@ export default function App() {
       }
     }
   }, [citizenState.currentWifiSsid, citizenState.wifiRules, citizenState.wifiRulesEnabled]);
+
+  // Reactive 30-second smart schedule auto-rules evaluator (respects manual overrides per slot window)
+  const lastAppliedSlotKeyRef = useRef<string | null>(null);
+  useEffect(() => {
+    if (!citizenState.smartSchedulingEnabled) {
+      lastAppliedSlotKeyRef.current = null;
+      return;
+    }
+
+    const runScheduleCheck = () => {
+      const match = evaluateActiveScheduleSlot(citizenState.scheduleSlots, citizenState.smartSchedulingEnabled);
+      if (!match || match.slotKey === lastAppliedSlotKeyRef.current) return;
+      lastAppliedSlotKeyRef.current = match.slotKey;
+
+      setCitizenState((prev) => {
+        if (prev.isBroadcasting === match.slot.broadcastEnabled) return prev;
+        return {
+          ...prev,
+          isBroadcasting: match.slot.broadcastEnabled,
+        };
+      });
+
+      addLog({
+        deviceModel: 'SCHEDULE_AUTO_RULE',
+        action: match.slot.broadcastEnabled ? 'censored' : 'ignored',
+        shieldApplied: `SCHEDULE_${match.slot.label.toUpperCase().replace(/[^A-Z0-9]+/g, '_')}`,
+        distance: 0,
+        rotatedId: `${match.slot.startTime}-${match.slot.endTime}`,
+      });
+    };
+
+    runScheduleCheck();
+    const timer = window.setInterval(runScheduleCheck, 30_000);
+    return () => window.clearInterval(timer);
+  }, [citizenState.smartSchedulingEnabled, citizenState.scheduleSlots]);
 
   // Dynamic counter calculations
   const totalCensored = logs.filter((l) => l.action === 'censored').length;
@@ -2252,16 +2299,15 @@ export default function App() {
   }
 
   return (
+    <MotionConfig reducedMotion="user">
     <div className={`min-h-screen ${citizenState.theme === 'visibility' ? 'theme-visibility bg-zinc-50 text-zinc-900' : 'bg-slate-950 text-slate-100'} flex flex-col font-sans selection:bg-emerald-500 selection:text-slate-950`}>
       
       {/* Simulated Apple / Android OS Main Status Bar */}
       {citizenState.showTopBar !== false && (
         <div className="bg-slate-950 border-b border-slate-900/60 text-slate-400 text-xs py-2 px-4 font-mono select-none flex items-center justify-between z-50 sticky top-0 bg-slate-950/95 backdrop-blur-md">
           <div className="flex items-center gap-3">
-            {/* Live Clock on Far Left */}
-            <div className="text-[11px] font-bold text-slate-200">
-              {statusBarTime}
-            </div>
+            {/* Live Clock & Offline Status on Far Left */}
+            <LiveStatusClock />
             {/* Divider */}
             <span className="text-slate-700 select-none text-[9px]">•</span>
             {/* Carrier */}
@@ -2464,7 +2510,7 @@ export default function App() {
                     <span className="text-slate-800 text-[8px] select-none font-mono">•</span>
                     <span className="text-[8px] font-mono font-bold text-emerald-400/90 flex items-center gap-0.5" title="Broadcasting Time Active">
                       <Clock className="w-2.5 h-2.5 shrink-0 text-emerald-400/60" />
-                      {formatTimeActive(shieldActiveSeconds)}
+                      <ShieldUptimeTimer isBroadcasting={citizenState.isBroadcasting} startedAt={broadcastStartedAt} />
                     </span>
                   </div>
                 )}
@@ -2605,15 +2651,7 @@ export default function App() {
                         type="button"
                         onClick={() => {
                           const updated = !citizenState.isBroadcasting;
-                          setCitizenState(prev => {
-                            const next = { ...prev, isBroadcasting: updated };
-                            try {
-                              localStorage.setItem('blurbubble_citizen_state', JSON.stringify(next));
-                            } catch (e) {
-                              console.error('Failed saving citizen state to localStorage:', e);
-                            }
-                            return next;
-                          });
+                          setCitizenState(prev => ({ ...prev, isBroadcasting: updated }));
                           addLog({
                             deviceModel: 'WEARABLE_SHIELD',
                             action: updated ? 'censored' : 'ignored',
@@ -2658,15 +2696,7 @@ export default function App() {
                               key={mode.id}
                               type="button"
                               onClick={() => {
-                                setCitizenState(prev => {
-                                  const next = { ...prev, privacyLevel: mode.id as any };
-                                  try {
-                                    localStorage.setItem('blurbubble_citizen_state', JSON.stringify(next));
-                                  } catch (e) {
-                                    console.error('Failed saving citizen state to localStorage:', e);
-                                  }
-                                  return next;
-                                });
+                                setCitizenState(prev => ({ ...prev, privacyLevel: mode.id as any }));
                                 playAlertSound('tactical_click', 50);
                               }}
                               className={`flex items-center gap-1.5 px-2 py-1.5 rounded-lg border text-[9px] font-mono transition cursor-pointer ${
@@ -2699,15 +2729,7 @@ export default function App() {
                             key={m}
                             type="button"
                             onClick={() => {
-                              setCitizenState(prev => {
-                                const next = { ...prev, rangeMeters: m };
-                                try {
-                                  localStorage.setItem('blurbubble_citizen_state', JSON.stringify(next));
-                                } catch (e) {
-                                  console.error('Failed saving citizen state to localStorage:', e);
-                                }
-                                return next;
-                              });
+                              setCitizenState(prev => ({ ...prev, rangeMeters: m }));
                               playAlertSound('tactical_click', 40);
                             }}
                             className={`py-1 rounded text-[9px] font-mono font-bold transition cursor-pointer ${
@@ -2727,15 +2749,7 @@ export default function App() {
                       <button
                         type="button"
                         onClick={() => {
-                          setCitizenState(prev => {
-                            const next = { ...prev, showWarpGrid: !prev.showWarpGrid };
-                            try {
-                              localStorage.setItem('blurbubble_citizen_state', JSON.stringify(next));
-                            } catch (e) {
-                              console.error('Failed saving citizen state to localStorage:', e);
-                            }
-                            return next;
-                          });
+                          setCitizenState(prev => ({ ...prev, showWarpGrid: !prev.showWarpGrid }));
                           playAlertSound('tactical_click', 40);
                         }}
                         className={`w-full flex items-center justify-between px-2.5 py-1.5 rounded-lg border text-[9px] font-mono transition cursor-pointer ${
@@ -2754,15 +2768,7 @@ export default function App() {
                       <button
                         type="button"
                         onClick={() => {
-                          setAlertsMuted(prev => {
-                            const next = !prev;
-                            try {
-                              localStorage.setItem('blurbubble_alerts_muted', JSON.stringify(next));
-                            } catch (e) {
-                              console.error('Failed saving alerts_muted to localStorage:', e);
-                            }
-                            return next;
-                          });
+                          setAlertsMuted(prev => !prev);
                           playAlertSound('tactical_click', 40);
                         }}
                         className={`w-full flex items-center justify-between px-2.5 py-1.5 rounded-lg border text-[9px] font-mono transition cursor-pointer ${
@@ -2783,22 +2789,14 @@ export default function App() {
                     <button
                       type="button"
                       onClick={() => {
-                        setCitizenState(prev => {
-                          const next = {
-                            ...prev,
-                            emergencyPrivacyActive: true,
-                            isBroadcasting: true,
-                            privacyLevel: 'strict_blur' as const,
-                            irDisruptionEnabled: true,
-                            rangeMeters: 50,
-                          };
-                          try {
-                            localStorage.setItem('blurbubble_citizen_state', JSON.stringify(next));
-                          } catch (e) {
-                            console.error('Failed saving citizen state to localStorage:', e);
-                          }
-                          return next;
-                        });
+                        setCitizenState(prev => ({
+                          ...prev,
+                          emergencyPrivacyActive: true,
+                          isBroadcasting: true,
+                          privacyLevel: 'strict_blur' as const,
+                          irDisruptionEnabled: true,
+                          rangeMeters: 50,
+                        }));
                         triggerAlert(
                           '🚨 Emergency Privacy Activated!',
                           'Maximum lockdown enabled: Strict Blur, IR Disruption & 50m max shield range.',
@@ -3174,7 +3172,7 @@ export default function App() {
                           <div className="flex flex-col">
                             <span className="text-[8px] uppercase tracking-wider font-mono text-slate-400">Time Active</span>
                             <span className="text-xs font-bold font-mono text-emerald-300">
-                              {formatTimeActive(shieldActiveSeconds)}
+                              <ShieldUptimeTimer isBroadcasting={citizenState.isBroadcasting} startedAt={broadcastStartedAt} />
                             </span>
                           </div>
                         </div>
@@ -3184,7 +3182,7 @@ export default function App() {
                           onClick={(e) => {
                             e.preventDefault();
                             e.stopPropagation();
-                            setShieldActiveSeconds(0);
+                            setBroadcastStartedAt(Date.now());
                             addLog({
                               deviceModel: 'WEARABLE_SHIELD',
                               action: 'censored',
@@ -4293,12 +4291,12 @@ export default function App() {
                                 ? 'bg-emerald-500/10 border border-emerald-500/20 text-emerald-400 hover:bg-emerald-500/20'
                                 : 'bg-slate-950/50 border border-slate-850 text-slate-400 hover:text-white hover:border-slate-700'
                             }`}
-                            title="Toggle visibility of Gemini 3.7 AI Threat Analysis & Shield Optimizer"
+                            title="Toggle visibility of Gemini AI Threat Analysis & Shield Optimizer"
                           >
                             <div className="flex items-center gap-2">
                               <Sparkles className={`w-3.5 h-3.5 ${citizenState.showThreatOptimizer ? 'text-emerald-400' : 'text-slate-500'}`} />
                               <span className="flex items-center gap-1.5">
-                                Gemini 3.7 AI Threat Optimizer
+                                Gemini AI Threat Optimizer
                                 <span className="text-[8px] px-1 py-0.2 rounded bg-emerald-500/20 text-emerald-300 font-mono">
                                   AI
                                 </span>
@@ -4530,11 +4528,11 @@ export default function App() {
                 type="button"
                 onClick={() => setShowCopilot(!showCopilot)}
                 className="flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-mono font-bold bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/40 text-emerald-300 hover:text-white shadow-[0_0_15px_rgba(16,185,129,0.2)] transition cursor-pointer shrink-0"
-                title="Open Gemini 3.7 AI Tactical Privacy Copilot Chat"
+                title="Open Gemini AI Tactical Privacy Copilot Chat"
               >
                 <Bot className="w-4 h-4 text-emerald-400 animate-pulse" />
                 <span>AI COPILOT</span>
-                <span className="text-[9px] px-1.5 py-0.2 rounded bg-emerald-400 text-slate-950 font-black">3.7</span>
+                <span className="text-[9px] px-1.5 py-0.2 rounded bg-emerald-400 text-slate-950 font-black">AI</span>
               </button>
             )}
           </div>
@@ -4888,12 +4886,19 @@ export default function App() {
               exit={{ opacity: 0, scale: 0.96, y: -15 }}
               transition={{ duration: 0.25 }}
             >
-              <OSHomeLauncher
-                citizenState={citizenState}
-                setCitizenState={setCitizenState}
-                onLaunchApp={handleLaunchApp}
-                logs={logs}
-              />
+              <Suspense fallback={
+                <div className="py-16 flex flex-col items-center justify-center gap-3 text-slate-400 font-mono text-xs">
+                  <div className="w-7 h-7 rounded-full border-2 border-emerald-500/30 border-t-emerald-400 animate-spin" />
+                  <span>Loading module...</span>
+                </div>
+              }>
+                <OSHomeLauncher
+                  citizenState={citizenState}
+                  setCitizenState={setCitizenState}
+                  onLaunchApp={handleLaunchApp}
+                  logs={logs}
+                />
+              </Suspense>
             </motion.div>
           ) : (
             <motion.div
@@ -4904,6 +4909,12 @@ export default function App() {
               transition={{ duration: 0.2 }}
               className="w-full max-w-full overflow-x-hidden"
             >
+              <Suspense fallback={
+                <div className="py-20 flex flex-col items-center justify-center gap-3 text-slate-400 font-mono text-xs">
+                  <div className="w-7 h-7 rounded-full border-2 border-emerald-500/30 border-t-emerald-400 animate-spin" />
+                  <span>Loading tactical workspace...</span>
+                </div>
+              }>
               {activeView === 'citizen' && (
                 <>
                   {citizenState.showThreatOptimizer && citizenTab === 'overview' && (
@@ -4921,16 +4932,72 @@ export default function App() {
                       triggerAlert={(title, msg, type) => triggerAlert(title, msg, type as any)}
                     />
                   )}
-                  <PrivacyBeacon
-                    state={citizenState}
-                    onChange={setCitizenState}
-                    logs={logs}
-                    onClearLogs={clearLogs}
-                    activeTab={citizenTab as any}
-                    onTabChange={setCitizenTab as any}
-                    onAddLog={addLog}
-                    onTriggerAlert={triggerAlert}
-                  />
+                  {(citizenState.interfaceMode || 'simple') === 'simple' && citizenTab === 'overview' ? (
+                    <div className="bg-slate-900/60 border border-slate-800 rounded-2xl p-6 backdrop-blur-md space-y-6">
+                      {/* Streamlined Mode Switch Header */}
+                      <div className="flex flex-col sm:flex-row items-center justify-between p-2 bg-slate-900/90 border border-slate-800 rounded-2xl gap-3 shadow-lg">
+                        <div className="flex items-center gap-1.5 p-1 bg-slate-950 rounded-xl border border-slate-800 w-full sm:w-auto">
+                          <button
+                            type="button"
+                            onClick={() => setCitizenState(prev => ({ ...prev, interfaceMode: 'simple' }))}
+                            className="flex-1 sm:flex-initial flex items-center justify-center gap-2 px-3.5 py-1.5 rounded-lg text-xs font-mono font-black transition cursor-pointer bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 shadow-[0_0_10px_rgba(16,185,129,0.2)]"
+                          >
+                            <span>🌱</span>
+                            <span>Simple Citizen Mode</span>
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setCitizenState(prev => ({ ...prev, interfaceMode: 'tactical' }))}
+                            className="flex-1 sm:flex-initial flex items-center justify-center gap-2 px-3.5 py-1.5 rounded-lg text-xs font-mono font-bold transition cursor-pointer text-slate-400 hover:text-white"
+                          >
+                            <span>⚡</span>
+                            <span>Tactical Pro Mode</span>
+                          </button>
+                        </div>
+
+                        <div className="flex items-center gap-2 w-full sm:w-auto justify-end px-2">
+                          <span className="text-[10px] font-mono text-slate-400">
+                            Streamlined essentials &amp; 1-click presets
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() => setCitizenState(prev => ({ ...prev, interfaceMode: 'tactical' }))}
+                            className="flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[10px] font-mono font-bold bg-slate-950 hover:bg-slate-900 text-emerald-400 border border-emerald-500/30 transition cursor-pointer whitespace-nowrap"
+                            title="Open Tactical Pro Controller & 20+ Tools"
+                          >
+                            <LayoutGrid className="w-3 h-3" />
+                            <span>Pro Tools (20+)</span>
+                          </button>
+                        </div>
+                      </div>
+
+                      <SimpleCitizenShield
+                        state={citizenState}
+                        onChange={setCitizenState}
+                        onAddLog={addLog}
+                        onTriggerAlert={triggerAlert}
+                        alertsMuted={alertsMuted}
+                        onSetAlertsMuted={setAlertsMuted}
+                        onOpenPassport={() => setIsPassportOpen(true)}
+                        onSwitchToProMode={() => setCitizenState(prev => ({ ...prev, interfaceMode: 'tactical' }))}
+                        onNavigateToTab={(tab) => setCitizenTab(tab as any)}
+                      />
+                    </div>
+                  ) : (
+                    <PrivacyBeacon
+                      state={citizenState}
+                      onChange={setCitizenState}
+                      logs={logs}
+                      onClearLogs={clearLogs}
+                      activeTab={citizenTab as any}
+                      onTabChange={setCitizenTab as any}
+                      onAddLog={addLog}
+                      onTriggerAlert={triggerAlert}
+                      alertsMuted={alertsMuted}
+                      onSetAlertsMuted={setAlertsMuted}
+                      onOpenPassport={() => setIsPassportOpen(true)}
+                    />
+                  )}
                 </>
               )}
 
@@ -4964,6 +5031,7 @@ export default function App() {
                   onClearLogs={clearLogs}
                 />
               )}
+              </Suspense>
             </motion.div>
           )}
         </AnimatePresence>
@@ -6606,38 +6674,52 @@ export default function App() {
         )}
       </AnimatePresence>
 
-      {/* Gemini 3.6 AI Tactical Privacy Copilot Drawer */}
-      <AiTacticalCopilot
-        citizenState={citizenState}
-        isOpen={showCopilot}
-        onClose={() => setShowCopilot(false)}
-      />
+      <Suspense fallback={null}>
+        {showCopilot && (
+          <AiTacticalCopilot
+            citizenState={citizenState}
+            isOpen={showCopilot}
+            onClose={() => setShowCopilot(false)}
+          />
+        )}
 
-      {/* Global Application Command Palette & Search Modal */}
-      <GlobalSearchModal
-        isOpen={isSearchOpen}
-        onClose={() => setIsSearchOpen(false)}
-        items={searchItems}
-      />
+        {isSearchOpen && (
+          <GlobalSearchModal
+            isOpen={isSearchOpen}
+            onClose={() => setIsSearchOpen(false)}
+            items={searchItems}
+          />
+        )}
 
-      {/* App Store & PWA Launch Readiness Diagnostics Modal */}
-      <AppStoreLaunchModal
-        isOpen={isAppStoreLaunchModalOpen}
-        onClose={() => setIsAppStoreLaunchModalOpen(false)}
-        citizenState={citizenState}
-      />
+        {isAppStoreLaunchModalOpen && (
+          <AppStoreLaunchModal
+            isOpen={isAppStoreLaunchModalOpen}
+            onClose={() => setIsAppStoreLaunchModalOpen(false)}
+            citizenState={citizenState}
+          />
+        )}
 
-      {/* Web Speech API Voice Command Controller Modal & Engine */}
-      <VoiceCommandController
-        isOpen={isVoiceCommandModalOpen}
-        onOpen={() => setIsVoiceCommandModalOpen(true)}
-        onClose={() => setIsVoiceCommandModalOpen(false)}
-        onTriggerEmergency={activateEmergencyShield}
-        onSilenceAlerts={silenceAlerts}
-        alertsMuted={alertsMuted}
-        emergencyActive={!!citizenState.emergencyPrivacyActive}
-        onAddLog={addLog}
-      />
+        <VoiceCommandController
+          isOpen={isVoiceCommandModalOpen}
+          onOpen={() => setIsVoiceCommandModalOpen(true)}
+          onClose={() => setIsVoiceCommandModalOpen(false)}
+          onTriggerEmergency={activateEmergencyShield}
+          onSilenceAlerts={silenceAlerts}
+          alertsMuted={alertsMuted}
+          emergencyActive={!!citizenState.emergencyPrivacyActive}
+          onAddLog={addLog}
+        />
+
+        {isPassportOpen && (
+          <PrivacyPassportModal
+            isOpen={isPassportOpen}
+            onClose={() => setIsPassportOpen(false)}
+            state={citizenState}
+            onAddLog={addLog}
+          />
+        )}
+      </Suspense>
     </div>
+    </MotionConfig>
   );
 }

@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, lazy, Suspense } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import { 
   Shield, 
@@ -26,16 +26,25 @@ import {
   Check,
   Activity,
   Layers,
-  ArrowRight
+  ArrowRight,
+  Bluetooth,
+  X,
+  UserCheck,
+  ShieldPlus,
+  Video
 } from 'lucide-react';
 import { CitizenState, PrivacyLevel, RegisteredEntity } from '../types';
-import PrivacyPassportModal from './PrivacyPassportModal';
+import EncryptedBackupPanel from './EncryptedBackupPanel';
+const PrivacyPassportModal = lazy(() => import('./PrivacyPassportModal'));
 
 interface SimpleCitizenShieldProps {
   state: CitizenState;
   onChange: (newState: CitizenState) => void;
   onAddLog: (log: any) => void;
   onTriggerAlert: (title: string, body: string, type: any) => void;
+  alertsMuted?: boolean;
+  onSetAlertsMuted?: (muted: boolean) => void;
+  onOpenPassport?: () => void;
   onSwitchToProMode?: () => void;
   onNavigateToTab?: (tab: string) => void;
 }
@@ -127,12 +136,154 @@ export default function SimpleCitizenShield({
   onChange,
   onAddLog,
   onTriggerAlert,
+  onSetAlertsMuted,
+  onOpenPassport,
   onSwitchToProMode,
   onNavigateToTab
 }: SimpleCitizenShieldProps) {
-  const [isPassportOpen, setIsPassportOpen] = useState(false);
-  const [selectedPresetId, setSelectedPresetId] = useState<string | null>(state.activePreset || null);
+  const [localPassportOpen, setLocalPassportOpen] = useState(false);
   const [notificationBanner, setNotificationBanner] = useState<string | null>(null);
+  const [blePairingBusy, setBlePairingBusy] = useState(false);
+  const [bleNotice, setBleNotice] = useState<string | null>(null);
+  const [showQuickStart, setShowQuickStart] = useState<boolean>(() => {
+    try {
+      return typeof localStorage !== 'undefined' && localStorage.getItem('bb_quickstart_done') !== '1';
+    } catch {
+      return false;
+    }
+  });
+
+  const dismissQuickStart = () => {
+    setShowQuickStart(false);
+    try {
+      localStorage.setItem('bb_quickstart_done', '1');
+    } catch {
+      // ignore storage errors
+    }
+  };
+
+  const applyQuickStartTrack = (track: 'myself' | 'family' | 'creator') => {
+    if (track === 'myself') {
+      onChange({
+        ...state,
+        isBroadcasting: true,
+        activePreset: 'street',
+        rangeMeters: 15,
+        privacyLevel: 'strict_blur',
+        facialRecognitionOptOut: true,
+        ultrasonicMicSaturationEnabled: true,
+        acousticWatermarkingEnabled: true,
+      });
+      triggerFeedback('Quick Setup applied: Personal Shield armed at 15m');
+    } else if (track === 'family') {
+      onChange({
+        ...state,
+        isBroadcasting: true,
+        activePreset: 'commuter',
+        rangeMeters: 20,
+        privacyLevel: 'magic_removal',
+        notifyOnChildEngaged: true,
+        enablePhoneBuzz: true,
+        registeredEntities: state.registeredEntities.map((ent) =>
+          ent.type === 'smart_tag' || ent.type === 'airtag'
+            ? { ...ent, isActive: true, privacyLevel: 'magic_removal' }
+            : ent
+        ),
+      });
+      triggerFeedback('Quick Setup applied: Family & Kids tags prioritized');
+    } else {
+      onChange({
+        ...state,
+        isBroadcasting: true,
+        activePreset: 'cafe',
+        rangeMeters: 8,
+        privacyLevel: 'pixelate',
+        acousticWatermarkingEnabled: true,
+        ultrasonicMicSaturationEnabled: false,
+      });
+      triggerFeedback('Quick Setup applied: Creator / Studio shield active');
+    }
+
+    onAddLog({
+      deviceModel: 'QUICKSTART_WIZARD',
+      action: 'censored',
+      shieldApplied: `QUICKSTART_${track.toUpperCase()}`,
+      distance: 0,
+      rotatedId: state.anonymousId,
+    });
+    dismissQuickStart();
+  };
+
+  const handlePairBleBeacon = async () => {
+    setBleNotice(null);
+    const nav = typeof navigator !== 'undefined' ? (navigator as any) : null;
+    if (!nav?.bluetooth?.requestDevice) {
+      setBleNotice(
+        'Web Bluetooth hardware scanning requires a Chromium desktop/Android secure context outside restricted iframes — keeping virtual RF beacon active.'
+      );
+      return;
+    }
+
+    setBlePairingBusy(true);
+    try {
+      const device = await nav.bluetooth.requestDevice({
+        acceptAllDevices: true,
+        optionalServices: [0xfe69, 0xfd23, 'battery_service', 'device_information'],
+      });
+      const deviceId = `ble-${String(device.id || Date.now()).replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 12)}`;
+      const deviceName = device.name ? `${device.name} (Paired BLE)` : `Hardware Beacon (${deviceId.slice(-4)})`;
+
+      const existingIdx = state.registeredEntities.findIndex((e) => e.id === deviceId);
+      let nextEntities: RegisteredEntity[];
+      if (existingIdx >= 0) {
+        nextEntities = state.registeredEntities.map((e, i) =>
+          i === existingIdx ? { ...e, name: deviceName, isActive: true } : e
+        );
+      } else {
+        const newEntity: RegisteredEntity = {
+          id: deviceId,
+          name: deviceName,
+          type: 'smart_tag',
+          isActive: true,
+          privacyLevel: state.privacyLevel,
+          batteryPercent: 100,
+          acousticWatermarkingEnabled: state.acousticWatermarkingEnabled,
+          ultrasonicMicSaturationEnabled: state.ultrasonicMicSaturationEnabled,
+          vocalScramblerEnabled: state.vocalScramblerEnabled,
+        };
+        nextEntities = [newEntity, ...state.registeredEntities];
+      }
+
+      onChange({
+        ...state,
+        registeredEntities: nextEntities,
+      });
+      onAddLog({
+        deviceModel: 'WEB_BLUETOOTH_RADIO',
+        action: 'censored',
+        shieldApplied: `PAIRED_${deviceName.toUpperCase().replace(/\s+/g, '_')}`,
+        distance: 1,
+        rotatedId: deviceId,
+      });
+      triggerFeedback(`Paired physical BLE beacon: ${deviceName}`);
+    } catch (err: any) {
+      if (err?.name === 'NotFoundError') {
+        setBleNotice('Bluetooth chooser closed without selecting a beacon.');
+      } else {
+        setBleNotice(err?.message || 'Bluetooth pairing failed or was blocked by browser permissions.');
+      }
+    } finally {
+      setBlePairingBusy(false);
+    }
+  };
+
+  const openPassportModal = () => {
+    if (onOpenPassport) {
+      onOpenPassport();
+    } else {
+      setLocalPassportOpen(true);
+    }
+  };
 
   const triggerFeedback = (msg: string) => {
     setNotificationBanner(msg);
@@ -162,7 +313,6 @@ export default function SimpleCitizenShield({
   };
 
   const applyPreset = (preset: LifestylePreset) => {
-    setSelectedPresetId(preset.id);
     onChange({
       ...state,
       activePreset: preset.id,
@@ -173,6 +323,7 @@ export default function SimpleCitizenShield({
       hapticIntensity: preset.hapticIntensity,
       isBroadcasting: true
     });
+    onSetAlertsMuted?.(preset.alertsMuted);
 
     if (typeof navigator !== 'undefined' && navigator.vibrate) {
       navigator.vibrate([20, 30, 20]);
@@ -186,12 +337,14 @@ export default function SimpleCitizenShield({
       rotatedId: `PRESET_${preset.label.toUpperCase()}`
     });
 
-    triggerFeedback(`Applied "${preset.label}" Preset: ${preset.rangeMeters}m range, ${preset.privacyLevel.replace('_', ' ')}`);
+    const audioLabel = preset.alertsMuted ? 'alerts muted' : 'alerts active';
+    triggerFeedback(`Applied "${preset.label}" Preset: ${preset.rangeMeters}m range, ${preset.privacyLevel.replace('_', ' ')} (${audioLabel})`);
   };
 
   const handleSetPrivacyLevel = (level: PrivacyLevel) => {
     onChange({
       ...state,
+      activePreset: 'custom',
       privacyLevel: level
     });
 
@@ -209,6 +362,7 @@ export default function SimpleCitizenShield({
   const handleSetRange = (range: number) => {
     onChange({
       ...state,
+      activePreset: 'custom',
       rangeMeters: range
     });
   };
@@ -302,8 +456,8 @@ export default function SimpleCitizenShield({
 
           <button
             type="button"
-            onClick={() => setIsPassportOpen(true)}
-            className="flex-1 sm:flex-initial flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-mono font-bold bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 transition cursor-pointer"
+            onClick={openPassportModal}
+            className="flex-1 sm:flex-initial flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-mono font-bold bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 transition cursor-pointer whitespace-nowrap"
             title="View and download your official RFC-9402 Compliance Passport"
           >
             <Award className="w-3.5 h-3.5 text-emerald-400" />
@@ -311,6 +465,65 @@ export default function SimpleCitizenShield({
           </button>
         </div>
       </div>
+
+      {/* Dismissible 10-Second Quick Privacy Setup */}
+      {showQuickStart && (
+        <div className="p-4 rounded-2xl bg-gradient-to-r from-emerald-950/35 via-slate-900 to-cyan-950/30 border border-emerald-500/30 space-y-3">
+          <div className="flex items-start justify-between gap-3">
+            <div>
+              <span className="text-[10px] font-mono font-bold uppercase tracking-widest text-emerald-400">
+                10-Second Quick Privacy Setup
+              </span>
+              <h3 className="text-sm font-bold text-white">
+                Who are you protecting right now? Pick one setup to configure everything automatically:
+              </h3>
+            </div>
+            <button
+              type="button"
+              onClick={dismissQuickStart}
+              aria-label="Dismiss Quick Privacy Setup"
+              className="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition cursor-pointer"
+            >
+              <X className="w-4 h-4" />
+            </button>
+          </div>
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+            <button
+              type="button"
+              onClick={() => applyQuickStartTrack('myself')}
+              className="p-3 rounded-xl bg-slate-950/80 hover:bg-slate-900 border border-slate-800 hover:border-emerald-500/40 text-left transition cursor-pointer flex items-center gap-3"
+            >
+              <UserCheck className="w-5 h-5 text-emerald-400 shrink-0" />
+              <div>
+                <div className="text-xs font-bold text-white">Protect Myself</div>
+                <div className="text-[11px] text-slate-400">15m face blur &amp; mic defense</div>
+              </div>
+            </button>
+            <button
+              type="button"
+              onClick={() => applyQuickStartTrack('family')}
+              className="p-3 rounded-xl bg-slate-950/80 hover:bg-slate-900 border border-slate-800 hover:border-cyan-500/40 text-left transition cursor-pointer flex items-center gap-3"
+            >
+              <ShieldPlus className="w-5 h-5 text-cyan-400 shrink-0" />
+              <div>
+                <div className="text-xs font-bold text-white">Family &amp; Kids Tags</div>
+                <div className="text-[11px] text-slate-400">20m magic removal + alerts</div>
+              </div>
+            </button>
+            <button
+              type="button"
+              onClick={() => applyQuickStartTrack('creator')}
+              className="p-3 rounded-xl bg-slate-950/80 hover:bg-slate-900 border border-slate-800 hover:border-amber-500/40 text-left transition cursor-pointer flex items-center gap-3"
+            >
+              <Video className="w-5 h-5 text-amber-400 shrink-0" />
+              <div>
+                <div className="text-xs font-bold text-white">Creator / Studio</div>
+                <div className="text-[11px] text-slate-400">8m close cloak + audio watermark</div>
+              </div>
+            </button>
+          </div>
+        </div>
+      )}
 
       {/* Hero Master Shield Control Card */}
       <div className={`p-6 sm:p-8 rounded-3xl border transition-all duration-300 relative overflow-hidden ${
@@ -403,7 +616,7 @@ export default function SimpleCitizenShield({
 
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
           {PRESETS.map((preset) => {
-            const isSelected = selectedPresetId === preset.id || state.activePreset === preset.id;
+            const isSelected = state.activePreset === preset.id;
             return (
               <button
                 key={preset.id}
@@ -592,6 +805,7 @@ export default function SimpleCitizenShield({
                 min="1"
                 max="50"
                 value={state.rangeMeters}
+                aria-label="Protection bubble radius in meters"
                 onChange={(e) => handleSetRange(parseInt(e.target.value, 10))}
                 className="w-full h-2 bg-slate-950 rounded-lg appearance-none cursor-pointer accent-cyan-400 border border-slate-800"
               />
@@ -610,24 +824,49 @@ export default function SimpleCitizenShield({
 
       {/* Protected Belongings & Devices Quick Strip */}
       <div className="p-5 rounded-2xl bg-slate-900/80 border border-slate-800 space-y-3">
-        <div className="flex items-center justify-between">
+        <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2">
             <Smartphone className="w-4 h-4 text-blue-400" />
             <h3 className="text-sm font-bold text-white uppercase tracking-wider font-mono">
               Protected Family &amp; Belongings ({activeEntitiesCount} Online)
             </h3>
           </div>
-          {onNavigateToTab && (
+          <div className="flex items-center gap-3">
             <button
               type="button"
-              onClick={() => onNavigateToTab('tags')}
-              className="text-xs font-mono text-emerald-400 hover:text-emerald-300 transition cursor-pointer flex items-center gap-1"
+              onClick={handlePairBleBeacon}
+              disabled={blePairingBusy}
+              className="px-2.5 py-1 rounded-lg bg-blue-500/10 hover:bg-blue-500/20 border border-blue-500/30 text-blue-300 text-[11px] font-mono font-bold flex items-center gap-1.5 transition cursor-pointer disabled:opacity-50"
             >
-              <span>Manage All Tags</span>
-              <ArrowRight className="w-3.5 h-3.5" />
+              <Bluetooth className="w-3.5 h-3.5" />
+              {blePairingBusy ? 'Scanning BLE...' : 'Pair BLE Beacon'}
             </button>
-          )}
+            {onNavigateToTab && (
+              <button
+                type="button"
+                onClick={() => onNavigateToTab('tags')}
+                className="text-xs font-mono text-emerald-400 hover:text-emerald-300 transition cursor-pointer flex items-center gap-1"
+              >
+                <span>Manage All Tags</span>
+                <ArrowRight className="w-3.5 h-3.5" />
+              </button>
+            )}
+          </div>
         </div>
+
+        {bleNotice && (
+          <div className="px-3 py-2 rounded-xl bg-slate-950/80 border border-blue-500/30 text-[11px] font-mono text-blue-200 flex items-center justify-between gap-2">
+            <span>{bleNotice}</span>
+            <button
+              type="button"
+              onClick={() => setBleNotice(null)}
+              aria-label="Dismiss Bluetooth notice"
+              className="text-slate-400 hover:text-white cursor-pointer"
+            >
+              <X className="w-3.5 h-3.5" />
+            </button>
+          </div>
+        )}
 
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2.5">
           {state.registeredEntities.map((entity) => (
@@ -671,6 +910,14 @@ export default function SimpleCitizenShield({
         </div>
       </div>
 
+      {/* Encrypted Backup & Restore Vault */}
+      <EncryptedBackupPanel
+        state={state}
+        onRestoreState={onChange}
+        onAddLog={onAddLog}
+        onFeedback={triggerFeedback}
+      />
+
       {/* Bottom Emergency Action Bar */}
       <div className="p-4 rounded-2xl bg-gradient-to-r from-red-950/40 via-slate-900 to-slate-950 border border-red-500/30 flex flex-col sm:flex-row items-center justify-between gap-4">
         <div className="flex items-center gap-3">
@@ -697,13 +944,17 @@ export default function SimpleCitizenShield({
         </button>
       </div>
 
-      {/* Official Passport Modal */}
-      <PrivacyPassportModal
-        isOpen={isPassportOpen}
-        onClose={() => setIsPassportOpen(false)}
-        state={state}
-        onAddLog={onAddLog}
-      />
+      {/* Official Passport Modal fallback when rendered standalone */}
+      {!onOpenPassport && localPassportOpen && (
+        <Suspense fallback={null}>
+          <PrivacyPassportModal
+            isOpen={localPassportOpen}
+            onClose={() => setLocalPassportOpen(false)}
+            state={state}
+            onAddLog={onAddLog}
+          />
+        </Suspense>
+      )}
     </div>
   );
 }

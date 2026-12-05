@@ -222,7 +222,7 @@ export default function NDAGatekeeper({ onAccept }: NDAGatekeeperProps) {
 
           <button
             type="submit"
-            className="w-full flex items-center justify-center gap-2 px-6 py-3 bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-450 hover:to-teal-450 text-slate-950 font-black uppercase tracking-wider text-xs rounded-xl shadow-lg shadow-emerald-500/10 hover:shadow-emerald-500/20 transition duration-300 cursor-pointer focus:outline-none"
+            className="w-full flex items-center justify-center gap-2 px-6 py-3 bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-400 hover:to-teal-400 text-slate-950 font-black uppercase tracking-wider text-xs rounded-xl shadow-lg shadow-emerald-500/10 hover:shadow-emerald-500/20 transition duration-300 cursor-pointer focus:outline-none"
           >
             <Key className="w-4 h-4" />
             <span>Unlock Beta Project Workspace</span>

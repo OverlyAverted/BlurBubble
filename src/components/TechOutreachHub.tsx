@@ -16,7 +16,9 @@ import {
   ShieldCheck,
   Briefcase,
   Layers,
-  Check
+  Check,
+  AlertTriangle,
+  X
 } from 'lucide-react';
 import { DetectionLog } from '../types';
 
@@ -187,28 +189,38 @@ export const TechOutreachHub: React.FC<TechOutreachHubProps> = ({ addLog }) => {
   const [customEmail, setCustomEmail] = useState('executive-partnerships@techcompany.com');
   const [customSender, setCustomSender] = useState('Lead Privacy Systems Engineer, BlurBubble');
   const [activeTab, setActiveTab] = useState<'targets' | 'pitch' | 'dispatch' | 'forums' | 'listings' | 'firmware'>('targets');
+  const [apiError, setApiError] = useState<string | null>(null);
 
-  // Load latest competition & tech targets from Gemini 3.7 API
+  const readApiError = async (res: Response): Promise<string> => {
+    const errData = await res.json().catch(() => null);
+    return errData?.error || `Server request failed (${res.status})`;
+  };
+
+  // Load latest competition & tech targets from Gemini API
   const handleScanCompetitions = async () => {
     setIsScanning(true);
+    setApiError(null);
     try {
       const res = await fetch('/api/outreach/find-competitions');
-      if (res.ok) {
-        const data = await res.json();
-        if (data.competitionsAndTechTargets && data.competitionsAndTechTargets.length > 0) {
-          setTargets(data.competitionsAndTechTargets);
-          setSelectedTarget(data.competitionsAndTechTargets[0]);
-          addLog({
-            deviceModel: 'GEMINI_OUTREACH_AI',
-            action: 'discovered',
-            shieldApplied: `DISCOVERED_${data.competitionsAndTechTargets.length}_COMPETITION_TARGETS`,
-            distance: 0,
-            rotatedId: 'COMPETITION_SCAN_SUCCESS'
-          });
-        }
+      if (!res.ok) {
+        setApiError(await readApiError(res));
+        return;
       }
-    } catch (e) {
+      const data = await res.json();
+      if (data.competitionsAndTechTargets && data.competitionsAndTechTargets.length > 0) {
+        setTargets(data.competitionsAndTechTargets);
+        setSelectedTarget(data.competitionsAndTechTargets[0]);
+        addLog({
+          deviceModel: 'GEMINI_OUTREACH_AI',
+          action: 'discovered',
+          shieldApplied: `DISCOVERED_${data.competitionsAndTechTargets.length}_COMPETITION_TARGETS`,
+          distance: 0,
+          rotatedId: 'COMPETITION_SCAN_SUCCESS'
+        });
+      }
+    } catch (e: any) {
       console.error('Failed to scan competitions:', e);
+      setApiError(e?.message || 'Failed to scan outreach targets.');
     } finally {
       setIsScanning(false);
     }
@@ -217,24 +229,28 @@ export const TechOutreachHub: React.FC<TechOutreachHubProps> = ({ addLog }) => {
   // Scout forums
   const handleScoutForums = async () => {
     setIsScoutingForums(true);
+    setApiError(null);
     try {
       const res = await fetch('/api/automation/forum-scout');
-      if (res.ok) {
-        const data = await res.json();
-        if (data.forumDiscussions) {
-          setForumDiscussions(data.forumDiscussions);
-          setActiveTab('forums');
-          addLog({
-            deviceModel: 'FORUM_SCOUT_AGENT',
-            action: 'discovered',
-            shieldApplied: `SCOUTED_${data.forumDiscussions.length}_PRIVACY_DISCUSSIONS`,
-            distance: 0,
-            rotatedId: 'FORUM_SCOUT_SUCCESS'
-          });
-        }
+      if (!res.ok) {
+        setApiError(await readApiError(res));
+        return;
       }
-    } catch (e) {
+      const data = await res.json();
+      if (data.forumDiscussions) {
+        setForumDiscussions(data.forumDiscussions);
+        setActiveTab('forums');
+        addLog({
+          deviceModel: 'FORUM_SCOUT_AGENT',
+          action: 'discovered',
+          shieldApplied: `SCOUTED_${data.forumDiscussions.length}_PRIVACY_DISCUSSIONS`,
+          distance: 0,
+          rotatedId: 'FORUM_SCOUT_SUCCESS'
+        });
+      }
+    } catch (e: any) {
       console.error('Failed to scout forums:', e);
+      setApiError(e?.message || 'Failed to scout community forums.');
     } finally {
       setIsScoutingForums(false);
     }
@@ -243,6 +259,7 @@ export const TechOutreachHub: React.FC<TechOutreachHubProps> = ({ addLog }) => {
   // Generate directory listing
   const handleGenerateDirectoryListing = async (platformName: string) => {
     setIsGeneratingListing(true);
+    setApiError(null);
     setSelectedDirectoryPlatform(platformName);
     try {
       const res = await fetch('/api/automation/directory-submit', {
@@ -250,20 +267,23 @@ export const TechOutreachHub: React.FC<TechOutreachHubProps> = ({ addLog }) => {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ platformName })
       });
-      if (res.ok) {
-        const data = await res.json();
-        setDirectoryListing(data);
-        setActiveTab('listings');
-        addLog({
-          deviceModel: 'DIRECTORY_LISTING_AI',
-          action: 'censored',
-          shieldApplied: `GENERATED_LISTING_FOR_${platformName.toUpperCase()}`,
-          distance: 0,
-          rotatedId: 'DIRECTORY_PACKAGE_READY'
-        });
+      if (!res.ok) {
+        setApiError(await readApiError(res));
+        return;
       }
-    } catch (e) {
+      const data = await res.json();
+      setDirectoryListing(data);
+      setActiveTab('listings');
+      addLog({
+        deviceModel: 'DIRECTORY_LISTING_AI',
+        action: 'censored',
+        shieldApplied: `GENERATED_LISTING_FOR_${platformName.toUpperCase()}`,
+        distance: 0,
+        rotatedId: 'DIRECTORY_PACKAGE_READY'
+      });
+    } catch (e: any) {
       console.error('Failed to generate directory listing:', e);
+      setApiError(e?.message || 'Failed to generate directory listing.');
     } finally {
       setIsGeneratingListing(false);
     }
@@ -272,6 +292,7 @@ export const TechOutreachHub: React.FC<TechOutreachHubProps> = ({ addLog }) => {
   // Generate C++ BLE Firmware
   const handleGenerateFirmware = async () => {
     setIsGeneratingFirmware(true);
+    setApiError(null);
     try {
       const res = await fetch('/api/automation/generate-firmware', {
         method: 'POST',
@@ -282,20 +303,23 @@ export const TechOutreachHub: React.FC<TechOutreachHubProps> = ({ addLog }) => {
           rfcHash: 'RFC-9402-SHA256-ENCRYPTED'
         })
       });
-      if (res.ok) {
-        const data = await res.json();
-        setGeneratedFirmware(data);
-        setActiveTab('firmware');
-        addLog({
-          deviceModel: 'FIRMWARE_COMPILER_AI',
-          action: 'censored',
-          shieldApplied: `COMPILED_FIRMWARE_FOR_${selectedChip.toUpperCase().replace(/\s+/g, '_')}`,
-          distance: 0,
-          rotatedId: data.binaryHeaderHash || 'FIRMWARE_READY'
-        });
+      if (!res.ok) {
+        setApiError(await readApiError(res));
+        return;
       }
-    } catch (e) {
+      const data = await res.json();
+      setGeneratedFirmware(data);
+      setActiveTab('firmware');
+      addLog({
+        deviceModel: 'FIRMWARE_COMPILER_AI',
+        action: 'censored',
+        shieldApplied: `COMPILED_FIRMWARE_FOR_${selectedChip.toUpperCase().replace(/\s+/g, '_')}`,
+        distance: 0,
+        rotatedId: data.binaryHeaderHash || 'FIRMWARE_READY'
+      });
+    } catch (e: any) {
       console.error('Failed to generate firmware:', e);
+      setApiError(e?.message || 'Failed to generate firmware.');
     } finally {
       setIsGeneratingFirmware(false);
     }
@@ -305,6 +329,7 @@ export const TechOutreachHub: React.FC<TechOutreachHubProps> = ({ addLog }) => {
   const handleGeneratePitch = async (target?: CompetitionTarget) => {
     const t = target || selectedTarget;
     setIsGenerating(true);
+    setApiError(null);
     setDispatchResult(null);
     try {
       const res = await fetch('/api/outreach/generate-pitch', {
@@ -318,20 +343,24 @@ export const TechOutreachHub: React.FC<TechOutreachHubProps> = ({ addLog }) => {
         })
       });
 
-      if (res.ok) {
-        const data: GeneratedPitch = await res.json();
-        setGeneratedPitch(data);
-        setActiveTab('pitch');
-        addLog({
-          deviceModel: 'PITCH_GENERATOR_AI',
-          action: 'censored',
-          shieldApplied: `GENERATED_EXECUTIVE_PITCH_FOR_${t.name.toUpperCase().replace(/\s+/g, '_')}`,
-          distance: 0,
-          rotatedId: 'PITCH_DECK_READY'
-        });
+      if (!res.ok) {
+        setApiError(await readApiError(res));
+        return;
       }
-    } catch (e) {
+
+      const data: GeneratedPitch = await res.json();
+      setGeneratedPitch(data);
+      setActiveTab('pitch');
+      addLog({
+        deviceModel: 'PITCH_GENERATOR_AI',
+        action: 'censored',
+        shieldApplied: `GENERATED_EXECUTIVE_PITCH_FOR_${t.name.toUpperCase().replace(/\s+/g, '_')}`,
+        distance: 0,
+        rotatedId: 'PITCH_DECK_READY'
+      });
+    } catch (e: any) {
       console.error('Failed to generate pitch:', e);
+      setApiError(e?.message || 'Failed to generate pitch deck.');
     } finally {
       setIsGenerating(false);
     }
@@ -341,6 +370,7 @@ export const TechOutreachHub: React.FC<TechOutreachHubProps> = ({ addLog }) => {
   const handleServerDispatch = async () => {
     if (!generatedPitch) return;
     setIsDispatching(true);
+    setApiError(null);
     try {
       const res = await fetch('/api/outreach/send-presentation', {
         method: 'POST',
@@ -354,20 +384,24 @@ export const TechOutreachHub: React.FC<TechOutreachHubProps> = ({ addLog }) => {
         })
       });
 
-      if (res.ok) {
-        const data: DispatchResult = await res.json();
-        setDispatchResult(data);
-        setActiveTab('dispatch');
-        addLog({
-          deviceModel: 'SERVER_AUTOMATED_OUTREACH',
-          action: 'dispatched' as any,
-          shieldApplied: `SERVER_DISPATCHED_PRESENTATION_TO_${selectedTarget.name.toUpperCase().replace(/\s+/g, '_')}`,
-          distance: 0,
-          rotatedId: data.cryptographicReceipt
-        });
+      if (!res.ok) {
+        setApiError(await readApiError(res));
+        return;
       }
-    } catch (e) {
+
+      const data: DispatchResult = await res.json();
+      setDispatchResult(data);
+      setActiveTab('dispatch');
+      addLog({
+        deviceModel: 'SERVER_AUTOMATED_OUTREACH',
+        action: 'dispatched' as any,
+        shieldApplied: `SERVER_DISPATCHED_PRESENTATION_TO_${selectedTarget.name.toUpperCase().replace(/\s+/g, '_')}`,
+        distance: 0,
+        rotatedId: data.cryptographicReceipt
+      });
+    } catch (e: any) {
       console.error('Failed to dispatch presentation via server:', e);
+      setApiError(e?.message || 'Failed to dispatch presentation.');
     } finally {
       setIsDispatching(false);
     }
@@ -377,28 +411,32 @@ export const TechOutreachHub: React.FC<TechOutreachHubProps> = ({ addLog }) => {
   const [isAutopilotRunning, setIsAutopilotRunning] = useState(false);
   const handleRunAllAutopilot = async () => {
     setIsAutopilotRunning(true);
+    setApiError(null);
     try {
       const res = await fetch('/api/automation/run-all-tasks', { method: 'POST' });
-      if (res.ok) {
-        const data = await res.json();
-        if (data.competitionsAndTechTargets?.length) setTargets(data.competitionsAndTechTargets);
-        if (data.forumDiscussions?.length) setForumDiscussions(data.forumDiscussions);
-        if (data.directoryListing) setDirectoryListing(data.directoryListing);
-        if (data.generatedFirmware) setGeneratedFirmware(data.generatedFirmware);
-        if (data.generatedPitch) setGeneratedPitch(data.generatedPitch);
-        if (data.dispatchReceipt) setDispatchResult(data.dispatchReceipt);
-
-        setActiveTab('dispatch');
-        addLog({
-          deviceModel: 'AUTOPILOT_ENGINE_FULL_SUITE',
-          action: 'censored',
-          shieldApplied: `EXECUTED_FULL_SPECTRUM_AUTOMATION_SUITE`,
-          distance: 0,
-          rotatedId: data.autopilotRunId || 'AUTOPILOT_COMPLETE'
-        });
+      if (!res.ok) {
+        setApiError(await readApiError(res));
+        return;
       }
-    } catch (e) {
+      const data = await res.json();
+      if (data.competitionsAndTechTargets?.length) setTargets(data.competitionsAndTechTargets);
+      if (data.forumDiscussions?.length) setForumDiscussions(data.forumDiscussions);
+      if (data.directoryListing) setDirectoryListing(data.directoryListing);
+      if (data.generatedFirmware) setGeneratedFirmware(data.generatedFirmware);
+      if (data.generatedPitch) setGeneratedPitch(data.generatedPitch);
+      if (data.dispatchReceipt) setDispatchResult(data.dispatchReceipt);
+
+      setActiveTab('dispatch');
+      addLog({
+        deviceModel: 'AUTOPILOT_ENGINE_FULL_SUITE',
+        action: 'censored',
+        shieldApplied: `EXECUTED_FULL_SPECTRUM_AUTOMATION_SUITE`,
+        distance: 0,
+        rotatedId: data.autopilotRunId || 'AUTOPILOT_COMPLETE'
+      });
+    } catch (e: any) {
       console.error('Failed to run full autopilot suite:', e);
+      setApiError(e?.message || 'Failed to run full automation suite.');
     } finally {
       setIsAutopilotRunning(false);
     }
@@ -540,6 +578,26 @@ export const TechOutreachHub: React.FC<TechOutreachHubProps> = ({ addLog }) => {
         </div>
       </div>
 
+      {apiError && (
+        <div
+          role="alert"
+          className="flex items-center justify-between gap-3 px-4 py-3 rounded-xl bg-rose-500/10 border border-rose-500/40 text-rose-200 text-xs font-mono"
+        >
+          <div className="flex items-center gap-2 min-w-0">
+            <AlertTriangle className="w-4 h-4 text-rose-400 shrink-0" />
+            <span className="truncate">{apiError}</span>
+          </div>
+          <button
+            type="button"
+            onClick={() => setApiError(null)}
+            className="p-1 rounded-lg hover:bg-rose-500/20 text-rose-300 transition cursor-pointer shrink-0"
+            aria-label="Dismiss API error"
+          >
+            <X className="w-3.5 h-3.5" />
+          </button>
+        </div>
+      )}
+
       {/* Main Tab 1: Targets & Competitions List */}
       {activeTab === 'targets' && (
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
@@ -550,7 +608,7 @@ export const TechOutreachHub: React.FC<TechOutreachHubProps> = ({ addLog }) => {
                 <Briefcase className="w-4 h-4 text-emerald-400" />
                 Select Partner Target or Grant Competition
               </h3>
-              <span className="text-xs text-slate-500 font-mono">Gemini 3.7 Curated</span>
+              <span className="text-xs text-slate-500 font-mono">Gemini AI Curated</span>
             </div>
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -654,7 +712,7 @@ export const TechOutreachHub: React.FC<TechOutreachHubProps> = ({ addLog }) => {
               className="w-full py-3 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-black text-xs uppercase tracking-wider transition-all shadow-[0_0_20px_rgba(16,185,129,0.25)] flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
             >
               <Sparkles className={`w-4 h-4 ${isGenerating ? 'animate-spin' : ''}`} />
-              {isGenerating ? 'Gemini 3.7 Drafting Pitch Package...' : 'Auto-Draft Executive Pitch Package'}
+              {isGenerating ? 'Gemini AI Drafting Pitch Package...' : 'Auto-Draft Executive Pitch Package'}
             </button>
           </div>
         </div>

@@ -1,7 +1,13 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, lazy, Suspense } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import { useI18n } from '../lib/i18n';
-import * as d3 from 'd3';
+import {
+  AVATAR_CITIZEN_PRIMARY,
+  AVATAR_CHILD_GUARD,
+  AVATAR_GUARDIAN_FEMALE,
+  AVATAR_GUARDIAN_MALE,
+  AVATAR_CHILD_ALT,
+} from '../lib/offlineAvatars';
 
 import { 
   Radio, 
@@ -82,27 +88,17 @@ import {
   Compass,
   Gamepad2
 } from 'lucide-react';
-import { jsPDF } from 'jspdf';
-import D3SignalMap from './D3SignalMap';
-import GoogleMapsPrivacyRadar from './GoogleMapsPrivacyRadar';
-import AppleMapsPrivacyRadar from './AppleMapsPrivacyRadar';
-import BatteryPowerAreaChart from './BatteryPowerAreaChart';
-import BeaconRssiGauge from './BeaconRssiGauge';
 import SimpleCitizenShield from './SimpleCitizenShield';
-import PrivacyPassportModal from './PrivacyPassportModal';
-import { 
-  ResponsiveContainer, 
-  AreaChart, 
-  Area, 
-  XAxis, 
-  YAxis, 
-  CartesianGrid, 
-  Tooltip, 
-  Legend 
-} from 'recharts';
+import { HIERARCHY_DETAILS, HELP_TOPICS, BEACON_FEATURE_GROUPS } from '../data/privacyBeaconConfig';
+
+const D3SignalMap = lazy(() => import('./D3SignalMap'));
+const GoogleMapsPrivacyRadar = lazy(() => import('./GoogleMapsPrivacyRadar'));
+const AppleMapsPrivacyRadar = lazy(() => import('./AppleMapsPrivacyRadar'));
+const BatteryPowerAreaChart = lazy(() => import('./BatteryPowerAreaChart'));
+const BeaconRssiGauge = lazy(() => import('./BeaconRssiGauge'));
+const SignalHistoryAreaChart = lazy(() => import('./SignalHistoryAreaChart'));
 import { PrivacyLevel, CitizenState, DetectionLog, RegisteredEntity, FaceRecord, PerimeterSensor, WebTakedownRecord, EscrowKeyHolder, HardwareLicense, WifiTriggerRule } from '../types';
-// @ts-ignore
-import appLogo from '../assets/images/app_logo_1783164957092.jpg';
+import appLogo from '../assets/images/app_logo.webp';
 
 interface PrivacyBeaconProps {
   state: CitizenState;
@@ -113,254 +109,10 @@ interface PrivacyBeaconProps {
   onTabChange?: (tab: 'overview' | 'signal' | 'tags' | 'faces' | 'scrub' | 'perimeter' | 'retention' | 'escrow' | 'licensing' | 'legal' | 'pairing' | 'wifi' | 'biometric' | 'hierarchy' | 'targeted' | 'audio_shield' | 'audio_scrub' | 'audio_map' | 'experimental') => void;
   onAddLog?: (log: any) => void;
   onTriggerAlert?: (title: string, body: string, type: 'blocking' | 'child_blocking' | 'video_found' | 'video_deleted' | 'battery_warning') => void;
+  alertsMuted?: boolean;
+  onSetAlertsMuted?: (muted: boolean) => void;
+  onOpenPassport?: () => void;
 }
-
-const HIERARCHY_DETAILS: Record<string, { title: string; desc: string; icon: string; badgeColor: string; defaultRank: number }> = {
-  lockdown: {
-    title: "Total Lockdown Override",
-    desc: "System-wide override that blocks all device whitelist connections, law enforcement warrants, and third-party API exceptions.",
-    icon: "ShieldAlert",
-    badgeColor: "text-rose-400 bg-rose-500/10 border-rose-500/30",
-    defaultRank: 1
-  },
-  strict_rules: {
-    title: "Strict Restrictions (Emergency Shield)",
-    desc: "Emergency opt-out broadcast enforcing strict blur / visual removal regardless of location or relationship.",
-    icon: "Shield",
-    badgeColor: "text-amber-400 bg-amber-500/10 border-amber-500/30",
-    defaultRank: 2
-  },
-  perimeter_shields: {
-    title: "Perimeter Zones & Stationary Beacons",
-    desc: "Hard geo-fenced boundaries (schools, home zones) that enforce stationary opt-out shields on any entering device.",
-    icon: "MapPin",
-    badgeColor: "text-blue-400 bg-blue-500/10 border-blue-500/30",
-    defaultRank: 3
-  },
-  allow_list: {
-    title: "Allow List Exceptions (Family Whitelist)",
-    desc: "Permits registered family channels, close-friend device cameras, or authorized streams to bypass opt-out blurring.",
-    icon: "Users",
-    badgeColor: "text-emerald-400 bg-emerald-500/10 border-emerald-500/30",
-    defaultRank: 4
-  },
-  wifi_triggers: {
-    title: "WiFi Automation Rules",
-    desc: "Automated privacy profile switches triggered by joining specific SSID networks (office, coffee shops, home).",
-    icon: "Wifi",
-    badgeColor: "text-purple-400 bg-purple-500/10 border-purple-500/30",
-    defaultRank: 5
-  },
-  smart_schedules: {
-    title: "Smart Scheduling Profiles",
-    desc: "Time-of-day schedule blocks defining when broadcasting is automatically toggled (work hours, school runs).",
-    icon: "Clock",
-    badgeColor: "text-indigo-400 bg-indigo-500/10 border-indigo-500/30",
-    defaultRank: 6
-  }
-};
-
-const HELP_TOPICS: Record<string, {
-  title: string;
-  category: string;
-  summary: string;
-  whatItDoes: string;
-  howToUse: string;
-  benefits: string[];
-}> = {
-  overview: {
-    title: "Privacy Hub & Overview Dashboard",
-    category: "General Command Center",
-    summary: "The main cockpit of the BlurBubble application, providing real-time telemetry, visual metrics, and state indications of your active defenses.",
-    whatItDoes: "Aggregates signal indicators, historical log statistics, and current shielding levels into an easy-to-read heads-up display. It lets you monitor current BLE/WiFi active handshakes and observe overall system integrity.",
-    howToUse: "Select different sub-modules from the category tabs to configure specific protection domains. Use the layout config switches at the bottom of the dashboard to show or hide cards according to your convenience.",
-    benefits: [
-      "Real-time visibility of system and battery status.",
-      "Instant access to emergency max-security controls.",
-      "A simplified unified control interface."
-    ]
-  },
-  settings: {
-    title: "Alerts & Central App Settings",
-    category: "System Preferences",
-    summary: "Allows you to fine-tune how and when BlurBubble delivers high-priority privacy alerts, audio chimes, and haptic feedback.",
-    whatItDoes: "Enables configuring physical haptic pocket buzzer tick simulations, floating toast delivery parameters, smart-glasses brand-specific naming filters, and localized audio chimes built on web audio oscillators.",
-    howToUse: "Toggle push notification banners, activate haptic buzz simulations, customize distance/model exclusions inside notification texts, or test custom oscillator-synthesized alarm sounds.",
-    benefits: [
-      "Customize alerts to avoid notification fatigue.",
-      "Hide distance and camera models from descriptions for cleaner privacy.",
-      "Audibly test synthesizer sound profiles directly in the browser."
-    ]
-  },
-  signal: {
-    title: "Do Not Record Broadcast Signal",
-    category: "Active Defense",
-    summary: "A continuous secure local radio transmission (via BLE and WiFi-NAN) that informs nearby smart wearables and camera equipment of your explicit refusal to be recorded.",
-    whatItDoes: "It broadcasts your rolling anonymous cryptographic identifier. Complying smart glasses (like Meta Ray-Bans or Apple Vision Pro) receive this signal, lookup your coordinates, and automatically apply dynamic censorship overlay/blur to your face or profile in real-time.",
-    howToUse: "Toggle 'Broadcasting' to activate the signal. Adjust the 'Broadcast Range' slider to expand your personal privacy bubble (up to 40 meters). Choose your preferred 'Censor Shield Mode' (e.g. Magic Removal or Strict Blur) to determine how third-party cameras obscure you.",
-    benefits: [
-      "Prevent stealth recordings in public transport or cafes.",
-      "Zero-knowledge key rotation prevents tracking of your beacon.",
-      "Completely offline BLE & WiFi-NAN protocol requiring no cellular connection."
-    ]
-  },
-  faces: {
-    title: "Cryptographic Face Registry",
-    category: "Active Defense",
-    summary: "An on-device localized biometric registry that converts your facial structure into a secure, non-reversible mathematical vector for camera face-blur compliance.",
-    whatItDoes: "Instead of uploading your photos, this system computes secure face-vector hashes. When complying media platforms (YouTube, TikTok) receive footage or when edge-AI cameras scan a crowd, they match these hashes locally to blur your face without ever knowing your actual image.",
-    howToUse: "Upload or capture a photo of your face. Click 'Compute Vector Hash' to add it to your local registry. You can test face matching with the simulator by choosing an image and triggering a simulated platform upload.",
-    benefits: [
-      "Secure on-device local hashing (your photos never leave your device).",
-      "Dynamic compliance matching on public platforms.",
-      "Manage whitelisted channels that are allowed to record you."
-    ]
-  },
-  tags: {
-    title: "Smart Protection Tags & Objects",
-    category: "Active Defense",
-    summary: "Assign privacy guardrails to physical items, pets, or family members by pairing low-power BLE tags or beacons.",
-    whatItDoes: "Extends your opt-out shielding bubble to valuables, backpacks, child safety items, or pets. Complying recording devices recognize the nearby beacon ID and automatically obscure the tagged item or apply specialized blur levels (e.g., child protection overrides).",
-    howToUse: "Click 'Scan for BLE Beacons' under the Smart Tags tab. Pair the discovered beacon, name it (e.g., 'Lily\'s Backpack'), and choose its specific shielding style.",
-    benefits: [
-      "Ensure children's privacy in school or park environments.",
-      "Protect sensitive physical prototypes or documents from industrial spying.",
-      "Continuous background ping with battery-saver mode."
-    ]
-  },
-  wifi: {
-    title: "WiFi SSID Automation Triggers",
-    category: "Active Defense",
-    summary: "Automate your privacy posture transitions based on the WiFi network you are connected to.",
-    whatItDoes: "Allows your BlurBubble system to adapt instantly. For example, when you join your workplace WiFi, it can automatically set your shield to 'Magic Removal'. When you join your home WiFi, it can turn broadcasting 'OFF' and pause opt-outs for comfort.",
-    howToUse: "Add a rule by specifying the network SSID, choosing the target privacy level (e.g., Strict Blur, Pixelate), and toggling whether broadcasting or face opt-out should be active. The system will auto-apply this when connected.",
-    benefits: [
-      "Set-it-and-forget-it automated privacy transitions.",
-      "Prevent manual setting mistakes at gym, office, or cafes.",
-      "Conserve device battery by disabling broadcast in trusted home zones."
-    ]
-  },
-  hierarchy: {
-    title: "Precedence Resolution Hierarchy",
-    category: "Rules & Hierarchy",
-    summary: "The rules engine that resolves logic conflicts when multiple overlapping privacy settings or exception claims occur.",
-    whatItDoes: "Determines which rule wins when there is a conflict. For example, if a whitelisted family member is recording you, but you enter a 'Total Lockdown' geofence, the hierarchy ensures the lockdown override takes precedence, keeping you censored.",
-    howToUse: "Review the priority hierarchy tree. Drag or toggle rule configurations to modify pre-programmed rules or observe simulated resolution logic by triggering mock conflict scenarios.",
-    benefits: [
-      "Ensures predictable, deterministic privacy behavior.",
-      "Enforces physical lockdown mode in sensitive areas.",
-      "Clear visual tracking of active rules and overrides."
-    ]
-  },
-  perimeter: {
-    title: "Geo-Fenced Perimeter Zones",
-    category: "Rules & Hierarchy",
-    summary: "Stationary, coordinate-based geofences that enforce specialized privacy profiles automatically.",
-    whatItDoes: "Defines spatial boundaries (e.g., 50m around a preschool, hospital, or private residence). When any complying recording wearable or camera enters this geographic polygon, it is forced to lock its video sensor or mask out all registered profiles.",
-    howToUse: "Register a perimeter zone by giving it a title and choosing its location. Test perimeter intrusion using the live simulator to see alerts fire as devices approach boundaries.",
-    benefits: [
-      "Establish strict privacy envelopes around home or sensitive areas.",
-      "Automatic enforcement for children inside school boundaries.",
-      "Works in real-time with GPS and ultra-wideband (UWB) tracking."
-    ]
-  },
-  biometric: {
-    title: "On-Device Biometric Armor",
-    category: "Rules & Hierarchy",
-    summary: "An ultra-secure lock that prevents physical tampering, force-deactivation, or unauthorized changes to your privacy profile.",
-    whatItDoes: "Uses cryptographically backed WebAuthn / Passkey protocols to lock down settings. Once armed, any attempt to turn off broadcasting, register new faces, clear logs, or delete whitelists will prompt for fingerprint or facial scan verification.",
-    howToUse: "Go to the Biometric Lock tab, name your key, and click 'Arm Biometric Lock'. Complete the simulated touch scan to activate. When active, settings will remain securely frozen until unlocked.",
-    benefits: [
-      "Defeats physical coercion and device tampering.",
-      "Saves settings under deep hardware-isolated storage (TEE/Enclave).",
-      "Immediate alert notifications if lock tampering is detected."
-    ]
-  },
-  scrub: {
-    title: "Retroactive Media Scrub",
-    category: "Scrub & Compliance",
-    summary: "An automated decentralized web crawler that scans streaming platforms and social media indexers to find and mask unconsented videos of you.",
-    whatItDoes: "Continuously monitors popular video-sharing networks. Upon detecting your registered face vector in public streams, it automatically triggers a direct API takedown/blur compliance request, prompting platforms to censor your profile retroactively.",
-    howToUse: "Ensure your Face Registry is populated. Turn on 'Decentralized Platform Scraping'. View discovered online media in the scrubbing feed and trigger automated platform API blur compliance requests.",
-    benefits: [
-      "Cleans up existing, historical unconsented uploads.",
-      "CDN-level automated blurring rather than slow manual DMCA filings.",
-      "Direct verification handshake showing compliance logs in real-time."
-    ]
-  },
-  retention: {
-    title: "Zero-Knowledge Data Trust",
-    category: "Devices & Keys",
-    summary: "Configures on-device history retention periods, strict encryption standards, and logs auto-purging.",
-    whatItDoes: "Guarantees that your bystander logging data remains entirely private. You can customize when logs are permanently overwritten and set secure storage keys to make sure no government or platform can extract historical traces of who you've been around.",
-    howToUse: "Select a 'Purge Cycle' (e.g., 2 hours, 24 hours, or immediate). Adjust the maximum logs limit, and enable zero-knowledge local database encryption with custom credentials.",
-    benefits: [
-      "Ensures absolute data minimization compliance (GDPR Article 5).",
-      "Protects logs from forensic extraction in case of device seizure.",
-      "Completely local with no remote backup vectors."
-    ]
-  },
-  escrow: {
-    title: "Warrant & Escrow Key Override",
-    category: "Devices & Keys",
-    summary: "A democratic, multi-signature digital escrow system that allows law enforcement overrides only when authorized by court-signed warrants.",
-    whatItDoes: "Protects your absolute privacy while maintaining compliance with judicial systems. Your escrow key is split into multiple pieces (shards) held by trust authorities (like citizen unions or trusted friends). Only a cryptographically signed judicial warrant can assemble the key to pause your beacon.",
-    howToUse: "Configure your trusted keyholders. View simulated warrant requests and run the key-assembling flow to see how multi-sig verification is strictly validated before any override is granted.",
-    benefits: [
-      "Foil unlawful surveillance while adhering to legitimate warrants.",
-      "Multi-signature accountability ensures no single entity can spy on you.",
-      "Full transparency logs of any judicial request or override attempt."
-    ]
-  },
-  pairing: {
-    title: "Hardware Device Pairing",
-    category: "Devices & Keys",
-    summary: "Establish a secure, low-energy Bluetooth link between your smartphone/app and your physical BlurBubble wearable shield or key-fob.",
-    whatItDoes: "Pairs the companion app with active hardware. Once paired, the physical device and your phone act as a coordinated system, enabling precise proximity tracking, battery telemetry, and immediate haptic feedback whenever third-party recordings are blocked.",
-    howToUse: "Click 'Scan for Devices'. Locate your BlurBubble physical wearable or key-fob, click 'Pair Device', and follow the cryptographic handshake steps to secure the link.",
-    benefits: [
-      "Enables continuous real-time haptic vibration on bypass alerts.",
-      "Accurate battery tracking of your physical wearable.",
-      "Enables physical tag-out shields for physical items."
-    ]
-  },
-  licensing: {
-    title: "Hardware Licensing & Sync",
-    category: "Devices & Keys",
-    summary: "Register and synchronize official hardware manufacturer licenses and cryptographic certificates for compliant cross-border protection.",
-    whatItDoes: "Proves to platform scanners and corporate networks that your device is an officially certified, non-disruptive privacy beacon. This ensures your broadcast signal isn't blacklisted as a signal jammer and satisfies international compliance standards.",
-    howToUse: "Click 'Register New License', enter a serial identifier, and complete the cryptographic registration. Keep the synchronization active to renew certificates automatically.",
-    benefits: [
-      "Guarantees that your signal is whitelisted by major tech platforms.",
-      "Satisfies FCC, CE, and international wireless compliance guidelines.",
-      "Provides cryptographic proof of your digital rights in court."
-    ]
-  },
-  legal: {
-    title: "Legal & Regulatory Compliance",
-    category: "Scrub & Compliance",
-    summary: "Learn and test your legal standing under modern privacy frameworks like GDPR, CCPA, and decentralized digital right bills.",
-    whatItDoes: "Ensures you are fully informed of your digital rights regarding likeness ownership and public recording. Includes interactive educational guides and quizzes to test your understanding of personal privacy regulations in different jurisdictions.",
-    howToUse: "Read the dynamic legal compliance manual, start the 'Digital Rights Quiz', answer the questions, and evaluate your legal posture score.",
-    benefits: [
-      "Understand the boundaries of likeness protection in public spaces.",
-      "Provides quick-reference legal citations for filing complaints.",
-      "Keeps you updated on emerging neural-recording legislation."
-    ]
-  },
-  'privacy-levels': {
-    title: "Censor Shield Options",
-    category: "Active Defense Settings",
-    summary: "The specific masking overlays requested by your beacon and enforced on complying lenses.",
-    whatItDoes: "These options dictate how your visual presence will be replaced in media captures. Platforms or wearable glasses that recognize your broadcast will apply this exact style.",
-    howToUse: "Select 'Magic Removal' to be fully erased and replaced with AI background fills, 'Strict Blur' for high-radius blurring of your face and body, 'Pixelate' for retro low-resolution sensor blocking, or 'Opt-In' to allow normal recording.",
-    benefits: [
-      "Dynamic real-time selection of privacy strength.",
-      "Low latency, standardized compliance styling.",
-      "Adaptable based on physical environments or proximity."
-    ]
-  }
-};
 
 const getIcon = (key: string) => {
   switch (key) {
@@ -374,59 +126,7 @@ const getIcon = (key: string) => {
   }
 };
 
-const BEACON_FEATURE_GROUPS = [
-  {
-    id: 'dashboard',
-    label: 'Dashboard',
-    icon: '📊',
-    options: [
-      { value: 'overview', label: 'Overview Dashboard', icon: '🛡️', desc: 'Configure layout & view status' }
-    ]
-  },
-  {
-    id: 'realtime',
-    label: 'Real-Time Protection',
-    icon: '📡',
-    options: [
-      { value: 'signal', label: 'Privacy Signal Broadcast', icon: '📡', desc: 'Configure range & signal broadcast' },
-      { value: 'faces', label: 'My Saved Faces', icon: '👤', desc: 'Add faces to blur on cameras' },
-      { value: 'tags', label: 'Protected Belongings', icon: '🎒', desc: 'Protect bags, children\'s items, or pets' },
-      { value: 'wifi', label: 'Automated WiFi Rules', icon: '📶', desc: 'Change settings based on WiFi network' }
-    ]
-  },
-  {
-    id: 'rules',
-    label: 'Rule Priority & Security',
-    icon: '⚖️',
-    options: [
-      { value: 'hierarchy', label: 'Rule Priority Settings', icon: '⚖️', desc: 'Decide which rule wins first' },
-      { value: 'perimeter', label: 'Protected Areas', icon: '📍', desc: 'Safe zones around home, school, or work' },
-      { value: 'biometric', label: 'Settings Lock', icon: '🔒', desc: 'Security fingerprint or passcode' }
-    ]
-  },
-  {
-    id: 'devices',
-    label: 'Connected Devices & Keys',
-    icon: '🔌',
-    options: [
-      { value: 'pairing', label: 'Connect New Devices', icon: '🔌', desc: 'Link local wearables or keychains' },
-      { value: 'licensing', label: 'Device Certifications', icon: '📋', desc: 'Official safety approvals & certificates' },
-      { value: 'escrow', label: 'Law Enforcement Access Keys', icon: '🔑', desc: 'Emergency warrant keys' },
-      { value: 'retention', label: 'My Data Preferences', icon: '💾', desc: 'How long logs are stored' }
-    ]
-  },
-  {
-    id: 'compliance',
-    label: 'Web Rights & Legal Guides',
-    icon: '📖',
-    options: [
-      { value: 'scrub', label: 'Online Video Blur Requests', icon: '🎬', desc: 'Scrub your face from public videos' },
-      { value: 'legal', label: 'Your Privacy Rights Quiz', icon: '📖', desc: 'Quick guide on video laws' }
-    ]
-  }
-];
-
-export default function PrivacyBeacon({ state, onChange, logs, onClearLogs, activeTab: externalActiveTab, onTabChange: externalOnTabChange, onAddLog, onTriggerAlert }: PrivacyBeaconProps) {
+export default function PrivacyBeacon({ state, onChange, logs, onClearLogs, activeTab: externalActiveTab, onTabChange: externalOnTabChange, onAddLog, onTriggerAlert, alertsMuted, onSetAlertsMuted, onOpenPassport }: PrivacyBeaconProps) {
   const { t } = useI18n();
   const [internalActiveTab, setInternalActiveTab] = useState<'overview' | 'settings' | 'signal' | 'tags' | 'faces' | 'scrub' | 'perimeter' | 'retention' | 'escrow' | 'licensing' | 'legal' | 'pairing' | 'wifi' | 'biometric' | 'hierarchy' | 'targeted' | 'audio_shield' | 'audio_scrub' | 'audio_map' | 'experimental'>('overview');
   const [showContextHelp, setShowContextHelp] = useState(false);
@@ -2121,7 +1821,7 @@ export default function PrivacyBeacon({ state, onChange, logs, onClearLogs, acti
   
   // States for adding registered faces
   const [newFaceName, setNewFaceName] = useState('');
-  const [newFacePhoto, setNewFacePhoto] = useState('https://images.unsplash.com/photo-1438761681033-6461ffad8d80?w=150&auto=format&fit=crop&q=80');
+  const [newFacePhoto, setNewFacePhoto] = useState(AVATAR_GUARDIAN_FEMALE);
 
   // Social handles
   const [tempUsername, setTempUsername] = useState(state.socialProfile?.username || '@your_handle');
@@ -2444,7 +2144,7 @@ export default function PrivacyBeacon({ state, onChange, logs, onClearLogs, acti
     });
   };
 
-  const handleExportLogs = (format: 'csv' | 'pdf' | 'json') => {
+  const handleExportLogs = async (format: 'csv' | 'pdf' | 'json') => {
     if (!logs || logs.length === 0) return;
 
     if (format === 'json') {
@@ -2494,7 +2194,8 @@ export default function PrivacyBeacon({ state, onChange, logs, onClearLogs, acti
       link.click();
       document.body.removeChild(link);
     } else {
-      // PDF export using jsPDF
+      // PDF export using dynamically imported jsPDF
+      const { jsPDF } = await import('jspdf');
       const doc = new jsPDF();
       
       // Document header with modern, clean styling matching BlurBubble branding
@@ -3478,6 +3179,16 @@ const ALL_PRIVACY_MODULES = [
                       ? 'Streamlined essentials & 1-click presets'
                       : 'Full RF telemetry, D3 gauges & hex registers'}
                   </span>
+                  {state.interfaceMode === 'tactical' && onOpenPassport && (
+                    <button
+                      type="button"
+                      onClick={onOpenPassport}
+                      className="flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[10px] font-mono font-bold bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 transition cursor-pointer whitespace-nowrap"
+                    >
+                      <Award className="w-3 h-3 text-emerald-400" />
+                      <span>Passport</span>
+                    </button>
+                  )}
                 </div>
               </div>
 
@@ -3487,6 +3198,9 @@ const ALL_PRIVACY_MODULES = [
                   onChange={onChange}
                   onAddLog={onAddLog}
                   onTriggerAlert={onTriggerAlert}
+                  alertsMuted={alertsMuted}
+                  onSetAlertsMuted={onSetAlertsMuted}
+                  onOpenPassport={onOpenPassport}
                   onSwitchToProMode={() => onChange({ ...state, interfaceMode: 'tactical' })}
                   onNavigateToTab={(tab) => {
                     if (externalOnTabChange) externalOnTabChange(tab as any);
@@ -4629,70 +4343,10 @@ const ALL_PRIVACY_MODULES = [
                           </div>
                         </div>
 
-                        {/* Recharts Chart Container */}
-                        <div className="w-full h-[240px] bg-slate-950/60 rounded-xl border border-slate-850/60 p-2 relative">
-                          <ResponsiveContainer width="100%" height="100%">
-                            <AreaChart data={signalHistoryData} margin={{ top: 15, right: 10, left: -25, bottom: 5 }}>
-                              <defs>
-                                <linearGradient id="intensityGrad" x1="0" y1="0" x2="0" y2="1">
-                                  <stop offset="5%" stopColor="#f87171" stopOpacity={0.2}/>
-                                  <stop offset="95%" stopColor="#f87171" stopOpacity={0}/>
-                                </linearGradient>
-                                <linearGradient id="shieldGrad" x1="0" y1="0" x2="0" y2="1">
-                                  <stop offset="5%" stopColor="#10b981" stopOpacity={0.25}/>
-                                  <stop offset="95%" stopColor="#10b981" stopOpacity={0}/>
-                                </linearGradient>
-                              </defs>
-                              <CartesianGrid strokeDasharray="3 3" stroke="#1e293b" opacity={0.6} />
-                              <XAxis 
-                                dataKey="time" 
-                                stroke="#475569" 
-                                fontSize={9} 
-                                tickLine={false} 
-                                axisLine={{ stroke: '#1e293b' }}
-                              />
-                              <YAxis 
-                                stroke="#475569" 
-                                fontSize={9} 
-                                tickLine={false} 
-                                axisLine={false} 
-                                domain={[0, 100]}
-                              />
-                              <Tooltip 
-                                contentStyle={{ backgroundColor: '#0f172a', borderColor: '#1e293b', borderRadius: '12px', padding: '10px' }}
-                                labelStyle={{ color: '#94a3b8', fontWeight: 'bold', fontSize: '10px', fontFamily: 'monospace' }}
-                                itemStyle={{ fontSize: '10px', padding: '2px 0' }}
-                              />
-                              <Legend 
-                                verticalAlign="top" 
-                                height={32} 
-                                iconType="circle"
-                                iconSize={6}
-                                wrapperStyle={{ fontSize: '10px', fontFamily: 'monospace', color: '#94a3b8' }}
-                              />
-                              <Area 
-                                type="monotone" 
-                                dataKey="intensity" 
-                                name="Device Scanning Intensity" 
-                                stroke="#f87171" 
-                                strokeWidth={2} 
-                                fillOpacity={1} 
-                                fill="url(#intensityGrad)" 
-                                activeDot={{ r: 4 }}
-                              />
-                              <Area 
-                                type="monotone" 
-                                dataKey="shielding" 
-                                name="Shield Effectiveness %" 
-                                stroke="#10b981" 
-                                strokeWidth={2} 
-                                fillOpacity={1} 
-                                fill="url(#shieldGrad)" 
-                                activeDot={{ r: 4 }}
-                              />
-                            </AreaChart>
-                          </ResponsiveContainer>
-                        </div>
+                        {/* Lazy Recharts Signal History Chart */}
+                        <Suspense fallback={<div className="w-full h-[240px] rounded-xl bg-slate-950/60 border border-slate-800/60 animate-pulse" />}>
+                          <SignalHistoryAreaChart data={signalHistoryData} />
+                        </Suspense>
 
                         <div className="flex flex-col sm:flex-row items-center justify-between gap-3 pt-2 border-t border-slate-800/60">
                           <p className="text-[9px] text-slate-500 leading-relaxed max-w-xl text-left font-mono">
@@ -4794,7 +4448,7 @@ const ALL_PRIVACY_MODULES = [
                             // Determine status label & color
                             let statusText = "NOMINAL";
                             let statusColorClass = "text-emerald-400 border-emerald-500/20 bg-emerald-950/40";
-                            let barColorClass = "bg-emerald-450";
+                            let barColorClass = "bg-emerald-500";
                             let glowClass = "shadow-[0_0_10px_rgba(16,185,129,0.3)]";
 
                             if (isLow) {
@@ -4941,11 +4595,10 @@ const ALL_PRIVACY_MODULES = [
                           })}
                         </div>
 
-                        {/* Real-Time Signal Strength (RSSI) Quality Gauge (D3-based) */}
-                        <BeaconRssiGauge state={state} onChange={onChange} onAddLog={onAddLog} />
-
-                        {/* Historical Power Consumption Area Chart (Recharts) */}
-                        <BatteryPowerAreaChart state={state} />
+                        <Suspense fallback={<div className="h-44 rounded-xl bg-slate-900/60 border border-slate-800 animate-pulse" />}>
+                          <BeaconRssiGauge state={state} onChange={onChange} onAddLog={onAddLog} />
+                          <BatteryPowerAreaChart state={state} />
+                        </Suspense>
 
                         {/* Interactive Optimization Controller panel */}
                         <div className="p-4 rounded-xl border border-slate-850 bg-slate-950/40 flex flex-col md:flex-row items-center justify-between gap-4">
@@ -5034,11 +4687,13 @@ const ALL_PRIVACY_MODULES = [
                         className: "cursor-grab active:cursor-grabbing select-none w-full"
                       } : {})}
                     >
-                      <D3SignalMap
-                        state={state}
-                        onChange={onChange}
-                        onAddLog={onAddLog}
-                      />
+                      <Suspense fallback={<div className="h-72 rounded-xl bg-slate-900/60 border border-slate-800 animate-pulse" />}>
+                        <D3SignalMap
+                          state={state}
+                          onChange={onChange}
+                          onAddLog={onAddLog}
+                        />
+                      </Suspense>
                     </motion.div>
                   </motion.div>
                 )}
@@ -8373,7 +8028,7 @@ const ALL_PRIVACY_MODULES = [
                             }));
                           }}
                           className={`relative inline-flex h-5 w-9 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none ${
-                            state.batterySaverActive ? 'bg-amber-450' : 'bg-slate-800'
+                            state.batterySaverActive ? 'bg-amber-400' : 'bg-slate-800'
                           }`}
                           title="Toggle eco-friendly power saving mode (caps signal range to 8m)"
                         >
@@ -9491,14 +9146,18 @@ const ALL_PRIVACY_MODULES = [
           {/* Tab: Google Maps Privacy Radar */}
           {(activeTab as string) === 'google_maps_radar' && (
             <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} className="space-y-6">
-              <GoogleMapsPrivacyRadar citizenState={state} onChange={onChange} addLog={onAddLog} onTriggerAlert={onTriggerAlert} />
+              <Suspense fallback={<div className="h-80 rounded-xl bg-slate-900/60 border border-slate-800 animate-pulse" />}>
+                <GoogleMapsPrivacyRadar citizenState={state} onChange={onChange} addLog={onAddLog} onTriggerAlert={onTriggerAlert} />
+              </Suspense>
             </motion.div>
           )}
 
           {/* Tab: Apple Maps Privacy Shield */}
           {(activeTab as string) === 'apple_maps_radar' && (
             <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} className="space-y-6">
-              <AppleMapsPrivacyRadar citizenState={state} onChange={onChange} addLog={onAddLog} onTriggerAlert={onTriggerAlert} />
+              <Suspense fallback={<div className="h-80 rounded-xl bg-slate-900/60 border border-slate-800 animate-pulse" />}>
+                <AppleMapsPrivacyRadar citizenState={state} onChange={onChange} addLog={onAddLog} onTriggerAlert={onTriggerAlert} />
+              </Suspense>
             </motion.div>
           )}
 
@@ -10399,10 +10058,10 @@ const ALL_PRIVACY_MODULES = [
                           onChange={(e) => setNewFacePhoto(e.target.value)}
                           className="w-full bg-slate-900 border border-slate-800 rounded-lg px-3 py-1.5 text-xs text-white focus:outline-none focus:border-emerald-500/60"
                         >
-                          <option value="https://images.unsplash.com/photo-1544005313-94ddf0286df2?w=150&auto=format&fit=crop&q=80">👧 Child Photo 1</option>
-                          <option value="https://images.unsplash.com/photo-1506794778202-cad84cf45f1d?w=150&auto=format&fit=crop&q=80">👨 Male Photo 1</option>
-                          <option value="https://images.unsplash.com/photo-1494790108377-be9c29b29330?w=150&auto=format&fit=crop&q=80">👩 Female Photo 1</option>
-                          <option value="https://images.unsplash.com/photo-1502086223501-7ea6ecd79368?w=150&auto=format&fit=crop&q=80">👦 Child Photo 2</option>
+                          <option value={AVATAR_CHILD_GUARD}>👧 Child Avatar 1</option>
+                          <option value={AVATAR_GUARDIAN_MALE}>👨 Male Avatar 1</option>
+                          <option value={AVATAR_GUARDIAN_FEMALE}>👩 Female Avatar 1</option>
+                          <option value={AVATAR_CHILD_ALT}>👦 Child Avatar 2</option>
                         </select>
                       </div>
                     </div>
@@ -10695,7 +10354,7 @@ const ALL_PRIVACY_MODULES = [
 
                           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                             {/* Mobile Cams Block */}
-                            <div className="p-4 rounded-xl bg-slate-950 border border-slate-900 flex flex-col justify-between hover:border-slate-85 transition">
+                            <div className="p-4 rounded-xl bg-slate-950 border border-slate-900 flex flex-col justify-between hover:border-slate-800 transition">
                               <div className="space-y-1">
                                 <div className="flex items-center justify-between">
                                   <span className="text-xs font-bold text-white uppercase tracking-wide flex items-center gap-1.5">
@@ -10726,7 +10385,7 @@ const ALL_PRIVACY_MODULES = [
                             </div>
 
                             {/* CCTV & Security Cam Refusal */}
-                            <div className="p-4 rounded-xl bg-slate-950 border border-slate-900 flex flex-col justify-between hover:border-slate-85 transition">
+                            <div className="p-4 rounded-xl bg-slate-950 border border-slate-900 flex flex-col justify-between hover:border-slate-800 transition">
                               <div className="space-y-1">
                                 <div className="flex items-center justify-between">
                                   <span className="text-xs font-bold text-white uppercase tracking-wide flex items-center gap-1.5">
@@ -10757,7 +10416,7 @@ const ALL_PRIVACY_MODULES = [
                             </div>
 
                             {/* Smart Home IoT Exclusion */}
-                            <div className="p-4 rounded-xl bg-slate-950 border border-slate-900 flex flex-col justify-between hover:border-slate-85 transition">
+                            <div className="p-4 rounded-xl bg-slate-950 border border-slate-900 flex flex-col justify-between hover:border-slate-800 transition">
                               <div className="space-y-1">
                                 <div className="flex items-center justify-between">
                                   <span className="text-xs font-bold text-white uppercase tracking-wide flex items-center gap-1.5">
@@ -10788,7 +10447,7 @@ const ALL_PRIVACY_MODULES = [
                             </div>
 
                             {/* Aerial Drones Disruption */}
-                            <div className="p-4 rounded-xl bg-slate-950 border border-slate-900 flex flex-col justify-between hover:border-slate-85 transition">
+                            <div className="p-4 rounded-xl bg-slate-950 border border-slate-900 flex flex-col justify-between hover:border-slate-800 transition">
                               <div className="space-y-1">
                                 <div className="flex items-center justify-between">
                                   <span className="text-xs font-bold text-white uppercase tracking-wide flex items-center gap-1.5">
@@ -10810,7 +10469,7 @@ const ALL_PRIVACY_MODULES = [
                                   className={`text-[9px] px-2.5 py-1 rounded-lg font-bold uppercase transition ${
                                     state.aerialDroneDisruption
                                       ? 'bg-emerald-500/10 text-emerald-400 border border-emerald-500/20'
-                                      : 'bg-slate-900 text-slate-500 border border-slate-855'
+                                      : 'bg-slate-900 text-slate-500 border border-slate-800'
                                   }`}
                                 >
                                   {state.aerialDroneDisruption ? 'ON (ACTIVE)' : 'OFF'}
@@ -10837,7 +10496,7 @@ const ALL_PRIVACY_MODULES = [
 
                           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                             {/* OpenAI GPTBot */}
-                            <div className="p-4 rounded-xl bg-slate-950 border border-slate-900 flex flex-col justify-between hover:border-slate-85 transition">
+                            <div className="p-4 rounded-xl bg-slate-950 border border-slate-900 flex flex-col justify-between hover:border-slate-800 transition">
                               <div className="space-y-1">
                                 <div className="flex items-center justify-between">
                                   <span className="text-xs font-bold text-white uppercase tracking-wide flex items-center gap-1.5">
@@ -10859,7 +10518,7 @@ const ALL_PRIVACY_MODULES = [
                                   className={`text-[9px] px-2.5 py-1 rounded-lg font-bold uppercase transition ${
                                     state.gptBotExclusion
                                       ? 'bg-emerald-500/10 text-emerald-400 border border-emerald-500/20'
-                                      : 'bg-slate-900 text-slate-500 border border-slate-855'
+                                      : 'bg-slate-900 text-slate-500 border border-slate-800'
                                   }`}
                                 >
                                   {state.gptBotExclusion ? 'ON (ACTIVE)' : 'OFF'}
@@ -10868,7 +10527,7 @@ const ALL_PRIVACY_MODULES = [
                             </div>
 
                             {/* Google-Extended */}
-                            <div className="p-4 rounded-xl bg-slate-950 border border-slate-900 flex flex-col justify-between hover:border-slate-85 transition">
+                            <div className="p-4 rounded-xl bg-slate-950 border border-slate-900 flex flex-col justify-between hover:border-slate-800 transition">
                               <div className="space-y-1">
                                 <div className="flex items-center justify-between">
                                   <span className="text-xs font-bold text-white uppercase tracking-wide flex items-center gap-1.5">
@@ -10890,7 +10549,7 @@ const ALL_PRIVACY_MODULES = [
                                   className={`text-[9px] px-2.5 py-1 rounded-lg font-bold uppercase transition ${
                                     state.googleExtendedBlock
                                       ? 'bg-emerald-500/10 text-emerald-400 border border-emerald-500/20'
-                                      : 'bg-slate-900 text-slate-500 border border-slate-855'
+                                      : 'bg-slate-900 text-slate-500 border border-slate-800'
                                   }`}
                                 >
                                   {state.googleExtendedBlock ? 'ON (ACTIVE)' : 'OFF'}
@@ -10899,7 +10558,7 @@ const ALL_PRIVACY_MODULES = [
                             </div>
 
                             {/* Anthropic crawler block */}
-                            <div className="p-4 rounded-xl bg-slate-950 border border-slate-900 flex flex-col justify-between hover:border-slate-85 transition">
+                            <div className="p-4 rounded-xl bg-slate-950 border border-slate-900 flex flex-col justify-between hover:border-slate-800 transition">
                               <div className="space-y-1">
                                 <div className="flex items-center justify-between">
                                   <span className="text-xs font-bold text-white uppercase tracking-wide flex items-center gap-1.5">
@@ -10921,7 +10580,7 @@ const ALL_PRIVACY_MODULES = [
                                   className={`text-[9px] px-2.5 py-1 rounded-lg font-bold uppercase transition ${
                                     state.anthropicBlock
                                       ? 'bg-emerald-500/10 text-emerald-400 border border-emerald-500/20'
-                                      : 'bg-slate-900 text-slate-500 border border-slate-855'
+                                      : 'bg-slate-900 text-slate-500 border border-slate-800'
                                   }`}
                                 >
                                   {state.anthropicBlock ? 'ON (ACTIVE)' : 'OFF'}
@@ -10930,7 +10589,7 @@ const ALL_PRIVACY_MODULES = [
                             </div>
 
                             {/* Common Crawl */}
-                            <div className="p-4 rounded-xl bg-slate-950 border border-slate-900 flex flex-col justify-between hover:border-slate-85 transition">
+                            <div className="p-4 rounded-xl bg-slate-950 border border-slate-900 flex flex-col justify-between hover:border-slate-800 transition">
                               <div className="space-y-1">
                                 <div className="flex items-center justify-between">
                                   <span className="text-xs font-bold text-white uppercase tracking-wide flex items-center gap-1.5">
@@ -10952,7 +10611,7 @@ const ALL_PRIVACY_MODULES = [
                                   className={`text-[9px] px-2.5 py-1 rounded-lg font-bold uppercase transition ${
                                     state.commonCrawlOptOut
                                       ? 'bg-emerald-500/10 text-emerald-400 border border-emerald-500/20'
-                                      : 'bg-slate-900 text-slate-500 border border-slate-855'
+                                      : 'bg-slate-900 text-slate-500 border border-slate-800'
                                   }`}
                                 >
                                   {state.commonCrawlOptOut ? 'ON (ACTIVE)' : 'OFF'}
@@ -10961,7 +10620,7 @@ const ALL_PRIVACY_MODULES = [
                             </div>
 
                             {/* Identity Data Brokers */}
-                            <div className="p-4 rounded-xl bg-slate-950 border border-slate-900 flex flex-col justify-between hover:border-slate-85 transition">
+                            <div className="p-4 rounded-xl bg-slate-950 border border-slate-900 flex flex-col justify-between hover:border-slate-800 transition">
                               <div className="space-y-1">
                                 <div className="flex items-center justify-between">
                                   <span className="text-xs font-bold text-white uppercase tracking-wide flex items-center gap-1.5">
@@ -10983,7 +10642,7 @@ const ALL_PRIVACY_MODULES = [
                                   className={`text-[9px] px-2.5 py-1 rounded-lg font-bold uppercase transition ${
                                     state.dataBrokersSweep
                                       ? 'bg-emerald-500/10 text-emerald-400 border border-emerald-500/20'
-                                      : 'bg-slate-900 text-slate-500 border border-slate-855'
+                                      : 'bg-slate-900 text-slate-500 border border-slate-800'
                                   }`}
                                 >
                                   {state.dataBrokersSweep ? 'ON (ACTIVE)' : 'OFF'}
@@ -10992,7 +10651,7 @@ const ALL_PRIVACY_MODULES = [
                             </div>
 
                             {/* EU AI Act Biometric Shield */}
-                            <div className="p-4 rounded-xl bg-slate-950 border border-slate-900 flex flex-col justify-between hover:border-slate-85 transition">
+                            <div className="p-4 rounded-xl bg-slate-950 border border-slate-900 flex flex-col justify-between hover:border-slate-800 transition">
                               <div className="space-y-1">
                                 <div className="flex items-center justify-between">
                                   <span className="text-xs font-bold text-white uppercase tracking-wide flex items-center gap-1.5">
@@ -11014,7 +10673,7 @@ const ALL_PRIVACY_MODULES = [
                                   className={`text-[9px] px-2.5 py-1 rounded-lg font-bold uppercase transition ${
                                     state.euAiActShieldEnabled
                                       ? 'bg-emerald-500/10 text-emerald-400 border border-emerald-500/20'
-                                      : 'bg-slate-900 text-slate-500 border border-slate-855'
+                                      : 'bg-slate-900 text-slate-500 border border-slate-800'
                                   }`}
                                 >
                                   {state.euAiActShieldEnabled ? 'ON (ACTIVE)' : 'OFF'}
@@ -11023,7 +10682,7 @@ const ALL_PRIVACY_MODULES = [
                             </div>
 
                             {/* Illinois BIPA Deletion Automaton */}
-                            <div className="p-4 rounded-xl bg-slate-950 border border-slate-900 flex flex-col justify-between hover:border-slate-85 transition">
+                            <div className="p-4 rounded-xl bg-slate-950 border border-slate-900 flex flex-col justify-between hover:border-slate-800 transition">
                               <div className="space-y-1">
                                 <div className="flex items-center justify-between">
                                   <span className="text-xs font-bold text-white uppercase tracking-wide flex items-center gap-1.5">
@@ -11045,7 +10704,7 @@ const ALL_PRIVACY_MODULES = [
                                   className={`text-[9px] px-2.5 py-1 rounded-lg font-bold uppercase transition ${
                                     state.bipaDeletionEnabled
                                       ? 'bg-emerald-500/10 text-emerald-400 border border-emerald-500/20'
-                                      : 'bg-slate-900 text-slate-500 border border-slate-855'
+                                      : 'bg-slate-900 text-slate-500 border border-slate-800'
                                   }`}
                                 >
                                   {state.bipaDeletionEnabled ? 'ON (ACTIVE)' : 'OFF'}
@@ -11054,7 +10713,7 @@ const ALL_PRIVACY_MODULES = [
                             </div>
 
                             {/* RFC-9402 Compliance Enforcer */}
-                            <div className="p-4 rounded-xl bg-slate-950 border border-slate-900 flex flex-col justify-between hover:border-slate-85 transition">
+                            <div className="p-4 rounded-xl bg-slate-950 border border-slate-900 flex flex-col justify-between hover:border-slate-800 transition">
                               <div className="space-y-1">
                                 <div className="flex items-center justify-between">
                                   <span className="text-xs font-bold text-white uppercase tracking-wide flex items-center gap-1.5">
@@ -11076,7 +10735,7 @@ const ALL_PRIVACY_MODULES = [
                                   className={`text-[9px] px-2.5 py-1 rounded-lg font-bold uppercase transition ${
                                     state.rfc9402ComplianceEnabled
                                       ? 'bg-emerald-500/10 text-emerald-400 border border-emerald-500/20'
-                                      : 'bg-slate-900 text-slate-500 border border-slate-855'
+                                      : 'bg-slate-900 text-slate-500 border border-slate-800'
                                   }`}
                                 >
                                   {state.rfc9402ComplianceEnabled ? 'ON (ACTIVE)' : 'OFF'}
@@ -12380,7 +12039,7 @@ const ALL_PRIVACY_MODULES = [
                                   type="button"
                                   disabled={isSyncing}
                                   onClick={() => triggerAudioHandshake(app.id)}
-                                  className="w-full bg-slate-855 hover:bg-slate-800 border border-slate-700 hover:border-slate-600 text-[9px] font-bold text-slate-300 py-1 rounded transition flex items-center justify-center gap-1"
+                                  className="w-full bg-slate-850 hover:bg-slate-800 border border-slate-700 hover:border-slate-600 text-[9px] font-bold text-slate-300 py-1 rounded transition flex items-center justify-center gap-1"
                                 >
                                   {isSyncing ? (
                                     <>
@@ -12747,7 +12406,7 @@ const ALL_PRIVACY_MODULES = [
                       {audioTakedowns.map((tk) => {
                         const waveBars = [15, 28, 42, 20, 10, 18, 35, 52, 40, 25, 30, 48, 60, 45, 20, 32, 40, 15, 25, 38, 50, 30, 12, 18, 26, 42, 35, 10, 22, 30, 45, 15];
                         return (
-                          <div key={tk.id} className="bg-slate-950/40 border border-slate-855 rounded-xl p-4 space-y-4 text-xs">
+                          <div key={tk.id} className="bg-slate-950/40 border border-slate-800 rounded-xl p-4 space-y-4 text-xs">
                             <div className="flex items-center justify-between">
                               <div className="flex items-center gap-2">
                                 <span className="text-base">
@@ -13584,11 +13243,13 @@ const ALL_PRIVACY_MODULES = [
                   </div>
 
                   <div className="rounded-xl overflow-hidden border border-slate-800 bg-slate-950 p-2">
-                    {state.preferredMapProvider === 'apple' ? (
-                      <AppleMapsPrivacyRadar citizenState={state} onChange={onChange} addLog={onAddLog} onTriggerAlert={onTriggerAlert} />
-                    ) : (
-                      <GoogleMapsPrivacyRadar citizenState={state} onChange={onChange} addLog={onAddLog} onTriggerAlert={onTriggerAlert} />
-                    )}
+                    <Suspense fallback={<div className="h-72 rounded-xl bg-slate-900/60 border border-slate-800 animate-pulse" />}>
+                      {state.preferredMapProvider === 'apple' ? (
+                        <AppleMapsPrivacyRadar citizenState={state} onChange={onChange} addLog={onAddLog} onTriggerAlert={onTriggerAlert} />
+                      ) : (
+                        <GoogleMapsPrivacyRadar citizenState={state} onChange={onChange} addLog={onAddLog} onTriggerAlert={onTriggerAlert} />
+                      )}
+                    </Suspense>
                   </div>
                 </div>
               </div>

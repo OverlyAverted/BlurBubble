@@ -25,18 +25,22 @@ All historical master prompts, milestone parameters, and developmental registers
 
 ## 📁 Application Structure
 
-*   `/src/App.tsx`: Main dashboard and application shell containing tab routing and simulation engines.
+*   `/src/App.tsx`: Main dashboard and application shell containing lazy-loaded tab routing, hotkeys, and simulation engines.
+*   `/src/components/LiveStatusClock.tsx` & `/src/components/ShieldUptimeTimer.tsx`: Isolated `React.memo` 1Hz clock/timer modules preventing full-app re-renders.
+*   `/src/data/privacyBeaconConfig.ts`: Static RF hierarchy details, help topics, and beacon feature registry extracted from `PrivacyBeacon.tsx`.
 *   `/src/types.ts`: Holds shared TypeScript types, interface contracts, and schema declarations.
-*   `/index.html`: Entry point. Do not modify unless adding a public stylesheet or external font-import.
-*   `metadata.json`: Defines name, frame permissions, and major capabilities.
+*   `/server.ts`: Express server hosting Vite middleware in dev and hardened `/api/*` Gemini AI proxy routes (`gemini-4-hydrogen`) with rate limiting and strict input validation.
+*   `/index.html` & `/public/manifest.webmanifest`: PWA entry point, SVG/PNG icons, and Workbox service worker integration (`vite-plugin-pwa`).
+*   `metadata.json`: Defines name, frame permissions, and major capabilities (`MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API`).
 
 ---
 
 ## 🔒 Engineering Decisions
 
-1.  **Client-Side Only State**: The application runs completely offline using local state and simulated sensors to represent wearable BLE/RF beacon controller interactions. Do not implement unrequested server-side databases or real Bluetooth/RF browser integrations unless specifically requested.
-2.  **App Customization Options**: Customization menus, top bar toggles, and UI panel selections (including **Language Selection**) are cleanly nested inside the **Collapsible App Interface Options** panel under the "Choose What Boxes to Show" area. Keep this nested structure clean and unified.
-3.  **Real-Time Simulators**:
+1.  **Local-First Shield State + Server-Side AI Proxy**: Core shield toggles, BLE beacon lists, biometrics hashes, and compliance logs run 100% locally in the browser (`localStorage`). Optional AI endpoints live strictly on the server (`/server.ts`) using `process.env.GEMINI_API_KEY`—never expose API keys in client code, never fake missing-key responses, and always return structured HTTP JSON errors (`400`/`429`/`502`/`503`).
+2.  **Real Web Crypto Verification**: `PrivacyPassportModal` retains its active `{ publicKey, signedPayload }` artifact so cryptographic signature verification executes genuinely against the issued ECDSA P-256 payload.
+3.  **App Customization Options**: Customization menus, top bar toggles, and UI panel selections (including **Language Selection**) are cleanly nested inside the **Collapsible App Interface Options** panel under the "Choose What Boxes to Show" area. Keep this nested structure clean and unified.
+4.  **Real-Time Simulators**:
     *   **Signal Shield**: Real-time signal radius simulator showing physical boundaries.
     *   **Glasses Feed**: Interactive camera overlay showing mock face recognition and selective censorship (Pixelate, Emoji, Magic Removal).
     *   **Timeline / compliance audit**: Feed tracking active handshakes, signal deflections, and compliance handshakes.

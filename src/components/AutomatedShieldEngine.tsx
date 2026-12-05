@@ -108,7 +108,7 @@ export const AutomatedShieldEngine: React.FC<AutomatedShieldEngineProps> = ({
         if (prev <= 1) {
           // Trigger automated AI threat evaluation
           setTimeout(() => {
-            setLastAutoAction('Automated Gemini 3.7 background threat scan completed. Environment clear.');
+            setLastAutoAction('Automated Gemini AI background threat scan completed. Environment clear.');
             setTotalActionsCount(c => c + 1);
             if (addLog) {
               addLog({
@@ -390,7 +390,7 @@ export const AutomatedShieldEngine: React.FC<AutomatedShieldEngineProps> = ({
           {/* AI Threat Scan Rule */}
           <div className="space-y-1.5">
             <label className="text-[10px] text-slate-400 uppercase block">
-              2. Gemini 3.7 Background Threat Sweep:
+              2. Gemini AI Background Threat Sweep:
             </label>
             <div className="flex flex-wrap gap-1">
               {[30, 60, 120, 0].map(secs => (

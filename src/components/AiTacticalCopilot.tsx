@@ -22,7 +22,7 @@ export const AiTacticalCopilot: React.FC<AiTacticalCopilotProps> = ({ citizenSta
     {
       id: 'welcome',
       sender: 'assistant',
-      text: 'Greetings. I am the BlurBubble Tactical Privacy Copilot powered by Gemini 3.7. I provide real-time analysis of RFC-9402 broadcast telemetry, RF shield modulation, and multi-sensor defense. What privacy scenario can I optimize for you?',
+      text: 'Greetings. I am the BlurBubble Tactical Privacy Copilot powered by Gemini AI. I provide real-time analysis of RFC-9402 broadcast telemetry, RF shield modulation, and multi-sensor defense. What privacy scenario can I optimize for you?',
       timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
     }
   ]);
@@ -72,14 +72,15 @@ export const AiTacticalCopilot: React.FC<AiTacticalCopilotProps> = ({ citizenSta
       });
 
       if (!res.ok) {
-        throw new Error(`Server returned status ${res.status}`);
+        const errData = await res.json().catch(() => null);
+        throw new Error(errData?.error || `Server returned status ${res.status}`);
       }
 
       const data = await res.json();
       const assistantMsg: ChatMessage = {
         id: (Date.now() + 1).toString(),
         sender: 'assistant',
-        text: data.reply || 'No reply received from Gemini 3.7.',
+        text: data.reply || 'No reply received from Gemini AI.',
         timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
       };
       setMessages(prev => [...prev, assistantMsg]);
@@ -118,7 +119,7 @@ export const AiTacticalCopilot: React.FC<AiTacticalCopilotProps> = ({ citizenSta
               <div className="flex items-center gap-1.5">
                 <span className="text-xs font-bold font-sans text-white">AI Tactical Copilot</span>
                 <span className="text-[9px] px-1.5 py-0.2 rounded bg-emerald-500/20 text-emerald-300 font-mono font-bold border border-emerald-500/30">
-                  Gemini 3.7
+                  Gemini AI
                 </span>
               </div>
               <span className="text-[10px] font-mono text-slate-400 block">
@@ -174,7 +175,7 @@ export const AiTacticalCopilot: React.FC<AiTacticalCopilotProps> = ({ citizenSta
                 {m.sender === 'assistant' && (
                   <div className="text-[10px] font-mono text-emerald-400 font-bold uppercase mb-1.5 flex items-center gap-1.5">
                     <Sparkles className="w-3 h-3 text-emerald-400" />
-                    <span>Gemini 3.7 Tactical Core</span>
+                    <span>Gemini AI Tactical Core</span>
                   </div>
                 )}
                 <p className="whitespace-pre-line text-xs">{m.text}</p>
@@ -187,7 +188,7 @@ export const AiTacticalCopilot: React.FC<AiTacticalCopilotProps> = ({ citizenSta
           {loading && (
             <div className="flex items-center gap-2 text-emerald-400 font-mono text-xs p-2.5 bg-slate-900/60 rounded-xl border border-slate-800/80">
               <RefreshCw className="w-3.5 h-3.5 animate-spin text-emerald-400" />
-              <span>Gemini 3.7 analyzing defense telemetry...</span>
+              <span>Gemini AI analyzing defense telemetry...</span>
             </div>
           )}
           <div ref={messagesEndRef} />

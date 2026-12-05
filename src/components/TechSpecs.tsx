@@ -1,7 +1,7 @@
-import React, { useState } from 'react';
+import React, { useState, lazy, Suspense } from 'react';
 import { motion } from 'motion/react';
 import { vocalScramblerAudio } from '../lib/vocalScramblerAudio';
-import { TechOutreachHub } from './TechOutreachHub';
+const TechOutreachHub = lazy(() => import('./TechOutreachHub').then(m => ({ default: m.TechOutreachHub })));
 import { 
   Shield, 
   Radio, 
@@ -2113,7 +2113,9 @@ void main() {
       {specsTab === 'pitch' && (
         <div className="space-y-6 animate-fadeIn">
           {/* Automated Server-Side Outreach API Component */}
-          <TechOutreachHub addLog={onAddLog || (() => {})} />
+          <Suspense fallback={<div className="p-6 text-center text-xs font-mono text-slate-400">Loading Tech Outreach Hub...</div>}>
+            <TechOutreachHub addLog={onAddLog || (() => {})} />
+          </Suspense>
 
           {/* Working App status */}
           <div className="bg-gradient-to-r from-purple-950/30 via-slate-900/80 to-pink-950/30 border border-purple-500/30 rounded-2xl p-6 backdrop-blur-md">
@@ -4439,7 +4441,9 @@ void OnRawFrameCaptured(YUVFrame* frame, BLEScannerEnvelope* envelope) {
       {specsTab === 'portal' && (
             <div className="space-y-8 animate-fadeIn">
               {/* Automated Server-Side Outreach API & Pitch Hub Component */}
-              <TechOutreachHub addLog={onAddLog || (() => {})} />
+              <Suspense fallback={<div className="p-6 text-center text-xs font-mono text-slate-400">Loading Tech Outreach Hub...</div>}>
+                <TechOutreachHub addLog={onAddLog || (() => {})} />
+              </Suspense>
 
               {/* Portal Header Banner */}
               <div className="bg-gradient-to-r from-slate-900 via-slate-900/95 to-slate-950/90 border border-slate-850 rounded-2xl p-6 relative overflow-hidden">

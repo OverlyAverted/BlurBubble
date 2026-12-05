@@ -1,4 +1,4 @@
-import React, { useRef, useState, useEffect } from 'react';
+import React, { useRef, useState, useEffect, lazy, Suspense } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import { initWasmEngine, applyWasmInvert, fastBoxBlur, fastPixelate, getWasmStatus } from '../lib/wasmBlur';
 import { 
@@ -46,10 +46,10 @@ import {
   Sliders
 } from 'lucide-react';
 import { CitizenState, Pedestrian, PrivacyLevel, DetectionLog, RegisteredEntity } from '../types';
-import AudioLab from './AudioLab';
-import GpuShaderCore from './GpuShaderCore';
-import PrivacyThreatMap from './PrivacyThreatMap';
-import { AiVisionCensorship } from './AiVisionCensorship';
+const AudioLab = lazy(() => import('./AudioLab'));
+const GpuShaderCore = lazy(() => import('./GpuShaderCore'));
+const PrivacyThreatMap = lazy(() => import('./PrivacyThreatMap'));
+const AiVisionCensorship = lazy(() => import('./AiVisionCensorship').then(m => ({ default: m.AiVisionCensorship })));
 
 interface GlassesHUDProps {
   citizenState: CitizenState;
@@ -2161,11 +2161,13 @@ export default function GlassesHUD({ citizenState, onChange, addLog, logs = [], 
 
       {/* Main Viewport Container */}
       {activeTab === 'audio-lab' ? (
-        <AudioLab
-          citizenState={citizenState}
-          addLog={addLog}
-          isActive={activeTab === 'audio-lab'}
-        />
+        <Suspense fallback={<div className="p-8 text-center text-xs font-mono text-slate-400">Loading Acoustic Lab...</div>}>
+          <AudioLab
+            citizenState={citizenState}
+            addLog={addLog}
+            isActive={activeTab === 'audio-lab'}
+          />
+        </Suspense>
       ) : (
         <div className="grid grid-cols-1 xl:grid-cols-12 gap-6 items-start">
         {/* Viewfinder Sandbox */}
@@ -4032,11 +4034,13 @@ export default function GlassesHUD({ citizenState, onChange, addLog, logs = [], 
               </div>
 
               <div className="my-3 flex-1 min-h-0 font-sans">
-                <PrivacyThreatMap
-                  citizenState={citizenState}
-                  onChange={onChange || (() => {})}
-                  addLog={addLog}
-                />
+                <Suspense fallback={<div className="p-8 text-center text-xs font-mono text-slate-400">Loading Threat Map...</div>}>
+                  <PrivacyThreatMap
+                    citizenState={citizenState}
+                    onChange={onChange || (() => {})}
+                    addLog={addLog}
+                  />
+                </Suspense>
               </div>
 
               {/* Bottom Row Information */}
@@ -5856,10 +5860,12 @@ export default function GlassesHUD({ citizenState, onChange, addLog, logs = [], 
 
           {/* GPU Fragment Shader Core Module */}
           {activeTab === 'street' && (
-            <GpuShaderCore 
-              glassClarityMode={glassClarityMode} 
-              playHudSound={playHudSound} 
-            />
+            <Suspense fallback={<div className="p-4 text-center text-xs font-mono text-slate-400">Initializing Shader Core...</div>}>
+              <GpuShaderCore 
+                glassClarityMode={glassClarityMode} 
+                playHudSound={playHudSound} 
+              />
+            </Suspense>
           )}
 
           {/* Advanced Tech Stack Bento Grid */}
@@ -5953,8 +5959,30 @@ export default function GlassesHUD({ citizenState, onChange, addLog, logs = [], 
       </div>
       )}
 
-      {/* Gemini 3.7 Vision AI Optical Censorship Assistant */}
-      <AiVisionCensorship citizenState={citizenState} onChange={onChange || (() => {})} addLog={addLog} />
+      {/* Gemini Vision AI Optical Censorship Assistant */}
+      <Suspense fallback={null}>
+        <AiVisionCensorship
+          citizenState={citizenState}
+          onChange={onChange || (() => {})}
+          addLog={addLog}
+          onCaptureLiveFrame={() => {
+            const video = videoRef.current;
+            if (!video || video.readyState < 2 || !video.videoWidth || !video.videoHeight) {
+              return null;
+            }
+            const snap = document.createElement('canvas');
+            snap.width = 320;
+            snap.height = 200;
+            const sctx = snap.getContext('2d');
+            if (!sctx) return null;
+            sctx.drawImage(video, 0, 0, snap.width, snap.height);
+            return {
+              dataUrl: snap.toDataURL('image/jpeg', 0.8),
+              source: 'live-camera' as const,
+            };
+          }}
+        />
+      </Suspense>
     </div>
   );
 }

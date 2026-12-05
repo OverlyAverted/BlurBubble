@@ -111,11 +111,12 @@ To defend against retroactive lookup networks (such as PimEyes, BeenVerified, Sp
 To ensure seamless mutual compliance between citizens, physical event organizers, educational institutions, and smart camera operators, BlurBubble provides an on-demand, cryptographically verifiable **Citizen Privacy Passport**:
 
 ### 6.1 Cryptographic Digital Signature & Proof of Standard
-*   **ECDSA P-256 Asymmetric Key Binding**: Each passport is digitally signed using standard browser-native Web Crypto (`SubtleCrypto`), binding the citizen's ephemeral anonymous ID, active privacy parameters (range, face vector opt-out status, acoustic scrambling), and UTC timestamp.
-*   **Zero-Knowledge Audit Trail**: The signature can be verified in under 5ms by any compliant scanner or judicial inspector without exposing the user's real name, government ID, or precise location history.
+*   **ECDSA P-256 Asymmetric Key Binding & Live Re-Verification**: Each passport generates an ephemeral browser-native Web Crypto (`SubtleCrypto`) ECDSA P-256 keypair, signs the canonical JSON compliance payload (`SHA-256`), and retains the issued public key and signed payload artifact so auditors can perform real signature re-verification (`VALID` / `INVALID`) at any time without fallback spoofing.
+*   **Zero-Knowledge Audit Trail**: The signature can be verified in under 5ms locally without exposing the user's real name, government ID, or precise location history.
 *   **Legal In-Situ Notice for Security & Venue Staff**: Provides clear physical and printable documentation certifying that the citizen's wearable device is a passive, non-interfering opt-out transmitter complying with FCC Part 15 and CE wireless non-interference mandates, rather than a signal jammer.
+*   **Offline PWA Availability**: Workbox service worker precaching ensures the dashboard and Privacy Passport remain accessible offline in underground transit or restricted signal zones.
 
 ### 6.2 Dual Interface & Accessibility Standards
-*   **Simple Citizen Mode**: Provides accessible, zero-jargon controls and 1-click lifestyle presets (Transit Commute, Public Cafe, Street Walk, Ghost Stealth, Home Safe) to ensure non-technical citizens and parents can exercise digital privacy sovereignty without friction.
-*   **Tactical Pro Mode**: Retains deep RF link budget telemetry, calibrated D3 RSSI gauges, and multi-factor compliance scores for privacy researchers, legal counsel, and hardware engineers.
+*   **Simple Citizen Mode**: Provides accessible, zero-jargon controls, synced preset alert muting, and 1-click lifestyle presets (Transit Commute, Public Cafe, Street Walk, Ghost Stealth, Home Safe) to ensure non-technical citizens and parents can exercise digital privacy sovereignty without friction.
+*   **Tactical Pro Mode**: Retains deep RF link budget telemetry, calibrated D3 RSSI gauges, Recharts power consumption charts, and quick-access Passport inspection for privacy researchers, legal counsel, and hardware engineers.
 
