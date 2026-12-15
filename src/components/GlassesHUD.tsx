@@ -43,8 +43,12 @@ import {
   X,
   Mic,
   Volume2,
-  Sliders
+  Sliders,
+  Download,
+  Video,
+  Square
 } from 'lucide-react';
+import { drawRedactedCompositeFrame, exportRedactedPngSnapshot, pickSupportedVideoMimeType } from '../lib/redactedMediaExport';
 import { CitizenState, Pedestrian, PrivacyLevel, DetectionLog, RegisteredEntity } from '../types';
 const AudioLab = lazy(() => import('./AudioLab'));
 const GpuShaderCore = lazy(() => import('./GpuShaderCore'));
@@ -217,6 +221,25 @@ export default function GlassesHUD({ citizenState, onChange, addLog, logs = [], 
   const [availableCameras, setAvailableCameras] = useState<MediaDeviceInfo[]>([]);
   const [selectedWebcamId, setSelectedWebcamId] = useState<string>('');
   const [selectedQrCameraId, setSelectedQrCameraId] = useState<string>('');
+
+  // Redacted EXIF-stripped Photo & Video Export states
+  const [isRecordingRedactedVideo, setIsRecordingRedactedVideo] = useState(false);
+  const [redactedRecordSeconds, setRedactedRecordSeconds] = useState(0);
+  const [mediaExportStatus, setMediaExportStatus] = useState<string | null>(null);
+  const mediaRecorderRef = useRef<MediaRecorder | null>(null);
+  const mediaRenderRafRef = useRef<number | null>(null);
+  const mediaTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  const mediaStreamRef = useRef<MediaStream | null>(null);
+  const latestCaptureParamsRef = useRef({
+    blurX: 50,
+    blurY: 40,
+    privacyLevel: citizenState.privacyLevel,
+    shouldRedact: true,
+    emergencyActive: false,
+    isMirrored: true,
+    trackingMode: 'face' as 'face' | 'body',
+    anonymousId: citizenState.anonymousId,
+  });
 
   useEffect(() => {
     if (typeof navigator !== 'undefined' && navigator.mediaDevices && navigator.mediaDevices.enumerateDevices) {
@@ -1186,8 +1209,8 @@ export default function GlassesHUD({ citizenState, onChange, addLog, logs = [], 
         });
         playHudSound('success');
       } catch (err: any) {
-        console.error("Failed to load BlazeFace:", err);
-        setEdgeAiModelError(err.message || 'Error loading TensorFlow/BlazeFace scripts.');
+        console.warn("Edge AI CDN load skipped:", err);
+        setEdgeAiModelError('CDN unreachable offline — local FaceDetector + Integral Chrominance AI remains active.');
         setEdgeAiModelLoading(false);
         setUseEdgeAiModel(false);
       }
@@ -1992,6 +2015,202 @@ export default function GlassesHUD({ citizenState, onChange, addLog, logs = [], 
     );
   };
 
+  latestCaptureParamsRef.current = {
+    blurX: blurPosition.x,
+    blurY: blurPosition.y,
+    privacyLevel: citizenState.privacyLevel,
+    shouldRedact: Boolean(citizenState.emergencyPrivacyActive || (citizenState.isBroadcasting && !citizenState.overrideActive)),
+    emergencyActive: Boolean(citizenState.emergencyPrivacyActive),
+    isMirrored: webcamFacingMode === 'user' && !selectedWebcamId,
+    trackingMode: aiTrackingMode === 'body' ? 'body' : 'face',
+    anonymousId: citizenState.anonymousId,
+  };
+
+  const stopRedactedVideoRecording = () => {
+    if (mediaRenderRafRef.current !== null) {
+      cancelAnimationFrame(mediaRenderRafRef.current);
+      mediaRenderRafRef.current = null;
+    }
+    if (mediaTimerRef.current !== null) {
+      clearInterval(mediaTimerRef.current);
+      mediaTimerRef.current = null;
+    }
+    if (mediaRecorderRef.current && mediaRecorderRef.current.state !== 'inactive') {
+      try {
+        mediaRecorderRef.current.stop();
+      } catch {
+        // ignore stop errors
+      }
+    }
+    if (mediaStreamRef.current) {
+      mediaStreamRef.current.getTracks().forEach((t) => t.stop());
+      mediaStreamRef.current = null;
+    }
+    setIsRecordingRedactedVideo(false);
+  };
+
+  useEffect(() => {
+    return () => {
+      stopRedactedVideoRecording();
+    };
+  }, []);
+
+  const handleCaptureRedactedPhoto = async () => {
+    try {
+      const width = 640;
+      const height = 480;
+      const exportCanvas = document.createElement('canvas');
+      exportCanvas.width = width;
+      exportCanvas.height = height;
+      const pixelBufCanvas = document.createElement('canvas');
+      const ctx = exportCanvas.getContext('2d');
+      if (!ctx) return;
+
+      const p = latestCaptureParamsRef.current;
+      drawRedactedCompositeFrame(ctx, useVirtualWebcam ? null : videoRef.current, pixelBufCanvas, {
+        width,
+        height,
+        isMirrored: p.isMirrored,
+        shouldRedact: p.shouldRedact,
+        privacyLevel: p.privacyLevel,
+        emergencyActive: p.emergencyActive,
+        trackingMode: p.trackingMode,
+        blurXPercent: p.blurX,
+        blurYPercent: p.blurY,
+        anonymousId: p.anonymousId,
+      });
+
+      const { blob, filename } = await exportRedactedPngSnapshot(exportCanvas);
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+
+      playHudSound('success');
+      setMediaExportStatus(`Saved EXIF-stripped PNG (${filename})`);
+      addLog({
+        deviceModel: 'OPTICAL_EXPORTER',
+        action: 'censored',
+        shieldApplied: 'REDACTED_PHOTO_EXPORTED',
+        distance: 0,
+        rotatedId: filename.slice(0, 24),
+      });
+    } catch (err: any) {
+      setMediaExportStatus(err?.message || 'Failed to export redacted snapshot.');
+    }
+  };
+
+  const handleToggleRedactedVideoRecording = () => {
+    if (isRecordingRedactedVideo) {
+      stopRedactedVideoRecording();
+      return;
+    }
+
+    if (typeof MediaRecorder === 'undefined') {
+      setMediaExportStatus('Video recording (MediaRecorder) is unavailable in this browser.');
+      return;
+    }
+
+    try {
+      const width = 640;
+      const height = 480;
+      const recCanvas = document.createElement('canvas');
+      recCanvas.width = width;
+      recCanvas.height = height;
+      const pixelBufCanvas = document.createElement('canvas');
+      const ctx = recCanvas.getContext('2d');
+      if (!ctx) return;
+
+      const renderFrame = () => {
+        const p = latestCaptureParamsRef.current;
+        drawRedactedCompositeFrame(ctx, useVirtualWebcam ? null : videoRef.current, pixelBufCanvas, {
+          width,
+          height,
+          isMirrored: p.isMirrored,
+          shouldRedact: p.shouldRedact,
+          privacyLevel: p.privacyLevel,
+          emergencyActive: p.emergencyActive,
+          trackingMode: p.trackingMode,
+          blurXPercent: p.blurX,
+          blurYPercent: p.blurY,
+          anonymousId: p.anonymousId,
+        });
+        mediaRenderRafRef.current = requestAnimationFrame(renderFrame);
+      };
+
+      renderFrame();
+
+      const stream = recCanvas.captureStream(30);
+      mediaStreamRef.current = stream;
+      const mimeType = pickSupportedVideoMimeType();
+      const recorder = mimeType ? new MediaRecorder(stream, { mimeType }) : new MediaRecorder(stream);
+      const chunks: BlobPart[] = [];
+
+      recorder.ondataavailable = (ev) => {
+        if (ev.data && ev.data.size > 0) {
+          chunks.push(ev.data);
+        }
+      };
+
+      recorder.onstop = () => {
+        if (mediaRenderRafRef.current !== null) {
+          cancelAnimationFrame(mediaRenderRafRef.current);
+          mediaRenderRafRef.current = null;
+        }
+        if (mediaTimerRef.current !== null) {
+          clearInterval(mediaTimerRef.current);
+          mediaTimerRef.current = null;
+        }
+        if (mediaStreamRef.current) {
+          mediaStreamRef.current.getTracks().forEach((t) => t.stop());
+          mediaStreamRef.current = null;
+        }
+        setIsRecordingRedactedVideo(false);
+
+        if (chunks.length === 0) return;
+        const outType = mimeType || 'video/webm';
+        const ext = outType.includes('mp4') ? 'mp4' : 'webm';
+        const filename = `blurbubble-redacted-${Date.now()}.${ext}`;
+        const blob = new Blob(chunks, { type: outType });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = filename;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+
+        playHudSound('success');
+        setMediaExportStatus(`Saved redacted video (${filename})`);
+        addLog({
+          deviceModel: 'OPTICAL_EXPORTER',
+          action: 'censored',
+          shieldApplied: 'REDACTED_VIDEO_SAVED',
+          distance: 0,
+          rotatedId: filename.slice(0, 24),
+        });
+      };
+
+      recorder.start(250);
+      mediaRecorderRef.current = recorder;
+      setRedactedRecordSeconds(0);
+      setIsRecordingRedactedVideo(true);
+      setMediaExportStatus('Recording redacted stream (metadata stripped)...');
+      playHudSound('beep');
+      mediaTimerRef.current = setInterval(() => {
+        setRedactedRecordSeconds((prev) => prev + 1);
+      }, 1000);
+    } catch (err: any) {
+      stopRedactedVideoRecording();
+      setMediaExportStatus(err?.message || 'Unable to start video recording.');
+    }
+  };
+
   // Rendering Helpers for dynamic face blur overlays
   const getOverlayStyles = (level: PrivacyLevel) => {
     switch (level) {
@@ -2700,7 +2919,7 @@ export default function GlassesHUD({ citizenState, onChange, addLog, logs = [], 
                       )}
                     </button>
                   </div>
-                  
+
                   {/* Floating Calibration Handshake Guide */}
                   {!citizenState.isBroadcasting && showGuidanceOverlay && !hideAllOverlays && (
                     <div className="absolute inset-0 flex flex-col items-center justify-center bg-black/60 z-10 p-6 text-center">
@@ -3385,6 +3604,46 @@ export default function GlassesHUD({ citizenState, onChange, addLog, logs = [], 
                   </>
                 )}
               </>
+            )}
+
+            {/* Floating Redacted Media Export Bar (Virtual NPU & Live Webcam Modes) */}
+            {!hideAllOverlays && (
+              <div className="absolute bottom-4 left-4 z-30 flex flex-wrap items-center gap-2 select-none">
+                <button
+                  id="hud-capture-redacted-photo-btn"
+                  type="button"
+                  onClick={handleCaptureRedactedPhoto}
+                  className="px-3 py-1.5 rounded-xl text-[10px] font-mono font-bold bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-500/40 text-emerald-300 flex items-center gap-1.5 shadow-xl backdrop-blur-md cursor-pointer transition"
+                  title="Save EXIF-stripped redacted PNG snapshot"
+                >
+                  <Camera className="w-3.5 h-3.5" />
+                  <span>Save Photo (No EXIF)</span>
+                </button>
+
+                <button
+                  id="hud-record-redacted-video-btn"
+                  type="button"
+                  onClick={handleToggleRedactedVideoRecording}
+                  className={`px-3 py-1.5 rounded-xl text-[10px] font-mono font-bold border flex items-center gap-1.5 shadow-xl backdrop-blur-md cursor-pointer transition ${
+                    isRecordingRedactedVideo
+                      ? 'bg-rose-500/25 hover:bg-rose-500/35 border-rose-400 text-rose-200 animate-pulse'
+                      : 'bg-slate-950/90 hover:bg-slate-900 border-slate-700 text-slate-200'
+                  }`}
+                  title="Record canvas-composited redacted video clip"
+                >
+                  {isRecordingRedactedVideo ? (
+                    <>
+                      <Square className="w-3 h-3 fill-rose-400 text-rose-400" />
+                      <span>Stop Video ({redactedRecordSeconds}s)</span>
+                    </>
+                  ) : (
+                    <>
+                      <Video className="w-3.5 h-3.5 text-cyan-400" />
+                      <span>Record Redacted Video</span>
+                    </>
+                  )}
+                </button>
+              </div>
             )}
           </div>
           ) : activeTab === 'scanner' ? (
@@ -5005,6 +5264,58 @@ export default function GlassesHUD({ citizenState, onChange, addLog, logs = [], 
                 exit={{ opacity: 0, y: -10 }}
                 className="bg-slate-950/60 border border-slate-800 rounded-xl p-4 space-y-4 font-sans"
               >
+                {/* EXIF-Stripped Redacted Media Exporter Card */}
+                <div className="bg-emerald-950/20 border border-emerald-500/30 rounded-xl p-3.5 space-y-2.5">
+                  <div className="flex items-center justify-between">
+                    <span className="text-[10px] font-mono font-bold uppercase tracking-wider text-emerald-400 flex items-center gap-1.5">
+                      <Download className="w-3.5 h-3.5" />
+                      Redacted Media Export (Zero EXIF)
+                    </span>
+                    <span className="text-[9px] font-mono text-slate-400 uppercase">
+                      {citizenState.privacyLevel.replace('_', ' ')}
+                    </span>
+                  </div>
+                  <p className="text-[11px] text-slate-300 leading-relaxed">
+                    Re-encodes frames onto a clean HTML5 canvas with your active face/body mask baked into pixels—automatically stripping camera EXIF, GPS, and lens serial metadata.
+                  </p>
+                  <div className="grid grid-cols-2 gap-2">
+                    <button
+                      type="button"
+                      onClick={handleCaptureRedactedPhoto}
+                      className="px-2.5 py-2 rounded-lg bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/40 text-emerald-300 text-[11px] font-bold flex items-center justify-center gap-1.5 transition cursor-pointer"
+                    >
+                      <Camera className="w-3.5 h-3.5" />
+                      <span>Save PNG</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={handleToggleRedactedVideoRecording}
+                      className={`px-2.5 py-2 rounded-lg text-[11px] font-bold border flex items-center justify-center gap-1.5 transition cursor-pointer ${
+                        isRecordingRedactedVideo
+                          ? 'bg-rose-500/20 border-rose-400 text-rose-200 animate-pulse'
+                          : 'bg-slate-900 hover:bg-slate-800 border-slate-700 text-slate-200'
+                      }`}
+                    >
+                      {isRecordingRedactedVideo ? (
+                        <>
+                          <Square className="w-3 h-3 fill-rose-400 text-rose-400" />
+                          <span>Stop ({redactedRecordSeconds}s)</span>
+                        </>
+                      ) : (
+                        <>
+                          <Video className="w-3.5 h-3.5 text-cyan-400" />
+                          <span>Record Clip</span>
+                        </>
+                      )}
+                    </button>
+                  </div>
+                  {mediaExportStatus && (
+                    <p className="text-[10px] font-mono text-emerald-300 bg-slate-950/70 border border-emerald-900/40 rounded px-2 py-1 truncate">
+                      {mediaExportStatus}
+                    </p>
+                  )}
+                </div>
+
                 <div className="flex items-center justify-between">
                   <div>
                     <h4 className="text-xs text-slate-500 uppercase tracking-wider font-semibold font-mono">Neural Vision Engine</h4>

@@ -215,7 +215,11 @@ export function GoogleMapsPrivacyRadar({
   addLog?: (log: any) => void; 
   onTriggerAlert?: (title: string, body: string, type?: string) => void;
 }) {
-  const [userPos, setUserPos] = useState(INITIAL_USER_POS);
+  const [userPos, setUserPos] = useState(() =>
+    citizenState.gpsLatitude && citizenState.gpsLongitude
+      ? { lat: citizenState.gpsLatitude, lng: citizenState.gpsLongitude }
+      : INITIAL_USER_POS
+  );
   const [threats, setThreats] = useState<ThreatMarker[]>(DEFAULT_THREATS);
   const [selectedThreat, setSelectedThreat] = useState<ThreatMarker | null>(null);
   const [activeZoneName, setActiveZoneName] = useState('San Francisco Tech Hub Privacy Perimeter');
@@ -225,6 +229,16 @@ export function GoogleMapsPrivacyRadar({
   const [newZoneRadius, setNewZoneRadius] = useState(250);
   const [newZoneCategory, setNewZoneCategory] = useState<'high_surveillance' | 'government' | 'event' | 'custom' | 'corporate'>('high_surveillance');
   const [mapZoom, setMapZoom] = useState(15);
+
+  useEffect(() => {
+    if (
+      citizenState.gpsLockState === 'locked' &&
+      typeof citizenState.gpsLatitude === 'number' &&
+      typeof citizenState.gpsLongitude === 'number'
+    ) {
+      setUserPos({ lat: citizenState.gpsLatitude, lng: citizenState.gpsLongitude });
+    }
+  }, [citizenState.gpsLockState, citizenState.gpsLatitude, citizenState.gpsLongitude]);
 
   // 📍 B. Multi-Point Polygon Geofences & Dynamic RSSI Distance Calibration States
   const [polygonVertices, setPolygonVertices] = useState<Array<{ lat: number; lng: number }>>([
@@ -631,15 +645,37 @@ export function GoogleMapsPrivacyRadar({
               </div>
             </div>
 
-            {/* Top Interactive Search Simulation */}
-            <div className="relative z-10 flex items-center justify-between gap-2 bg-slate-900/90 border border-slate-800 rounded-xl p-2 max-w-md backdrop-blur">
-              <div className="flex items-center gap-2 text-xs font-mono text-slate-300 w-full px-2">
+            {/* Top Interactive Search & Live GPS Status */}
+            <div className="relative z-10 flex flex-wrap items-center justify-between gap-2 bg-slate-900/90 border border-slate-800 rounded-xl p-2 max-w-2xl backdrop-blur">
+              <div className="flex items-center gap-2 text-xs font-mono text-slate-300 flex-1 min-w-[180px] px-2">
                 <Search className="w-4 h-4 text-emerald-400 shrink-0" />
                 <span className="truncate">{activeZoneName}</span>
               </div>
-              <span className="text-[9px] font-mono text-emerald-400 bg-emerald-500/10 px-2 py-1 rounded border border-emerald-500/30 shrink-0">
-                GPS: {userPos.lat.toFixed(4)}, {userPos.lng.toFixed(4)}
-              </span>
+              <div className="flex items-center gap-1.5 shrink-0">
+                <span className={`text-[9px] font-mono px-2 py-1 rounded border ${
+                  citizenState.gpsLockState === 'locked'
+                    ? 'text-emerald-300 bg-emerald-500/15 border-emerald-500/40'
+                    : 'text-amber-300 bg-amber-500/10 border-amber-500/30'
+                }`}>
+                  {citizenState.gpsLockState === 'locked' ? 'GPS LOCKED' : 'RADAR SIM'}: {userPos.lat.toFixed(4)}, {userPos.lng.toFixed(4)}
+                </span>
+                {(() => {
+                  const activeZones = (citizenState.geofenceZones || []).filter((z) => z.isActive);
+                  if (activeZones.length === 0) return null;
+                  const nearestDist = Math.min(
+                    ...activeZones.map((z) =>
+                      getHaversineDistanceMeters(userPos.lat, userPos.lng, z.lat, z.lng)
+                    )
+                  );
+                  return (
+                    <span className="text-[9px] font-mono text-cyan-300 bg-cyan-500/10 px-2 py-1 rounded border border-cyan-500/30">
+                      {geofenceResult.insideZone
+                        ? `Inside Zone (${Math.round(geofenceResult.distanceMeters)}m)`
+                        : `Nearest: ${Math.round(nearestDist)}m`}
+                    </span>
+                  );
+                })()}
+              </div>
             </div>
 
             {/* Center User Shield Node */}

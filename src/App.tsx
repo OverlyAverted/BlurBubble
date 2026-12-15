@@ -59,7 +59,8 @@ import {
   Gauge,
   Mic,
   MicOff,
-  LayoutGrid
+  LayoutGrid,
+  Building2
 } from 'lucide-react';
 import type { SearchItem } from './components/GlobalSearchModal';
 import { CitizenState, DetectionLog, PrivacyLevel } from './types';
@@ -71,8 +72,12 @@ import { LiveStatusClock } from './components/LiveStatusClock';
 import { ShieldUptimeTimer } from './components/ShieldUptimeTimer';
 import { useI18n, languageNames, Language } from './lib/i18n';
 import { generateECDSAKeyPair, deriveKeyFingerprint, signCompliancePayload, verifyCompliancePayload } from './lib/privacyCrypto';
+import { clearIdentityKeyStore } from './lib/identityKeyStore';
+import { decodeCredentialIdToBuffer, isRealWebAuthnCredential, verifyAppLockPin } from './lib/appLockCrypto';
+import { evaluateGeofences } from './utils/geofence';
 import { AVATAR_CITIZEN_PRIMARY, AVATAR_CHILD_GUARD } from './lib/offlineAvatars';
 import { evaluateActiveScheduleSlot } from './lib/scheduleRules';
+import { buildAppShareUrl, decodeVerifyParamToEnvelopeJson } from './lib/qrDeepLink';
 
 const PrivacyBeacon = lazy(() => import('./components/PrivacyBeacon'));
 const GlassesHUD = lazy(() => import('./components/GlassesHUD'));
@@ -80,6 +85,7 @@ const TechSpecs = lazy(() => import('./components/TechSpecs'));
 const ComplianceAudit = lazy(() => import('./components/ComplianceAudit'));
 const OSHomeLauncher = lazy(() => import('./components/OSHomeLauncher'));
 const PrivacyPassportModal = lazy(() => import('./components/PrivacyPassportModal'));
+const PublicLegalModal = lazy(() => import('./components/PublicLegalModal'));
 const GlobalSearchModal = lazy(() => import('./components/GlobalSearchModal').then(m => ({ default: m.GlobalSearchModal })));
 const AppStoreLaunchModal = lazy(() => import('./components/AppStoreLaunchModal').then(m => ({ default: m.AppStoreLaunchModal })));
 const VoiceCommandController = lazy(() => import('./components/VoiceCommandController').then(m => ({ default: m.VoiceCommandController })));
@@ -485,6 +491,7 @@ const VIEW_GROUPS = [
       { value: 'tech:pitch', label: 'Tech & Pitch Deck Presentation', icon: '🚀', desc: 'Investment pitch deck, grants, forum scout & startup roadmap' },
       { value: 'tech:timeline', label: 'R&D Roadmap & Tech Architecture', icon: '🛡️', desc: 'A technical timeline of privacy architecture & milestones' },
       { value: 'tech:crypto', label: 'ECC-256 Web Crypto Shield Vault', icon: '🔑', desc: 'Inspect real-time browser ECDSA public keys & signature rotators' },
+      { value: 'tech:safe_zone', label: 'Safe Zone & Commercial Launch Kit', icon: '🏢', desc: 'Generate signed QR doorway placards, hardware estimates & guest notices' },
     ]
   }
 ];
@@ -513,7 +520,7 @@ export default function App() {
   const [activeView, setActiveView] = useState<'citizen' | 'glasses' | 'tech' | 'audit'>('citizen');
   const [citizenTab, setCitizenTab] = useState<'overview' | 'settings' | 'signal' | 'tags' | 'faces' | 'scrub' | 'perimeter' | 'retention' | 'escrow' | 'licensing' | 'legal' | 'pairing' | 'wifi' | 'biometric' | 'hierarchy' | 'targeted' | 'audio_shield' | 'audio_scrub' | 'audio_map' | 'experimental'>('overview');
   const [glassesTab, setGlassesTab] = useState<'webcam' | 'street' | 'scanner' | 'heatmap' | 'audio-lab'>('street');
-  const [techTab, setTechTab] = useState<'timeline' | 'sdk_code' | 'pitch' | 'hardware' | 'crypto' | 'oem' | 'portal'>('timeline');
+  const [techTab, setTechTab] = useState<'timeline' | 'sdk_code' | 'pitch' | 'hardware' | 'crypto' | 'oem' | 'portal' | 'safe_zone'>('timeline');
   const [showHelpCenter, setShowHelpCenter] = useState<boolean>(false);
   const [guideCategory, setGuideCategory] = useState<'intro' | 'shield' | 'hud' | 'audit' | 'faq' | 'tour' | 'support'>('intro');
   const [showRadarSweep, setShowRadarSweep] = useState(false);
@@ -523,7 +530,47 @@ export default function App() {
   const [isAppStoreLaunchModalOpen, setIsAppStoreLaunchModalOpen] = useState(false);
   const [isVoiceCommandModalOpen, setIsVoiceCommandModalOpen] = useState(false);
   const [isPassportOpen, setIsPassportOpen] = useState(false);
+  const [pendingVerifyPayload, setPendingVerifyPayload] = useState<string | null>(null);
+  const [legalModalTab, setLegalModalTab] = useState<'privacy' | 'terms' | null>(null);
+  const [shareStatusMessage, setShareStatusMessage] = useState<string | null>(null);
   const [statusbarRippleCount, setStatusbarRippleCount] = useState(0);
+
+  // Handle public deep links (?verify=..., ?tab=safe_zone, #privacy, #terms)
+  useEffect(() => {
+    const inspectLocation = () => {
+      try {
+        const params = new URLSearchParams(window.location.search);
+        const verifyParam = params.get('verify');
+        if (verifyParam) {
+          const decodedJson = decodeVerifyParamToEnvelopeJson(verifyParam);
+          if (decodedJson) {
+            setPendingVerifyPayload(decodedJson);
+            setIsPassportOpen(true);
+            setNdaAccepted(true);
+            window.history.replaceState({}, document.title, window.location.pathname + window.location.hash);
+          }
+        }
+
+        const tabParam = params.get('tab');
+        if (tabParam === 'safe_zone') {
+          setActiveView('tech');
+          setTechTab('safe_zone');
+          setCitizenState((prev) => ({ ...prev, interfaceMode: 'tactical' }));
+          setNdaAccepted(true);
+        }
+
+        const hash = window.location.hash.toLowerCase();
+        if (hash === '#privacy') setLegalModalTab('privacy');
+        else if (hash === '#terms') setLegalModalTab('terms');
+      } catch {
+        // ignore URL parsing errors
+      }
+    };
+
+    inspectLocation();
+    window.addEventListener('hashchange', inspectLocation);
+    return () => window.removeEventListener('hashchange', inspectLocation);
+  }, []);
 
   // RF Link Budget and Obstruction Level state for statusbar-bubble-indicator
   const [rfObstructionType, setRfObstructionType] = useState<'los' | 'pocket' | 'drywall' | 'concrete'>(() => {
@@ -856,12 +903,10 @@ export default function App() {
     }
   };
 
-  // Biometric Lock Screen States
+  // Biometric & PIN Lock Screen States
   const [isLocked, setIsLocked] = useState<boolean>(false);
   const [isAuthenticating, setIsAuthenticating] = useState<boolean>(false);
   const [authError, setAuthError] = useState<string | null>(null);
-  const [showSimulatedTouchId, setShowSimulatedTouchId] = useState<boolean>(false);
-  const [simulatedTouchState, setSimulatedTouchState] = useState<'idle' | 'scanning' | 'success' | 'failed'>('idle');
   const [passcodeAttempt, setPasscodeAttempt] = useState<string>('');
   const [showPasscodeOption, setShowPasscodeOption] = useState<boolean>(false);
   const [showScoreDetails, setShowScoreDetails] = useState<boolean>(false);
@@ -883,8 +928,25 @@ export default function App() {
                   : face?.photoUrl || AVATAR_CITIZEN_PRIMARY
             }))
           : INITIAL_CITIZEN_STATE.registeredFaces;
+
+        const hasLegacySimulatedPasskey =
+          typeof parsed.biometricCredentialId === 'string' &&
+          parsed.biometricCredentialId.startsWith('virtual_ecc_');
+
+        const cleanedBiometricRegistered = hasLegacySimulatedPasskey
+          ? false
+          : Boolean(parsed.biometricRegistered && isRealWebAuthnCredential(parsed.biometricCredentialId));
+        const hasAnyRealCredential = cleanedBiometricRegistered || Boolean(parsed.biometricPinHash);
+
         // Merge to maintain forward-compatible types in case we update structure
-        return { ...INITIAL_CITIZEN_STATE, ...parsed, registeredFaces: sanitizedFaces };
+        return {
+          ...INITIAL_CITIZEN_STATE,
+          ...parsed,
+          registeredFaces: sanitizedFaces,
+          biometricRegistered: cleanedBiometricRegistered,
+          biometricCredentialId: hasLegacySimulatedPasskey ? undefined : parsed.biometricCredentialId,
+          biometricLockEnabled: hasAnyRealCredential ? Boolean(parsed.biometricLockEnabled) : false,
+        };
       }
     } catch (e) {
       console.error('Error hydrating citizen state:', e);
@@ -1088,6 +1150,19 @@ export default function App() {
       onSelect: () => {
         setActiveView('tech');
         setTechTab('crypto');
+      }
+    },
+    {
+      id: 'screen-tech-safe-zone',
+      title: 'Safe Zone & Commercial Launch Kit',
+      description: 'Configure venue or household zones, calculate BLE anchor coverage, and export signed QR doorway signs & policy sheets',
+      category: 'Screens',
+      keywords: ['safe zone', 'venue', 'business', 'b2b', 'b2c', 'qr', 'placard', 'poster', 'school', 'clinic', 'cafe', 'pricing', 'commercial', 'marketing'],
+      icon: <Building2 className="w-4 h-4 text-emerald-400" />,
+      badge: 'Launch Kit',
+      onSelect: () => {
+        setActiveView('tech');
+        setTechTab('safe_zone');
       }
     },
     {
@@ -1403,7 +1478,10 @@ export default function App() {
 
   // Listen for alerts and handle auto-lock on mount
   useEffect(() => {
-    if (citizenState.biometricLockEnabled && citizenState.biometricRegistered) {
+    const hasUnlockCredential =
+      (citizenState.biometricRegistered && isRealWebAuthnCredential(citizenState.biometricCredentialId)) ||
+      Boolean(citizenState.biometricPinHash);
+    if (citizenState.biometricLockEnabled && hasUnlockCredential) {
       setIsLocked(true);
     }
 
@@ -1422,7 +1500,7 @@ export default function App() {
     return () => {
       window.removeEventListener('trigger-test-alert', handleCustomAlert);
     };
-  }, [citizenState.biometricLockEnabled, citizenState.biometricRegistered]);
+  }, [citizenState.biometricLockEnabled, citizenState.biometricRegistered, citizenState.biometricCredentialId, citizenState.biometricPinHash]);
 
   // Logs tracking simulation with safe localStorage hydration
   const [logs, setLogs] = useState<DetectionLog[]>(() => {
@@ -1445,6 +1523,127 @@ export default function App() {
       console.error('Error saving citizen state:', e);
     }
   }, [citizenState]);
+
+  // Continuous Background GPS & Geofencing Watchdog
+  const lastGpsUpdateRef = useRef<{ lat: number; lng: number; time: number }>({
+    lat: 0,
+    lng: 0,
+    time: 0,
+  });
+  const activeGeoZoneIdRef = useRef<string | null>(null);
+
+  useEffect(() => {
+    if (!citizenState.geofencingEnabled) return;
+    if (typeof navigator === 'undefined' || !('geolocation' in navigator)) return;
+
+    const watchId = navigator.geolocation.watchPosition(
+      (position) => {
+        const lat = Number(position.coords.latitude.toFixed(6));
+        const lng = Number(position.coords.longitude.toFixed(6));
+        const accuracy = Math.round(position.coords.accuracy || 0);
+        const altitude =
+          typeof position.coords.altitude === 'number'
+            ? Math.round(position.coords.altitude)
+            : undefined;
+        const now = Date.now();
+        const prevCoords = lastGpsUpdateRef.current;
+        const movedEnough =
+          Math.abs(lat - prevCoords.lat) > 0.00015 ||
+          Math.abs(lng - prevCoords.lng) > 0.00015;
+        const waitedEnough = now - prevCoords.time > 8000;
+
+        const geoEval = evaluateGeofences(
+          { lat, lng },
+          citizenState.geofenceZones || []
+        );
+        const enteredZone = geoEval.insideZone;
+        const zoneChanged =
+          (enteredZone?.id || null) !== activeGeoZoneIdRef.current;
+
+        if (!movedEnough && !waitedEnough && !zoneChanged) {
+          return;
+        }
+
+        lastGpsUpdateRef.current = { lat, lng, time: now };
+
+        if (enteredZone && activeGeoZoneIdRef.current !== enteredZone.id) {
+          activeGeoZoneIdRef.current = enteredZone.id;
+          const targetLevel = enteredZone.targetPrivacyLevel || 'strict_blur';
+          setCitizenState((prev) => ({
+            ...prev,
+            gpsLatitude: lat,
+            gpsLongitude: lng,
+            gpsAccuracyMeters: accuracy,
+            gpsAltitudeMeters: altitude,
+            gpsLockState: 'locked',
+            privacyLevel: enteredZone.triggerOnEnter ? targetLevel : prev.privacyLevel,
+            activeGeofenceTriggered: true,
+            activeGeofenceZoneName: enteredZone.name,
+          }));
+          addLog({
+            deviceModel: `GPS_GEOFENCE: ${enteredZone.name}`,
+            action: 'censored',
+            shieldApplied: `GEOFENCE_ZONE_ENTERED (${targetLevel.toUpperCase()})`,
+            distance: geoEval.distanceMeters,
+            rotatedId: enteredZone.id,
+          });
+          triggerAlert(
+            'Geofence Shield Engaged',
+            `Entered "${enteredZone.name}" (${geoEval.distanceMeters}m from center). Privacy escalated automatically.`,
+            'child_blocking'
+          );
+          haptics.trigger([160, 80, 160]);
+        } else if (!enteredZone && activeGeoZoneIdRef.current !== null) {
+          const exitedZoneId = activeGeoZoneIdRef.current;
+          activeGeoZoneIdRef.current = null;
+          setCitizenState((prev) => ({
+            ...prev,
+            gpsLatitude: lat,
+            gpsLongitude: lng,
+            gpsAccuracyMeters: accuracy,
+            gpsAltitudeMeters: altitude,
+            gpsLockState: 'locked',
+            activeGeofenceTriggered: false,
+            activeGeofenceZoneName: undefined,
+          }));
+          addLog({
+            deviceModel: 'GPS_GEOFENCE_WATCH',
+            action: 'discovered',
+            shieldApplied: 'GEOFENCE_ZONE_EXITED',
+            distance: geoEval.distanceMeters,
+            rotatedId: exitedZoneId,
+          });
+        } else {
+          setCitizenState((prev) => ({
+            ...prev,
+            gpsLatitude: lat,
+            gpsLongitude: lng,
+            gpsAccuracyMeters: accuracy,
+            gpsAltitudeMeters: altitude,
+            gpsLockState: 'locked',
+          }));
+        }
+      },
+      (err) => {
+        if (err.code === err.PERMISSION_DENIED) {
+          setCitizenState((prev) =>
+            prev.gpsLockState === 'simulated'
+              ? prev
+              : { ...prev, gpsLockState: 'simulated' }
+          );
+        }
+      },
+      {
+        enableHighAccuracy: Boolean(citizenState.gpsHighPrecisionFusion),
+        maximumAge: 5000,
+        timeout: 10000,
+      }
+    );
+
+    return () => {
+      navigator.geolocation.clearWatch(watchId);
+    };
+  }, [citizenState.geofencingEnabled, citizenState.geofenceZones, citizenState.gpsHighPrecisionFusion]);
 
   // Scroll to top on activeView changes
   useEffect(() => {
@@ -1469,12 +1668,14 @@ export default function App() {
     try {
       localStorage.removeItem('blurbubble_citizen_state');
       localStorage.removeItem('blurbubble_detection_logs');
+      localStorage.removeItem('bb_quickstart_done');
+      void clearIdentityKeyStore();
       setCitizenState(INITIAL_CITIZEN_STATE);
       setLogs(INITIAL_LOGS);
       
       triggerAlert(
         'Factory Reset Complete',
-        'Your BlurBubble device has been reset to its original manufacturer configuration. All custom rules and smart tags have been cleared.',
+        'Your BlurBubble device has been reset to its original manufacturer configuration. All custom rules, App Lock PIN hashes, keystore keys, and smart tags have been cleared.',
         'blocking'
       );
     } catch (e) {
@@ -4615,10 +4816,13 @@ export default function App() {
                     id="lock-app-btn"
                     type="button"
                     onClick={() => {
-                      if (!citizenState.biometricLockEnabled || !citizenState.biometricRegistered) {
+                      const hasUnlockCredential =
+                        (citizenState.biometricRegistered && isRealWebAuthnCredential(citizenState.biometricCredentialId)) ||
+                        Boolean(citizenState.biometricPinHash);
+                      if (!citizenState.biometricLockEnabled || !hasUnlockCredential) {
                         triggerAlert(
-                          'Passkey Lock Not Configured',
-                          'Please register your biometric credentials in the "Biometric Lock" tab first before arming the auto-lock screen.',
+                          'App Lock Not Configured',
+                          'Please set a salted Lock PIN or enroll a WebAuthn passkey in the "Biometric Lock" tab first before locking.',
                           'child_blocking'
                         );
                         return;
@@ -4631,11 +4835,12 @@ export default function App() {
                       );
                     }}
                     className={`flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[10px] font-bold border transition-all ${
-                      citizenState.biometricLockEnabled && citizenState.biometricRegistered
+                      citizenState.biometricLockEnabled &&
+                      ((citizenState.biometricRegistered && isRealWebAuthnCredential(citizenState.biometricCredentialId)) || Boolean(citizenState.biometricPinHash))
                         ? 'bg-rose-950/30 border-rose-900/40 text-rose-400 hover:bg-rose-500/10'
                         : 'bg-slate-950/40 border-slate-900 text-slate-500 hover:text-slate-400'
                     }`}
-                    title="Lock dashboard manually with security passkey"
+                    title="Lock dashboard manually with security passkey or PIN"
                   >
                     <Lock className="w-3 h-3" />
                     <span>Lock Dashboard</span>
@@ -4981,6 +5186,10 @@ export default function App() {
                         onOpenPassport={() => setIsPassportOpen(true)}
                         onSwitchToProMode={() => setCitizenState(prev => ({ ...prev, interfaceMode: 'tactical' }))}
                         onNavigateToTab={(tab) => setCitizenTab(tab as any)}
+                        onOpenCommercialKit={() => {
+                          setActiveView('tech');
+                          setTechTab('safe_zone');
+                        }}
                       />
                     </div>
                   ) : (
@@ -5020,6 +5229,13 @@ export default function App() {
                   vocalAlertsEnabled={vocalAlertsEnabled}
                   onToggleVocalAlerts={() => setVocalAlertsEnabled(!vocalAlertsEnabled)}
                   onAddLog={addLog}
+                  citizenState={citizenState}
+                  onUpdateCitizenState={setCitizenState}
+                  onOpenGlassesDemo={() => {
+                    setActiveView('glasses');
+                    setGlassesTab('webcam');
+                  }}
+                  onOpenPassport={() => setIsPassportOpen(true)}
                 />
               )}
 
@@ -5039,12 +5255,60 @@ export default function App() {
 
       {/* Subtle Footer */}
       <footer className="border-t border-slate-900 py-8 text-center text-slate-500 text-xs">
-        <div className="max-w-7xl mx-auto px-4 space-y-2">
+        <div className="max-w-7xl mx-auto px-4 space-y-3">
           <p>
-            BlurBubble Opt-Out Shield Protocol Simulator. Fully compliant with proposed RFC-9402 localized boundaries.
+            BlurBubble Opt-Out Shield Protocol (RFC-9402) &middot; Offline-First Zero-PII Architecture
           </p>
+          <div className="flex flex-wrap items-center justify-center gap-4 text-[11px] font-mono">
+            <button
+              type="button"
+              onClick={() => setLegalModalTab('privacy')}
+              className="text-slate-400 hover:text-emerald-300 underline-offset-4 hover:underline cursor-pointer whitespace-nowrap"
+            >
+              Privacy Policy
+            </button>
+            <button
+              type="button"
+              onClick={() => setLegalModalTab('terms')}
+              className="text-slate-400 hover:text-emerald-300 underline-offset-4 hover:underline cursor-pointer whitespace-nowrap"
+            >
+              Terms &amp; Dual License
+            </button>
+            <button
+              type="button"
+              onClick={() => setIsAppStoreLaunchModalOpen(true)}
+              className="text-slate-400 hover:text-emerald-300 underline-offset-4 hover:underline cursor-pointer whitespace-nowrap"
+            >
+              Launch &amp; PWA Readiness
+            </button>
+            <button
+              type="button"
+              onClick={async () => {
+                const shareUrl = buildAppShareUrl();
+                try {
+                  if (navigator.share) {
+                    await navigator.share({
+                      title: 'BlurBubble Privacy Shield',
+                      text: 'Protect your face and space from unauthorized smart-camera recording with RFC-9402.',
+                      url: shareUrl,
+                    });
+                    setShareStatusMessage('Shared BlurBubble link.');
+                  } else if (navigator.clipboard) {
+                    await navigator.clipboard.writeText(shareUrl);
+                    setShareStatusMessage('Copied public share link.');
+                  }
+                } catch {
+                  // Ignore cancelled share sheet
+                }
+                window.setTimeout(() => setShareStatusMessage(null), 2600);
+              }}
+              className="text-emerald-400 hover:text-emerald-300 underline-offset-4 hover:underline cursor-pointer whitespace-nowrap"
+            >
+              {shareStatusMessage || 'Share App Link'}
+            </button>
+          </div>
           <p className="text-[10px] text-slate-600">
-            Built as a real-world feasibility demonstration for bystander privacy control in the wearable AI era.
+            Community edition licensed under GNU GPLv3 · Commercial Facility &amp; OEM tracks available in Safe-Zone Kit.
           </p>
         </div>
       </footer>
@@ -5463,157 +5727,80 @@ export default function App() {
                 <button
                   type="button"
                   id="lock-screen-verify-btn"
+                  disabled={isAuthenticating}
                   onClick={async () => {
                     setIsAuthenticating(true);
                     setAuthError(null);
                     try {
+                      const credBytes = decodeCredentialIdToBuffer(citizenState.biometricCredentialId);
+                      if (!navigator.credentials || typeof navigator.credentials.get !== 'function') {
+                        throw new Error('WebAuthn assertion API unavailable in this context.');
+                      }
+                      if (!credBytes) {
+                        throw new Error('No hardware passkey credential registered. Please unlock using your PBKDF2 Lock PIN.');
+                      }
+
                       const challenge = new Uint8Array(32);
                       window.crypto.getRandomValues(challenge);
-                      
+
                       const assertion = await navigator.credentials.get({
                         publicKey: {
-                          challenge: challenge,
-                          rpId: window.location.hostname || "localhost",
-                          userVerification: "required",
-                          timeout: 5000
-                        }
+                          challenge,
+                          rpId: window.location.hostname || 'localhost',
+                          allowCredentials: [
+                            {
+                              id: credBytes.buffer as ArrayBuffer,
+                              type: 'public-key',
+                            },
+                          ],
+                          userVerification: 'required',
+                          timeout: 15000,
+                        },
                       });
-                      
+
                       if (assertion) {
                         setIsLocked(false);
+                        setPasscodeAttempt('');
+                        setShowPasscodeOption(false);
+                        setAuthError(null);
                         triggerAlert(
                           'Identity Verified',
-                          'Hardware credentials validated. Access granted to Opt-Out Shield Protocol.',
+                          'Hardware WebAuthn assertion validated. Access granted to Opt-Out Shield Protocol.',
                           'blocking'
                         );
                       }
                     } catch (err: any) {
-                      console.warn("TouchID Assertion Error:", err);
-                      setAuthError("Iframe context blocked direct enclave. Initializing local cryptographic simulation...");
-                      
-                      // Auto trigger simulation for premium seamless preview
-                      setTimeout(() => {
-                        setShowSimulatedTouchId(true);
-                        setSimulatedTouchState('scanning');
-                        
-                        setTimeout(() => {
-                          setSimulatedTouchState('success');
-                          setTimeout(() => {
-                            setIsLocked(false);
-                            setShowSimulatedTouchId(false);
-                            setSimulatedTouchState('idle');
-                            setAuthError(null);
-                            triggerAlert(
-                              'Identity Verified (Simulated)',
-                              'Virtual hardware signature approved successfully.',
-                              'blocking'
-                            );
-                          }, 800);
-                        }, 1600);
-                      }, 1000);
+                      console.warn('WebAuthn Assertion Error:', err);
+                      setAuthError(
+                        err?.message
+                          ? `${err.message} Enter your salted Lock PIN below to unlock.`
+                          : 'WebAuthn verification unavailable in this frame. Enter your Lock PIN below.'
+                      );
+                      if (citizenState.biometricPinHash) {
+                        setShowPasscodeOption(true);
+                      }
                     } finally {
                       setIsAuthenticating(false);
                     }
                   }}
-                  className="w-full relative py-6 bg-slate-950 hover:bg-slate-950/80 border border-slate-800 rounded-2xl flex flex-col items-center justify-center gap-3 group transition-all"
+                  className="w-full relative py-6 bg-slate-950 hover:bg-slate-950/80 border border-slate-800 rounded-2xl flex flex-col items-center justify-center gap-3 group transition-all disabled:opacity-50"
                 >
                   <div className="w-14 h-14 rounded-full bg-rose-500/10 border border-rose-500/20 group-hover:border-rose-400/40 flex items-center justify-center transition-all">
                     <Fingerprint className="w-7 h-7 text-rose-400 group-hover:scale-105 transition-all" />
                   </div>
                   <span className="text-xs font-bold text-white tracking-wide">
-                    {isAuthenticating ? "Accessing Secure Enclave..." : "Scan Passkey / Biometrics"}
+                    {isAuthenticating ? 'Accessing Secure Enclave...' : 'Scan Passkey / Biometrics'}
                   </span>
                   <span className="text-[10px] text-slate-500">
-                    Click to trigger device biometrics
+                    Click to trigger hardware WebAuthn prompt
                   </span>
                 </button>
 
-                {/* Simulated Floating Dialog (iOS style popup fallback) */}
-                {showSimulatedTouchId && (
-                  <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm">
-                    <motion.div 
-                      initial={{ scale: 0.95, opacity: 0 }}
-                      animate={{ scale: 1, opacity: 1 }}
-                      className="w-72 bg-slate-900 border border-slate-850 rounded-2xl p-5 shadow-2xl text-center space-y-4"
-                    >
-                      <div className="relative w-16 h-16 mx-auto rounded-full bg-rose-500/15 border border-rose-500/30 flex items-center justify-center overflow-visible">
-                        {/* Dynamic back-glow effect when scanning */}
-                        {simulatedTouchState === 'scanning' && (
-                          <motion.div 
-                            initial={{ scale: 0.8, opacity: 0.3 }}
-                            animate={{ 
-                              scale: [1, 1.3, 1],
-                              opacity: [0.3, 0.8, 0.3],
-                              boxShadow: [
-                                "0 0 10px 2px rgba(244, 63, 94, 0.2)",
-                                "0 0 25px 8px rgba(244, 63, 94, 0.6)",
-                                "0 0 10px 2px rgba(244, 63, 94, 0.2)"
-                              ]
-                            }}
-                            transition={{
-                              duration: 1.5,
-                              repeat: Infinity,
-                              ease: "easeInOut"
-                            }}
-                            className="absolute inset-0 rounded-full bg-rose-500/20"
-                          />
-                        )}
-                        
-                        <motion.div
-                          animate={simulatedTouchState === 'scanning' ? {
-                            scale: [1, 1.12, 1],
-                            filter: [
-                              "drop-shadow(0 0 2px rgba(244, 63, 94, 0.4))",
-                              "drop-shadow(0 0 12px rgba(244, 63, 94, 0.9))",
-                              "drop-shadow(0 0 2px rgba(244, 63, 94, 0.4))"
-                            ]
-                          } : {}}
-                          transition={{
-                            duration: 1.5,
-                            repeat: Infinity,
-                            ease: "easeInOut"
-                          }}
-                          className="relative z-10 flex items-center justify-center"
-                        >
-                          <Fingerprint className="w-8 h-8 text-rose-400" />
-                        </motion.div>
-
-                        {simulatedTouchState === 'scanning' && (
-                          <motion.span 
-                            initial={{ scale: 1, opacity: 0.8 }}
-                            animate={{ scale: 1.8, opacity: 0 }}
-                            transition={{
-                              duration: 1.5,
-                              repeat: Infinity,
-                              ease: "easeOut"
-                            }}
-                            className="absolute inset-0 rounded-full border border-rose-500/60" 
-                          />
-                        )}
-                      </div>
-                      
-                      <div className="space-y-1">
-                        <h4 className="text-sm font-bold text-white">Touch ID for "BlurBubble"</h4>
-                        <p className="text-xs text-slate-400">Scan fingerprint to unlock your Opt-Out dashboard.</p>
-                      </div>
-
-                      <div className="text-xs font-mono font-bold">
-                        {simulatedTouchState === 'scanning' && (
-                          <span className="text-rose-400">SCANNING HARDWARE SECURE KEY...</span>
-                        )}
-                        {simulatedTouchState === 'success' && (
-                          <span className="text-emerald-400">✓ KEY SIGNATURE VERIFIED</span>
-                        )}
-                      </div>
-                    </motion.div>
-                  </div>
-                )}
-
-                {/* PIN Code Emergency Fallback Option */}
+                {/* Salted PBKDF2 PIN Verification Option */}
                 {showPasscodeOption ? (
                   <div className="space-y-3 bg-slate-950/50 p-4 rounded-xl border border-slate-850 transition-all">
                     <div className="flex items-center justify-between">
-                      <span className="text-[10px] font-mono text-slate-400 font-bold uppercase">Emergency Bypass PIN</span>
+                      <span className="text-[10px] font-mono text-slate-400 font-bold uppercase">PBKDF2 Lock PIN</span>
                       <button
                         type="button"
                         onClick={() => setShowPasscodeOption(false)}
@@ -5623,49 +5810,46 @@ export default function App() {
                       </button>
                     </div>
 
-                    <div className="flex gap-2">
-                      <input
-                        type="password"
-                        maxLength={4}
-                        value={passcodeAttempt}
-                        onChange={(e) => setPasscodeAttempt(e.target.value)}
-                        placeholder="••••"
-                        className="flex-1 bg-slate-900 border border-slate-800 rounded-lg px-3 py-1.5 text-center text-sm font-bold tracking-widest text-white focus:outline-none focus:border-rose-500"
-                        onKeyDown={(e) => {
-                          if (e.key === 'Enter') {
-                            if (passcodeAttempt === '1234') {
-                              setIsLocked(false);
-                              setPasscodeAttempt('');
-                              setShowPasscodeOption(false);
-                              setAuthError(null);
-                              triggerAlert('Access Granted', 'Authorized bypass PIN verified.', 'blocking');
-                            } else {
-                              setAuthError('Invalid emergency bypass PIN. Correct PIN: 1234');
-                              setPasscodeAttempt('');
-                            }
-                          }
-                        }}
-                      />
-                      <button
-                        type="button"
-                        onClick={() => {
-                          if (passcodeAttempt === '1234') {
+                    {citizenState.biometricPinHash ? (
+                      <form
+                        className="flex gap-2"
+                        onSubmit={async (e) => {
+                          e.preventDefault();
+                          const ok = await verifyAppLockPin(passcodeAttempt, citizenState.biometricPinHash);
+                          if (ok) {
                             setIsLocked(false);
                             setPasscodeAttempt('');
                             setShowPasscodeOption(false);
                             setAuthError(null);
-                            triggerAlert('Access Granted', 'Authorized bypass PIN verified.', 'blocking');
+                            triggerAlert('Access Granted', 'PBKDF2 Lock PIN verified.', 'blocking');
                           } else {
-                            setAuthError('Invalid emergency bypass PIN. Correct PIN: 1234');
+                            setAuthError('Incorrect Lock PIN. Verification denied.');
                             setPasscodeAttempt('');
                           }
                         }}
-                        className="bg-rose-500/10 hover:bg-rose-500/20 border border-rose-500/30 text-rose-400 font-bold text-xs px-3 rounded-lg"
                       >
-                        Submit
-                      </button>
-                    </div>
-                    <span className="block text-[9px] text-slate-500 text-center font-mono">Default developer emergency PIN is <span className="font-bold text-rose-400">1234</span></span>
+                        <input
+                          id="lock-screen-pin-input"
+                          type="password"
+                          maxLength={16}
+                          value={passcodeAttempt}
+                          onChange={(e) => setPasscodeAttempt(e.target.value)}
+                          placeholder="Enter your PIN"
+                          className="flex-1 bg-slate-900 border border-slate-800 rounded-lg px-3 py-1.5 text-center text-sm font-bold tracking-widest text-white focus:outline-none focus:border-rose-500"
+                        />
+                        <button
+                          id="lock-screen-pin-submit"
+                          type="submit"
+                          className="bg-rose-500/10 hover:bg-rose-500/20 border border-rose-500/30 text-rose-400 font-bold text-xs px-3 rounded-lg"
+                        >
+                          Unlock
+                        </button>
+                      </form>
+                    ) : (
+                      <p className="text-[11px] text-amber-300 font-mono">
+                        No local Lock PIN has been configured. Scan your registered hardware WebAuthn passkey above to unlock.
+                      </p>
+                    )}
                   </div>
                 ) : (
                   <div className="text-center">
@@ -5674,22 +5858,22 @@ export default function App() {
                       onClick={() => setShowPasscodeOption(true)}
                       className="text-[10px] text-slate-500 hover:text-slate-300 font-mono underline uppercase tracking-wider"
                     >
-                      Use Emergency PIN Code
+                      Unlock With PBKDF2 PIN
                     </button>
                   </div>
                 )}
 
               </div>
 
-              {/* Debug / Auditor Diagnostic console in Lock Screen */}
+              {/* Vault Diagnostic console in Lock Screen */}
               <div className="bg-black/50 rounded-xl p-3.5 border border-slate-950 font-mono text-[9px] text-slate-400 leading-normal space-y-1">
                 <div className="text-rose-400 font-bold border-b border-slate-900 pb-1 flex justify-between uppercase">
                   <span>Vault Diagnostics</span>
-                  <span>status: SECURE</span>
+                  <span>status: LOCKED</span>
                 </div>
                 <div>[SECURE] Host: {window.location.hostname || "localhost"}</div>
                 <div>[SECURE] Sandbox restricted: {window.parent !== window ? 'TRUE (IFRAME)' : 'FALSE'}</div>
-                <div>[SECURE] Local Bypass: PIN:1234 available</div>
+                <div>[SECURE] Local PIN Shield: {citizenState.biometricPinHash ? 'PBKDF2-SHA256 ARMED' : 'NOT SET'}</div>
                 <div>[SECURE] WebAuthn support: {window.PublicKeyCredential ? 'PRESENT' : 'NOT DETECTED'}</div>
               </div>
 
@@ -6130,23 +6314,23 @@ export default function App() {
                         </div>
 
                         <div className="pt-3 space-y-1">
-                          <h5 className="text-xs font-bold text-white">Q: What is the developer Emergency PIN code?</h5>
+                          <h5 className="text-xs font-bold text-white">Q: How does the App Privacy Lock &amp; PIN work?</h5>
                           <p className="text-xs text-slate-400 leading-relaxed">
-                            If you activate the "Biometric Lock" and lock your screen, you can unlock using simulated Touch ID or by providing the default emergency PIN code: <span className="font-mono text-emerald-400 font-bold">1234</span>.
+                            There is no hardcoded default PIN. When configuring Privacy Lock in Tactical Pro Mode, you set your own personal Lock PIN (protected locally with a 100,000-iteration salted PBKDF2-SHA256 hash) or enroll a real platform WebAuthn passkey (Touch ID / Face ID / Windows Hello).
                           </p>
                         </div>
 
                         <div className="pt-3 space-y-1">
                           <h5 className="text-xs font-bold text-white">Q: Is the webcam mode real?</h5>
                           <p className="text-xs text-slate-400 leading-relaxed">
-                            Yes! Clicking 'Activate Webcam Sandbox' connects to your computer camera locally. No image is transmitted anywhere, keeping your face completely private while illustrating dynamic real-time video censorship.
+                            Yes! Clicking 'Activate Webcam Sandbox' connects to your computer camera locally. No image is transmitted anywhere, keeping your face completely private while illustrating dynamic real-time video censorship and EXIF-stripped snapshots.
                           </p>
                         </div>
 
                         <div className="pt-3 space-y-1">
                           <h5 className="text-xs font-bold text-white">Q: How can I clear all data?</h5>
                           <p className="text-xs text-slate-400 leading-relaxed">
-                            You can click "Factory Reset" in the top bar from any view. This immediately purges all registered face vectors, SSIDs rules, wearable tags, and compliance logs from localStorage.
+                            You can click "Factory Reset" in the top bar from any view. This immediately purges all registered face vectors, Lock PIN hashes, SSIDs rules, wearable tags, IndexedDB identity keys, and compliance logs from browser storage.
                           </p>
                         </div>
                       </div>
@@ -6716,6 +6900,21 @@ export default function App() {
             onClose={() => setIsPassportOpen(false)}
             state={citizenState}
             onAddLog={addLog}
+            initialVerifyPayload={pendingVerifyPayload}
+            onClearInitialVerify={() => setPendingVerifyPayload(null)}
+          />
+        )}
+
+        {legalModalTab && (
+          <PublicLegalModal
+            isOpen={Boolean(legalModalTab)}
+            initialTab={legalModalTab}
+            onClose={() => {
+              setLegalModalTab(null);
+              if (window.location.hash === '#privacy' || window.location.hash === '#terms') {
+                window.history.replaceState({}, document.title, window.location.pathname + window.location.search);
+              }
+            }}
           />
         )}
       </Suspense>

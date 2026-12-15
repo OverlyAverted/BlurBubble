@@ -50,6 +50,7 @@ interface DispatchResult {
   recipientEmail: string;
   targetName: string;
   status: string;
+  simulated?: boolean;
   cryptographicReceipt: string;
   message: string;
 }
@@ -190,6 +191,27 @@ export const TechOutreachHub: React.FC<TechOutreachHubProps> = ({ addLog }) => {
   const [customSender, setCustomSender] = useState('Lead Privacy Systems Engineer, BlurBubble');
   const [activeTab, setActiveTab] = useState<'targets' | 'pitch' | 'dispatch' | 'forums' | 'listings' | 'firmware'>('targets');
   const [apiError, setApiError] = useState<string | null>(null);
+  const [serverHealth, setServerHealth] = useState<{ geminiConfigured: boolean; emailConfigured: boolean } | null>(null);
+
+  useEffect(() => {
+    let mounted = true;
+    fetch('/api/health')
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (mounted && data && typeof data.ok === 'boolean') {
+          setServerHealth({
+            geminiConfigured: Boolean(data.geminiConfigured),
+            emailConfigured: Boolean(data.emailConfigured),
+          });
+        }
+      })
+      .catch(() => {
+        // Ignore offline/unavailable health check silently
+      });
+    return () => {
+      mounted = false;
+    };
+  }, []);
 
   const readApiError = async (res: Response): Promise<string> => {
     const errData = await res.json().catch(() => null);
@@ -454,6 +476,24 @@ export const TechOutreachHub: React.FC<TechOutreachHubProps> = ({ addLog }) => {
                 Server-Side Automated Outreach API
               </span>
               <span className="text-xs text-slate-400 font-mono">RFC-9402 Partnership Hub</span>
+              {serverHealth && (
+                <>
+                  <span className={`px-2 py-0.5 rounded text-[10px] font-mono border ${
+                    serverHealth.geminiConfigured
+                      ? 'bg-cyan-500/10 text-cyan-300 border-cyan-500/30'
+                      : 'bg-amber-500/10 text-amber-300 border-amber-500/30'
+                  }`}>
+                    {serverHealth.geminiConfigured ? 'Gemini AI: Connected' : 'Gemini AI: Server Key Missing'}
+                  </span>
+                  <span className={`px-2 py-0.5 rounded text-[10px] font-mono border ${
+                    serverHealth.emailConfigured
+                      ? 'bg-emerald-500/10 text-emerald-300 border-emerald-500/30'
+                      : 'bg-slate-800 text-slate-300 border-slate-700'
+                  }`}>
+                    {serverHealth.emailConfigured ? 'Email: Resend Live API' : 'Email: Local Queue Mode'}
+                  </span>
+                </>
+              )}
             </div>
             <h2 className="text-xl sm:text-2xl font-black text-white tracking-tight flex items-center gap-2 break-words">
               <Trophy className="w-6 h-6 text-emerald-400 shrink-0" />
@@ -809,14 +849,25 @@ export const TechOutreachHub: React.FC<TechOutreachHubProps> = ({ addLog }) => {
       {activeTab === 'dispatch' && dispatchResult && (
         <div className="bg-slate-950/90 border border-emerald-500/50 rounded-2xl p-6 shadow-2xl max-w-3xl mx-auto space-y-6 glow-emerald">
           <div className="flex items-center gap-4 border-b border-slate-800 pb-4">
-            <div className="w-12 h-12 rounded-2xl bg-emerald-500/20 text-emerald-400 flex items-center justify-center border border-emerald-500/40 shrink-0">
+            <div className={`w-12 h-12 rounded-2xl flex items-center justify-center border shrink-0 ${
+              dispatchResult.simulated === false
+                ? 'bg-emerald-500/20 text-emerald-400 border-emerald-500/40'
+                : 'bg-amber-500/15 text-amber-400 border-amber-500/40'
+            }`}>
               <CheckCircle2 className="w-7 h-7" />
             </div>
             <div>
-              <span className="text-[10px] font-mono text-emerald-400 font-bold uppercase tracking-wider">
-                Automated Transmission Success
+              <span className={`text-[10px] font-mono font-bold uppercase tracking-wider ${
+                dispatchResult.simulated === false ? 'text-emerald-400' : 'text-amber-400'
+              }`}>
+                {dispatchResult.simulated === false
+                  ? 'Live Transactional Email Delivered (Resend API)'
+                  : 'Server Outbound Queue (Simulated Dispatch)'}
               </span>
-              <h3 className="text-xl font-black text-white">Presentation Dispatched to {dispatchResult.targetName}</h3>
+              <h3 className="text-xl font-black text-white">
+                {dispatchResult.simulated === false ? 'Presentation Sent to ' : 'Presentation Queued for '}
+                {dispatchResult.targetName}
+              </h3>
               <p className="text-xs text-slate-400 font-mono mt-0.5">Recipient: {dispatchResult.recipientEmail}</p>
             </div>
           </div>
@@ -836,7 +887,11 @@ export const TechOutreachHub: React.FC<TechOutreachHubProps> = ({ addLog }) => {
             </div>
             <div className="flex items-center justify-between text-slate-400">
               <span>Delivery Status:</span>
-              <span className="text-emerald-400 font-bold bg-emerald-500/20 px-2 py-0.5 rounded border border-emerald-500/40">
+              <span className={`font-bold px-2 py-0.5 rounded border ${
+                dispatchResult.simulated === false
+                  ? 'text-emerald-400 bg-emerald-500/20 border-emerald-500/40'
+                  : 'text-amber-300 bg-amber-500/15 border-amber-500/40'
+              }`}>
                 {dispatchResult.status}
               </span>
             </div>
@@ -845,10 +900,12 @@ export const TechOutreachHub: React.FC<TechOutreachHubProps> = ({ addLog }) => {
           <div className="p-4 rounded-xl bg-slate-900/60 border border-slate-800 text-xs text-slate-300 space-y-2">
             <div className="font-bold text-white flex items-center gap-1.5">
               <ShieldCheck className="w-4 h-4 text-emerald-400" />
-              Audit Log Verified
+              {dispatchResult.simulated === false ? 'Live Delivery Verified' : 'Simulated Queue Notice'}
             </div>
             <p className="text-slate-400 leading-relaxed">
-              The proposal email and 4-slide executive presentation package detailing RFC-9402 compliance, BLE beacon opt-out handshakes, and optical censorship engines have been logged and queued.
+              {dispatchResult.simulated === false
+                ? 'The proposal email and 4-slide executive RFC-9402 presentation summary were transmitted live via Resend transactional email API.'
+                : 'Recorded in local/server simulation mode because live outbound mail credentials (RESEND_API_KEY & OUTREACH_FROM_EMAIL) are not configured. Use "Open Direct Mail Client" on the Proposal tab or configure Resend in your environment for live email delivery.'}
             </p>
           </div>
 

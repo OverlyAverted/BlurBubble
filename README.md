@@ -173,14 +173,16 @@ We welcome open-source contributions, patent feedback, and physical hardware fla
   - 👻 *Ghost Stealth Cloak*: 40m radius, full ultrasonic microphone saturation, zero retention, rotating IDs.
   - 🏠 *Home Safe Zone*: 3m radius, battery saver, trusted beacon whitelist.
   - Reactive 30-second schedule evaluator automatically applies active `scheduleSlots` transitions while preserving manual overrides.
-- **RFC-9402 Scannable QR Privacy Passport & Offline Verifier**:
-  - Real Web Crypto ECDSA P-256 asymmetric keypair generation, SHA-256 digest signing, scannable QR code credential, and an independent **Verify Any Passport** tab to validate third-party JSON/QR signatures offline.
-  - Verifiable opt-out declaration with legal citations (GDPR Art. 5/17/21, CCPA, EU AI Act 2026), print-ready certificate, and JSON export.
-- **Encrypted Profile Portability & Live Browser Hardware Hooks**:
-  - PBKDF2 + AES-256-GCM passphrase-encrypted backup export & schema-validated restore across devices with zero cloud dependency and 100% offline SVG avatars.
-  - Opt-in Web Bluetooth physical beacon pairing (`Pair BLE Beacon`), Web Audio 1.2s live microphone FFT spectrum sampling, and live GlassesHUD frame inspection.
-- **Installable Progressive Web App (PWA)**:
+- **RFC-9402 Scannable QR Privacy Passport & Offline Camera Verifier**:
+  - Persistent IndexedDB-stored Web Crypto ECDSA P-256 identity keypairs (`identityKeyStore.ts`) with manual rotation, ECDSA-signed audit log JSON exports, scannable QR code credentials, and a **Verify Any Passport** tab supporting live webcam QR scanning (`jsqr`) plus offline JSON verification (`verifySignedPassportEnvelope()`).
+  - Hardened App Lock (`appLockCrypto.ts`) combining hardware WebAuthn `allowCredentials` assertions with 100k-round salted PBKDF2-SHA256 Lock PIN verification.
+- **Practical Daily Privacy Utility & Encrypted Portability**:
+  - EXIF-stripped redacted PNG snapshot and WebM redacted video export (`redactedMediaExport.ts`) inside `GlassesHUD.tsx`, baking blur, pixelation, black bar, emoji, or generative masks directly into downloaded media pixels.
+  - Continuous `navigator.geolocation.watchPosition()` background geofencing (`App.tsx`) synced with `GoogleMapsPrivacyRadar.tsx`, PBKDF2 + AES-256-GCM encrypted backup export/restore (`EncryptedBackupPanel.tsx`), and 100% offline SVG avatars (`offlineAvatars.ts`).
+  - Opt-in Web Bluetooth GATT service/battery/manufacturer inspection, **USB Web Serial** ESP32/nRF52 RFC-9402 firmware provisioner (`WebSerialProvisioner.tsx` + downloadable `.ino`), and Web Audio 1.2s live microphone FFT spectrum sampling.
+- **Installable Progressive Web App (PWA) & Hardened Server**:
   - Full Web App Manifest (`/manifest.webmanifest`), SVG & rasterized PNG icons (`192x192`, `512x512`, maskable, and Apple touch icon), offline Workbox precaching, and interactive install prompts (`usePWAInstall`).
+  - Express backend (`server.ts`) protected with `helmet`, per-IP sliding-window rate limiting, `/api/health`, and optional Resend transactional email dispatch (`RESEND_API_KEY`).
 - **D3 Radial RSSI Signal Gauge & Lazy Recharts Telemetry**: Real-time Link Budget, Link Margin (dB), and Packet Delivery Ratio (PDR %), plus 6-hour power consumption and signal history area charts.
 - **Global Hotkey Navigation & Reduced Motion**: `Ctrl+K` for instant command palette search, `S` for shield toggle, `M` for audio mute, `1-4` for view tabs, `Esc` to dismiss, and `<MotionConfig reducedMotion="user">`.
 

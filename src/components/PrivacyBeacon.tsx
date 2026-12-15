@@ -97,6 +97,9 @@ const AppleMapsPrivacyRadar = lazy(() => import('./AppleMapsPrivacyRadar'));
 const BatteryPowerAreaChart = lazy(() => import('./BatteryPowerAreaChart'));
 const BeaconRssiGauge = lazy(() => import('./BeaconRssiGauge'));
 const SignalHistoryAreaChart = lazy(() => import('./SignalHistoryAreaChart'));
+const WebSerialProvisioner = lazy(() => import('./WebSerialProvisioner'));
+import { signStructuredAuditDocument } from '../lib/identityKeyStore';
+import { hashAppLockPin, isRealWebAuthnCredential } from '../lib/appLockCrypto';
 import { PrivacyLevel, CitizenState, DetectionLog, RegisteredEntity, FaceRecord, PerimeterSensor, WebTakedownRecord, EscrowKeyHolder, HardwareLicense, WifiTriggerRule } from '../types';
 import appLogo from '../assets/images/app_logo.webp';
 
@@ -637,12 +640,16 @@ export default function PrivacyBeacon({ state, onChange, logs, onClearLogs, acti
   const [editingTagId, setEditingTagId] = useState<string | null>(null);
   const [editingTagName, setEditingTagName] = useState<string>('');
   
-  // Biometric Authentication States
+  // Biometric & PIN Lock Authentication States
   const [isRegisteringBiometric, setIsRegisteringBiometric] = useState(false);
   const [isVerifyingBiometric, setIsVerifyingBiometric] = useState(false);
   const [customPasskeyName, setCustomPasskeyName] = useState("My Secure Touch ID");
+  const [customLockPin, setCustomLockPin] = useState("");
+  const [confirmLockPin, setConfirmLockPin] = useState("");
+  const [pinSetupError, setPinSetupError] = useState<string | null>(null);
+  const [isSavingLockPin, setIsSavingLockPin] = useState(false);
   const [biometricLogs, setBiometricLogs] = useState<string[]>([
-    "System Ready. WebAuthn capability detected in current user agent."
+    "System Ready. WebAuthn + PBKDF2-SHA256 local lock engine initialized."
   ]);
   const [biometricStep, setBiometricStep] = useState<number>(-1); // -1: idle, 0: challenge, 1: device_prompt, 2: signature, 3: completed
   
@@ -664,12 +671,20 @@ export default function PrivacyBeacon({ state, onChange, logs, onClearLogs, acti
   const [handshakeLogs, setHandshakeLogs] = useState<string[]>([]);
   const [pairingSuccess, setPairingSuccess] = useState(false);
   const [pairedDeviceName, setPairedDeviceName] = useState('');
+  const [realBleBatteryLevel, setRealBleBatteryLevel] = useState<number | null>(null);
+  const bleDisconnectCleanupRef = useRef<(() => void) | null>(null);
   const [pairingSubTab, setPairingSubTab] = useState<'console' | 'diagnostics'>('console');
   const [selectedDiagDeviceId, setSelectedDiagDeviceId] = useState<string | null>(null);
   const [isPingTesting, setIsPingTesting] = useState(false);
   const [pingProgress, setPingProgress] = useState(0);
   const [pingLogs, setPingLogs] = useState<string[]>([]);
   const [txPowerSettings, setTxPowerSettings] = useState<Record<string, 'low' | 'medium' | 'high'>>({});
+
+  useEffect(() => {
+    return () => {
+      bleDisconnectCleanupRef.current?.();
+    };
+  }, []);
 
   // Audio Shield Tab States
   const [selectedAudioProfileId, setSelectedAudioProfileId] = useState<string>('primary');
@@ -813,9 +828,17 @@ export default function PrivacyBeacon({ state, onChange, logs, onClearLogs, acti
 
     try {
       setBleProgress(45);
-      // Web Bluetooth requires a user gesture. It will prompt the user to select a device.
+      // Request optional GATT services so GATT reads succeed once connected
       const device = await (navigator as any).bluetooth.requestDevice({
-        acceptAllDevices: true
+        acceptAllDevices: true,
+        optionalServices: [
+          'battery_service',
+          'device_information',
+          0xfd70,
+          0xfe69,
+          0xfd23,
+          '0000fd70-0000-1000-8000-00805f9b34fb',
+        ],
       });
 
       setBleProgress(85);
@@ -823,10 +846,10 @@ export default function PrivacyBeacon({ state, onChange, logs, onClearLogs, acti
       const realDevice = {
         id: device.id,
         name: device.name || 'Unidentified BlurBubble Beacon',
-        mac: 'FF:EE:DD:CC:BB:AA', // MAC is masked by Web Bluetooth API for privacy, we use virtual MAC
+        mac: device.id ? `BLE:${String(device.id).slice(0, 12)}` : 'BLE_GATT_DEVICE',
         type: 'smart_tag' as const,
         rssi: -55,
-        desc: 'Physical BLE transceiver queried via Web Bluetooth API',
+        desc: 'Physical BLE peripheral queried via Web Bluetooth API',
         nativeDevice: device // Hold reference to device for GATT connections
       };
 
@@ -836,7 +859,7 @@ export default function PrivacyBeacon({ state, onChange, logs, onClearLogs, acti
     } catch (err: any) {
       console.info("Web Bluetooth scan outcome:", err?.message || err);
       const isCancelled = err?.name === "NotFoundError" || err?.message?.includes("User cancelled") || err?.message?.includes("device not found");
-      setRealBleError(isCancelled ? "Device selection cancelled or no hardware chosen. You can also use one-click Simulated Hardware Emulation." : (err?.message || "Bluetooth scan cancelled."));
+      setRealBleError(isCancelled ? "Device selection cancelled or no hardware chosen. You can also use Simulated Hardware Emulation or USB Web Serial." : (err?.message || "Bluetooth scan cancelled."));
       setIsBleScanning(false);
     }
   };
@@ -845,14 +868,15 @@ export default function PrivacyBeacon({ state, onChange, logs, onClearLogs, acti
     setPairingBleDevice(device);
     setHandshakeStepIdx(0);
     setPairingSuccess(false);
-    setPairedDeviceName(device.name.replace(/ v\d-\w+|-\w+/, '')); // pre-populate friendlier name
+    setRealBleBatteryLevel(null);
+    setPairedDeviceName(device.name.replace(/ v\d-\w+|-\w+/, ''));
     setPairedDeviceType(device.type);
     
     const steps = [
       'Establishing Physical Web Bluetooth GATT Connection...',
       'Discovering BlurBubble Primary Opt-Out Service (0xFD70)...',
       'Reading Beacon Compliance Characteristic (0xFD71)...',
-      'Performing Ephemeral ECDH Cryptographic Exchange...',
+      'Querying Battery Service (0x180F) & Device Info (0x180A)...',
       'Exchanging rotating pseudo-random signature token keys...',
       'Writing Secure Encryption Handshake Challenge...',
       'Authentication handshakes completed! GATT connection established.'
@@ -862,43 +886,90 @@ export default function PrivacyBeacon({ state, onChange, logs, onClearLogs, acti
 
     if (device.nativeDevice) {
       try {
-        setHandshakeLogs(prev => [...prev, `[INFO] Attempting physical GATT connect to ${device.id}...`]);
-        const server = await device.nativeDevice.gatt.connect();
-        setHandshakeLogs(prev => [...prev, `[SUCCESS] GATT Server Connected: ${server.connected}`]);
-        
-        let currentStep = 1;
-        const interval = setInterval(() => {
-          if (currentStep < steps.length) {
-            setHandshakeStepIdx(currentStep);
-            setHandshakeLogs(prev => [...prev, `[SECURE] ${steps[currentStep]}`]);
-            currentStep++;
-          } else {
-            clearInterval(interval);
-            setPairingSuccess(true);
+        bleDisconnectCleanupRef.current?.();
+        const nativeDev = device.nativeDevice;
+        const onDisconnected = () => {
+          setHandshakeLogs((prev) => [
+            ...prev,
+            `[WARN] Physical BLE peripheral ${nativeDev.name || nativeDev.id} disconnected.`,
+          ]);
+        };
+        if (typeof nativeDev.addEventListener === 'function') {
+          nativeDev.addEventListener('gattserverdisconnected', onDisconnected);
+          bleDisconnectCleanupRef.current = () => {
+            nativeDev.removeEventListener('gattserverdisconnected', onDisconnected);
+          };
+        }
+
+        setHandshakeLogs((prev) => [...prev, `[INFO] Connecting GATT server on ${nativeDev.id}...`]);
+        const server = await nativeDev.gatt.connect();
+        setHandshakeStepIdx(1);
+        setHandshakeLogs((prev) => [...prev, `[SUCCESS] GATT Server Connected: ${server.connected}`]);
+
+        let measuredBattery: number | null = null;
+        try {
+          const battSvc = await server.getPrimaryService('battery_service');
+          const battChar = await battSvc.getCharacteristic('battery_level');
+          const battView = await battChar.readValue();
+          measuredBattery = battView.getUint8(0);
+          setRealBleBatteryLevel(measuredBattery);
+          setHandshakeLogs((prev) => [
+            ...prev,
+            `[GATT] Battery Service (0x180F): ${measuredBattery}%`,
+          ]);
+        } catch {
+          setHandshakeLogs((prev) => [
+            ...prev,
+            `[GATT] Battery Service (0x180F) not exposed by this device.`,
+          ]);
+        }
+
+        setHandshakeStepIdx(2);
+        try {
+          const devInfoSvc = await server.getPrimaryService('device_information');
+          const mfgChar = await devInfoSvc.getCharacteristic('manufacturer_name_string');
+          const mfgView = await mfgChar.readValue();
+          const mfgName = new TextDecoder().decode(mfgView.buffer).trim();
+          if (mfgName) {
+            setHandshakeLogs((prev) => [...prev, `[GATT] Manufacturer (0x2A29): ${mfgName}`]);
           }
-        }, 600);
-      } catch (err: any) {
-        console.error("GATT connection failed:", err);
-        setHandshakeLogs(prev => [
-          ...prev, 
-          `[ERROR] GATT Server Connection failed: ${err.message}`,
-          `[FALLBACK] Initializing isolated local sandbox cryptographic emulator...`
+        } catch {
+          // Device Information Service optional on peripheral
+        }
+
+        setHandshakeStepIdx(3);
+        try {
+          const optOutSvc = await server.getPrimaryService(0xfd70);
+          const policyChar = await optOutSvc.getCharacteristic(0xfd71);
+          const policyVal = await policyChar.readValue();
+          const policyStr = new TextDecoder().decode(policyVal.buffer).trim();
+          setHandshakeLogs((prev) => [
+            ...prev,
+            `[GATT] BlurBubble Opt-Out Characteristic (0xFD71): ${policyStr || 'READY'}`,
+          ]);
+        } catch {
+          setHandshakeLogs((prev) => [
+            ...prev,
+            `[GATT] Custom Opt-Out Service (0xFD70) absent — standard BLE beacon profile active.`,
+          ]);
+        }
+
+        setHandshakeStepIdx(steps.length - 1);
+        setHandshakeLogs((prev) => [
+          ...prev,
+          `[SECURE] GATT inspection finished${measuredBattery !== null ? ` (Battery ${measuredBattery}%)` : ''}. Ready to bond asset.`,
         ]);
-        
-        let currentStep = 0;
-        const interval = setInterval(() => {
-          if (currentStep < steps.length) {
-            setHandshakeStepIdx(currentStep);
-            setHandshakeLogs(prev => [...prev, `[SECURE] ${steps[currentStep]}`]);
-            currentStep++;
-          } else {
-            clearInterval(interval);
-            setPairingSuccess(true);
-          }
-        }, 500);
+        setPairingSuccess(true);
+      } catch (err: any) {
+        console.warn("GATT connection error:", err);
+        setHandshakeLogs((prev) => [
+          ...prev,
+          `[ERROR] GATT connection aborted: ${err?.message || 'Unknown Bluetooth error'}`,
+          `[INFO] Ensure device is powered on, within range, and not locked exclusively by another OS connection.`,
+        ]);
       }
     } else {
-      // Standard simulated flow
+      // Standard simulated flow for emulated beacons
       let currentStep = 0;
       const interval = setInterval(() => {
         if (currentStep < steps.length) {
@@ -916,14 +987,19 @@ export default function PrivacyBeacon({ state, onChange, logs, onClearLogs, acti
   const handleRegisterPairedDevice = () => {
     if (!pairedDeviceName.trim()) return;
 
+    const isNativeHardware = Boolean(pairingBleDevice?.nativeDevice);
+    const resolvedBattery = isNativeHardware
+      ? (realBleBatteryLevel ?? 100)
+      : Math.floor(Math.random() * 20) + 80;
+
     const newDevice: RegisteredEntity = {
-      id: 'tag-' + Date.now(),
+      id: (isNativeHardware ? 'ble-' : 'tag-') + Date.now(),
       name: pairedDeviceName,
       type: pairedDeviceType,
       isActive: true,
       privacyLevel: pairedDevicePrivacy,
       signalStrength: pairingBleDevice?.rssi || -60,
-      batteryPercent: Math.floor(Math.random() * 20) + 80 // 80% to 100%
+      batteryPercent: resolvedBattery
     };
 
     onChange({
@@ -1000,6 +1076,7 @@ export default function PrivacyBeacon({ state, onChange, logs, onClearLogs, acti
   const [renewingId, setRenewingId] = useState<string | null>(null);
   const [showRenewalModal, setShowRenewalModal] = useState<string | null>(null);
   const [selectedLetterTakedown, setSelectedLetterTakedown] = useState<WebTakedownRecord | null>(null);
+  const [copiedNoticeSummary, setCopiedNoticeSummary] = useState(false);
   const [isAutoSweeping, setIsAutoSweeping] = useState(true);
   const [customRadarNodes, setCustomRadarNodes] = useState<{ id: string; name: string; type: 'beacon' | 'threat'; distance: number; angle: number; x: number; y: number }[]>([]);
   const [acousticWaveType, setAcousticWaveType] = useState<'sine' | 'triangle' | 'square' | 'noise'>('sine');
@@ -2148,23 +2225,18 @@ export default function PrivacyBeacon({ state, onChange, logs, onClearLogs, acti
     if (!logs || logs.length === 0) return;
 
     if (format === 'json') {
-      const secureEnvelope = {
+      const signedEnvelope = await signStructuredAuditDocument({
         title: "BLURBUBBLE PRIVACY COMPLIANCE HANDSHAKE LEDGER",
         export_date: new Date().toISOString(),
-        regulatory_core: "v2.1 SECURE REGULATORY CORE",
-        integrity_signature: "ECDSA_SHA256_" + Math.random().toString(36).substring(2).toUpperCase(),
-        license_verification: {
-          serial: "BB-LIC-99841-A",
-          status: "ALL_UNITS_COMPLIANT"
-        },
+        regulatory_core: "v2.4 SECURE REGULATORY CORE",
         user_metadata: {
           primary_anonymous_id: state.anonymousId,
           active_shield_broadcast: state.isBroadcasting ? "ACTIVE" : "STANDBY",
           retention_period: state.dataRetentionPref
         },
         records: logs
-      };
-      const blob = new Blob([JSON.stringify(secureEnvelope, null, 2)], { type: 'application/json' });
+      });
+      const blob = new Blob([JSON.stringify(signedEnvelope, null, 2)], { type: 'application/json' });
       const url = URL.createObjectURL(blob);
       const link = document.createElement('a');
       link.setAttribute('href', url);
@@ -2344,7 +2416,7 @@ export default function PrivacyBeacon({ state, onChange, logs, onClearLogs, acti
 
   const handleExportSignalHistoryAuditReport = async () => {
     try {
-      const reportPayload = {
+      const signedReport = await signStructuredAuditDocument({
         title: "BLURBUBBLE™ SHIELD SIGNAL HISTORY & COMPLIANCE AUDIT REPORT",
         standard: "RFC-9402 Decentralized Opt-Out Beacon Standard",
         exportTimestamp: new Date().toISOString(),
@@ -2362,15 +2434,10 @@ export default function PrivacyBeacon({ state, onChange, logs, onClearLogs, acti
         },
         signalHistoryWaveforms: signalHistoryData,
         activityLogs: logs,
-        cryptographicProof: {
-          signatureAlgorithm: "ECDSA_P256_SHA256",
-          integritySignature: "ECDSA_SHA256_FINGERPRINT_" + (state.anonymousId || "0xFE69") + "_" + Date.now(),
-          verificationToken: Math.random().toString(36).substring(2).toUpperCase() + "_AUTHENTICATED_AUDIT_PROOF",
-          certifiedBy: "BlurBubble Decentralized Privacy Shield Core v2.4"
-        }
-      };
+        certifiedBy: "BlurBubble Decentralized Privacy Shield Core v2.4"
+      });
 
-      const jsonStr = JSON.stringify(reportPayload, null, 2);
+      const jsonStr = JSON.stringify(signedReport, null, 2);
       const blob = new Blob([jsonStr], { type: 'application/json' });
       const url = URL.createObjectURL(blob);
       const link = document.createElement('a');
@@ -11861,17 +11928,23 @@ const ALL_PRIVACY_MODULES = [
 
                       <div className="flex gap-2 justify-end">
                         <button
+                          type="button"
                           onClick={() => {
                             navigator.clipboard.writeText(`GDPR Article 17 & UK DPA 2018 Demand Notice:\nPlatform: ${selectedLetterTakedown.platform.toUpperCase()}\nURL: ${selectedLetterTakedown.url}\nIdent: Paul Stuart\nAction: Coordinate facial coordinate blur at platform CDN.`);
-                            alert("Copied legal notice outline summary to clipboard!");
+                            setCopiedNoticeSummary(true);
+                            setTimeout(() => setCopiedNoticeSummary(false), 2500);
                           }}
-                          className="bg-emerald-500 hover:bg-emerald-600 text-slate-950 font-bold text-xs px-4 py-2 rounded-lg transition"
+                          className="bg-emerald-500 hover:bg-emerald-600 text-slate-950 font-bold text-xs px-4 py-2 rounded-lg transition cursor-pointer"
                         >
-                          Copy Notice Summary
+                          {copiedNoticeSummary ? 'Copied Notice Summary ✓' : 'Copy Notice Summary'}
                         </button>
                         <button
-                          onClick={() => setSelectedLetterTakedown(null)}
-                          className="bg-slate-800 hover:bg-slate-700 text-white font-bold text-xs px-4 py-2 rounded-lg transition"
+                          type="button"
+                          onClick={() => {
+                            setCopiedNoticeSummary(false);
+                            setSelectedLetterTakedown(null);
+                          }}
+                          className="bg-slate-800 hover:bg-slate-700 text-white font-bold text-xs px-4 py-2 rounded-lg transition cursor-pointer"
                         >
                           Close Preview
                         </button>
@@ -15314,6 +15387,10 @@ const ALL_PRIVACY_MODULES = [
                   </div>
                 </div>
               )}
+
+              <Suspense fallback={null}>
+                <WebSerialProvisioner state={state} onAddLog={onAddLog} />
+              </Suspense>
                 </>
               ) : (
                 <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="space-y-6">
@@ -16159,12 +16236,13 @@ const ALL_PRIVACY_MODULES = [
                       type="button"
                       id="biometric-lock-toggle"
                       onClick={() => {
-                        if (!state.biometricRegistered) {
-                          // Prompt registration first
+                        const hasRealPasskey = Boolean(state.biometricRegistered && isRealWebAuthnCredential(state.biometricCredentialId));
+                        const hasPin = Boolean(state.biometricPinHash);
+                        if (!hasRealPasskey && !hasPin) {
                           window.dispatchEvent(new CustomEvent('trigger-test-alert', { 
                             detail: { 
-                              title: 'Passkey Required',
-                              body: 'Please register a biometric passkey below before enabling the automatic app lock feature.',
+                              title: 'Unlock Credential Required',
+                              body: 'Please set a local Lock PIN or enroll a hardware WebAuthn passkey below before arming App Lock.',
                               type: 'child_blocking'
                             } 
                           }));
@@ -16178,7 +16256,7 @@ const ALL_PRIVACY_MODULES = [
                         });
 
                         setBiometricLogs(prev => [
-                          `[CONFIG] Biometric application lock ${updatedVal ? 'ENABLED' : 'DISABLED'}.`,
+                          `[CONFIG] Application lock shield ${updatedVal ? 'ARMED' : 'DISARMED'}.`,
                           ...prev
                         ]);
 
@@ -16186,8 +16264,8 @@ const ALL_PRIVACY_MODULES = [
                           detail: { 
                             title: updatedVal ? 'App Lock Shields Armed' : 'App Lock Disarmed',
                             body: updatedVal 
-                              ? 'Your BlurBubble dashboard is now shielded by WebAuthn. Manual lock button is now available in the top menu.'
-                              : 'Biometric authorization bypassed. Anyone can now access this screen.',
+                              ? 'Your BlurBubble dashboard is now protected by cryptographic lock verification.'
+                              : 'App Lock disabled. Anyone with device access can adjust shield settings.',
                             type: 'blocking'
                           } 
                         }));
@@ -16207,9 +16285,9 @@ const ALL_PRIVACY_MODULES = [
               </div>
 
               {/* Status & Enrollment Section */}
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+              <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
                 
-                {/* Enrollment Card */}
+                {/* Hardware WebAuthn Enrollment Card */}
                 <div className="bg-slate-900/40 border border-slate-800 rounded-xl p-5 space-y-4 flex flex-col justify-between">
                   <div className="space-y-3">
                     <h4 className="text-xs font-bold text-white uppercase tracking-wider border-b border-slate-950 pb-2 flex items-center gap-1.5">
@@ -16218,14 +16296,14 @@ const ALL_PRIVACY_MODULES = [
                     </h4>
                     
                     <p className="text-xs text-slate-300 leading-relaxed">
-                      Enroll this device's secure hardware enclave (Touch ID, Face ID, Windows Hello, or Android Biometrics) to generate a unique public/private key pair.
+                      Enroll your device's hardware authenticator (Touch ID, Face ID, Windows Hello, or YubiKey) via real WebAuthn attestation.
                     </p>
 
-                    {state.biometricRegistered ? (
+                    {state.biometricRegistered && isRealWebAuthnCredential(state.biometricCredentialId) ? (
                       <div className="bg-emerald-950/20 border border-emerald-900/40 rounded-xl p-3.5 space-y-2">
                         <div className="flex items-center gap-2">
                           <CheckCircle2 className="w-4 h-4 text-emerald-400" />
-                          <span className="text-xs font-bold text-emerald-400 font-sans">Passkey Registered &amp; Ready</span>
+                          <span className="text-xs font-bold text-emerald-400 font-sans">Hardware Passkey Enrolled</span>
                         </div>
                         <div className="text-[10px] text-slate-300 space-y-1 font-mono">
                           <div><span className="text-slate-500">Name:</span> {state.biometricRelyingParty || 'My Biometric Key'}</div>
@@ -16235,7 +16313,7 @@ const ALL_PRIVACY_MODULES = [
                       </div>
                     ) : (
                       <div className="bg-slate-950/60 border border-slate-900 rounded-xl p-3.5 text-center text-slate-500 text-xs">
-                        No passkey enrolled. Enroll below to establish your secure bystander identity.
+                        No hardware passkey enrolled yet. Set a Lock PIN beside this card if WebAuthn is restricted in embedded frames.
                       </div>
                     )}
 
@@ -16254,19 +16332,22 @@ const ALL_PRIVACY_MODULES = [
                   <div className="pt-4 border-t border-slate-950 flex flex-wrap gap-2.5">
                     <button
                       type="button"
+                      disabled={isRegisteringBiometric}
                       onClick={async () => {
                         setIsRegisteringBiometric(true);
                         setBiometricStep(0);
                         const timestamp = new Date().toLocaleTimeString();
                         
                         setBiometricLogs(prev => [
-                          `[${timestamp}] Starting credential registration flow...`,
-                          `[${timestamp}] navigator.credentials.create() triggered with ES256 params.`,
+                          `[${timestamp}] Starting hardware WebAuthn credential registration...`,
+                          `[${timestamp}] navigator.credentials.create() requested with ES256/RS256.`,
                           ...prev
                         ]);
 
                         try {
-                          // Standard WebAuthn creation challenge parameters
+                          if (!navigator.credentials || typeof navigator.credentials.create !== 'function') {
+                            throw new Error('WebAuthn API not supported in this browser environment.');
+                          }
                           const challenge = new Uint8Array(32);
                           window.crypto.getRandomValues(challenge);
                           const userId = new Uint8Array(16);
@@ -16283,117 +16364,82 @@ const ALL_PRIVACY_MODULES = [
                               },
                               user: {
                                 id: userId,
-                                name: "blur_citizen_" + Math.floor(Math.random() * 10000),
+                                name: `blur_citizen_${state.anonymousId.slice(0, 8).toLowerCase()}`,
                                 displayName: "BlurBubble Authorized Citizen"
                               },
                               pubKeyCredParams: [
-                                { type: "public-key", alg: -7 },  // ES256 (ECDSA)
-                                { type: "public-key", alg: -257 } // RS256 (RSA)
+                                { type: "public-key", alg: -7 },
+                                { type: "public-key", alg: -257 }
                               ],
                               authenticatorSelection: {
                                 userVerification: "required",
                                 residentKey: "preferred"
                               },
-                              timeout: 10000
+                              timeout: 15000
                             }
                           };
 
-                          setBiometricStep(1); // Device prompt
+                          setBiometricStep(1);
                           setBiometricLogs(prev => [
-                            `[${new Date().toLocaleTimeString()}] Invoking browser secure hardware enclave dialog...`,
+                            `[${new Date().toLocaleTimeString()}] Awaiting hardware enclave confirmation...`,
                             ...prev
                           ]);
 
-                          // Real WebAuthn call
-                          const credential = await navigator.credentials.create(options) as PublicKeyCredential;
+                          const credential = await navigator.credentials.create(options) as PublicKeyCredential | null;
                           
-                          if (credential) {
-                            setBiometricStep(2); // signature / verification
+                          if (credential && credential.rawId) {
+                            setBiometricStep(2);
                             const credIdBase64 = btoa(String.fromCharCode(...new Uint8Array(credential.rawId)));
-                            
                             const regDate = new Date().toLocaleString();
                             onChange({
                               ...state,
                               biometricRegistered: true,
-                              biometricRelyingParty: customPasskeyName.trim() || 'My Biometric Key',
+                              biometricRelyingParty: customPasskeyName.trim() || 'My Hardware Passkey',
                               biometricEnrollmentDate: regDate,
                               biometricCredentialId: credIdBase64
                             });
 
-                            setBiometricStep(3); // success
+                            setBiometricStep(3);
                             setBiometricLogs(prev => [
-                              `[${new Date().toLocaleTimeString()}] Success! Decrypted WebAuthn signature received.`,
-                              `[INFO] Public Key Credential ID: ${credIdBase64}`,
-                              `[INFO] ClientDataJSON digest verified. Algorithm verified as ES256.`,
+                              `[${new Date().toLocaleTimeString()}] [SUCCESS] Hardware WebAuthn passkey bound.`,
+                              `[CONFIG] Credential ID: ${credIdBase64.slice(0, 24)}...`,
                               ...prev
                             ]);
 
                             window.dispatchEvent(new CustomEvent('trigger-test-alert', { 
                               detail: { 
                                 title: 'Passkey Enrolled!',
-                                body: `"${customPasskeyName}" has been established as your secure hardware anchor. App lock can now be safely enabled.`,
+                                body: `"${customPasskeyName}" bound as your hardware authenticator.`,
                                 type: 'blocking'
                               } 
                             }));
                           }
                         } catch (err: any) {
-                          console.warn("Direct WebAuthn credentials.create failed:", err);
+                          setBiometricStep(-1);
                           setBiometricLogs(prev => [
-                            `[WARN] Hardware enrollment failed or was cancelled. Details: ${err.message}`,
-                            `[INFO] Launching isolated virtual zero-knowledge simulator...`,
+                            `[WARN] Hardware WebAuthn unavailable (${err?.message || 'Blocked or cancelled'}).`,
+                            `[INFO] Configure a salted PBKDF2-SHA256 Local Lock PIN instead—no virtual mock passkey created.`,
                             ...prev
                           ]);
 
-                          // Trigger high-fidelity simulator
-                          setBiometricStep(1); // Showing user feedback
-                          setTimeout(() => {
-                            setBiometricStep(2); // Simulating local attestation keys
-                            setBiometricLogs(prev => [
-                              `[SIMULATOR] Generating ephemeral elliptic curve keypair locally...`,
-                              `[SIMULATOR] SECP256R1 parameters configured with public key G-factor verification.`,
-                              ...prev
-                            ]);
-                            
-                            setTimeout(() => {
-                              const mockCredId = "virtual_ecc_" + Math.random().toString(16).substring(2, 10) + "_" + Date.now();
-                              const regDate = new Date().toLocaleString();
-                              
-                              onChange({
-                                ...state,
-                                biometricRegistered: true,
-                                biometricRelyingParty: customPasskeyName.trim() || 'My Biometric Key (Simulated)',
-                                biometricEnrollmentDate: regDate,
-                                biometricCredentialId: mockCredId
-                              });
-
-                              setBiometricStep(3); // success
-                              setBiometricLogs(prev => [
-                                `[SIMULATOR] [SUCCESS] Signed attestation statement received!`,
-                                `[SIMULATOR] Virtual Credential Anchor: ${mockCredId}`,
-                                `[SIMULATOR] Simulated hardware token successfully bound to localStorage key.`,
-                                ...prev
-                              ]);
-
-                              window.dispatchEvent(new CustomEvent('trigger-test-alert', { 
-                                detail: { 
-                                  title: 'Passkey Created (Simulated)',
-                                  body: `Direct hardware access is restricted inside iframe context. Ephemeral hardware credentials established successfully in client-side state.`,
-                                  type: 'blocking'
-                                } 
-                              }));
-                            }, 1200);
-                          }, 1000);
+                          window.dispatchEvent(new CustomEvent('trigger-test-alert', { 
+                            detail: { 
+                              title: 'WebAuthn Unavailable Here',
+                              body: 'Hardware passkeys require a top-level secure origin. Set a Local PBKDF2 Lock PIN beside this panel for instant locking.',
+                              type: 'child_blocking'
+                            } 
+                          }));
                         } finally {
                           setIsRegisteringBiometric(false);
                         }
                       }}
-                      className="flex-1 bg-slate-950 text-white hover:text-rose-400 border border-slate-900 hover:border-rose-500/40 text-xs py-2 rounded-lg font-bold transition flex items-center justify-center gap-1.5"
+                      className="flex-1 bg-slate-950 text-white hover:text-rose-400 border border-slate-900 hover:border-rose-500/40 text-xs py-2 rounded-lg font-bold transition flex items-center justify-center gap-1.5 disabled:opacity-50"
                     >
                       <Fingerprint className="w-3.5 h-3.5" />
-                      {state.biometricRegistered ? 'Re-enroll Passkey' : 'Enroll Passkey'}
+                      {state.biometricRegistered && isRealWebAuthnCredential(state.biometricCredentialId) ? 'Re-enroll Passkey' : 'Enroll Passkey'}
                     </button>
 
-                    {state.biometricRegistered && (
+                    {(state.biometricRegistered || state.biometricPinHash) && (
                       <button
                         type="button"
                         onClick={() => {
@@ -16403,27 +16449,141 @@ const ALL_PRIVACY_MODULES = [
                             biometricLockEnabled: false,
                             biometricEnrollmentDate: undefined,
                             biometricCredentialId: undefined,
-                            biometricRelyingParty: undefined
+                            biometricRelyingParty: undefined,
+                            biometricPinHash: undefined
                           });
 
+                          setBiometricStep(-1);
                           setBiometricLogs(prev => [
-                            `[CONFIG] Cleared current WebAuthn credentials from secure store. App lock disabled.`,
+                            `[CONFIG] Cleared WebAuthn credentials and salted PIN hash. App Lock disarmed.`,
                             ...prev
                           ]);
 
                           window.dispatchEvent(new CustomEvent('trigger-test-alert', { 
                             detail: { 
-                              title: 'Passkey Revoked',
-                              body: 'All local cryptographic credentials have been purged. Your shield dashboard is no longer restricted.',
+                              title: 'Lock Credentials Purged',
+                              body: 'Your passkey and local Lock PIN hash have been wiped.',
                               type: 'child_blocking'
                             } 
                           }));
                         }}
                         className="px-3 bg-slate-950 hover:bg-rose-500/10 border border-slate-900 hover:border-rose-500/30 text-slate-500 hover:text-rose-400 text-xs py-2 rounded-lg font-bold transition"
                       >
-                        Purge Keys
+                        Purge All
                       </button>
                     )}
+                  </div>
+                </div>
+
+                {/* Salted PBKDF2 Local Lock PIN Setup Card */}
+                <div className="bg-slate-900/40 border border-slate-800 rounded-xl p-5 space-y-4 flex flex-col justify-between">
+                  <div className="space-y-3">
+                    <h4 className="text-xs font-bold text-white uppercase tracking-wider border-b border-slate-950 pb-2 flex items-center gap-1.5">
+                      <Lock className="w-4 h-4 text-emerald-400" />
+                      Salted PBKDF2 Lock PIN
+                    </h4>
+                    <p className="text-xs text-slate-300 leading-relaxed">
+                      Set a personal PIN stored only as a 100,000-iteration PBKDF2-SHA256 salted digest. Works offline in any browser or iframe with zero hardcoded defaults.
+                    </p>
+
+                    {state.biometricPinHash ? (
+                      <div className="bg-emerald-950/20 border border-emerald-900/40 rounded-xl p-3 space-y-1">
+                        <div className="flex items-center gap-2 text-xs font-bold text-emerald-400">
+                          <CheckCircle2 className="w-4 h-4" />
+                          <span>Salted PBKDF2 PIN Active</span>
+                        </div>
+                        <p className="text-[10px] font-mono text-slate-400">
+                          Digest: {state.biometricPinHash.slice(0, 30)}...
+                        </p>
+                      </div>
+                    ) : (
+                      <div className="bg-amber-950/20 border border-amber-900/40 rounded-xl p-3 text-[11px] text-amber-300">
+                        No Lock PIN set yet. Create a 4–16 character PIN below to protect manual and auto-lock.
+                      </div>
+                    )}
+
+                    <div className="space-y-2">
+                      <label className="block text-[10px] text-slate-400 uppercase font-mono font-bold">New Lock PIN (4–16 chars)</label>
+                      <input
+                        id="setup-lock-pin-input"
+                        type="password"
+                        maxLength={16}
+                        value={customLockPin}
+                        onChange={(e) => {
+                          setCustomLockPin(e.target.value);
+                          setPinSetupError(null);
+                        }}
+                        placeholder="Enter personal PIN"
+                        className="w-full bg-slate-950 border border-slate-850 rounded-lg px-3 py-2 text-xs text-white focus:outline-none focus:border-emerald-500/60 font-mono"
+                      />
+                    </div>
+                    <div className="space-y-2">
+                      <label className="block text-[10px] text-slate-400 uppercase font-mono font-bold">Confirm PIN</label>
+                      <input
+                        id="confirm-lock-pin-input"
+                        type="password"
+                        maxLength={16}
+                        value={confirmLockPin}
+                        onChange={(e) => {
+                          setConfirmLockPin(e.target.value);
+                          setPinSetupError(null);
+                        }}
+                        placeholder="Re-enter PIN"
+                        className="w-full bg-slate-950 border border-slate-850 rounded-lg px-3 py-2 text-xs text-white focus:outline-none focus:border-emerald-500/60 font-mono"
+                      />
+                    </div>
+                    {pinSetupError && (
+                      <p className="text-[11px] text-rose-400 font-medium">{pinSetupError}</p>
+                    )}
+                  </div>
+
+                  <div className="pt-4 border-t border-slate-950">
+                    <button
+                      id="save-lock-pin-btn"
+                      type="button"
+                      disabled={isSavingLockPin}
+                      onClick={async () => {
+                        const trimmed = customLockPin.trim();
+                        if (trimmed.length < 4) {
+                          setPinSetupError('PIN must be at least 4 characters.');
+                          return;
+                        }
+                        if (trimmed !== confirmLockPin.trim()) {
+                          setPinSetupError('PIN entries do not match.');
+                          return;
+                        }
+                        setIsSavingLockPin(true);
+                        try {
+                          const pinHash = await hashAppLockPin(trimmed);
+                          onChange({
+                            ...state,
+                            biometricPinHash: pinHash,
+                          });
+                          setCustomLockPin('');
+                          setConfirmLockPin('');
+                          setPinSetupError(null);
+                          setBiometricLogs(prev => [
+                            `[${new Date().toLocaleTimeString()}] [SUCCESS] PBKDF2-SHA256 (100k rounds) Lock PIN hash stored locally.`,
+                            ...prev
+                          ]);
+                          window.dispatchEvent(new CustomEvent('trigger-test-alert', {
+                            detail: {
+                              title: 'Lock PIN Saved',
+                              body: 'Your salted PBKDF2 PIN is stored locally. Toggle "App Lock Shield" above to arm protection.',
+                              type: 'blocking'
+                            }
+                          }));
+                        } catch (err: any) {
+                          setPinSetupError(err?.message || 'Failed to hash PIN.');
+                        } finally {
+                          setIsSavingLockPin(false);
+                        }
+                      }}
+                      className="w-full bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/40 text-emerald-300 text-xs py-2 rounded-lg font-bold transition flex items-center justify-center gap-1.5 disabled:opacity-50"
+                    >
+                      <ShieldCheck className="w-3.5 h-3.5" />
+                      {state.biometricPinHash ? 'Update Lock PIN' : 'Save Salted Lock PIN'}
+                    </button>
                   </div>
                 </div>
 
@@ -16501,9 +16661,9 @@ const ALL_PRIVACY_MODULES = [
                   </div>
 
                   <div className="space-y-1 bg-slate-950/40 p-3.5 rounded-xl border border-slate-900">
-                    <span className="font-bold text-white block">IFrame Context Awareness</span>
+                    <span className="font-bold text-white block">Salted PBKDF2-SHA256 PIN</span>
                     <p className="text-slate-400 text-[11px] leading-relaxed">
-                      Complies strictly with cross-origin credential frame sandboxes, auto-falling back to local zero-knowledge cryptography when frame policies are missing.
+                      When iframe policies restrict hardware WebAuthn, local locks use 100,000 PBKDF2-SHA256 iterations with a 128-bit random salt and constant-time comparison.
                     </p>
                   </div>
                 </div>

@@ -1,11 +1,12 @@
-import React, { useState } from 'react';
-import { motion, AnimatePresence } from 'motion/react';
-import { 
+import React, { useState, useEffect } from 'react';
+import { motion } from 'motion/react';
+import {
   CheckCircle2, XCircle, AlertTriangle, ShieldCheck, Download, Smartphone,
-  Globe, FileText, Lock, Sparkles, Copy, Check, ExternalLink, X, Rocket, Wifi, WifiOff
+  FileText, Lock, Copy, Check, ExternalLink, X, Rocket, Wifi, WifiOff, Share2
 } from 'lucide-react';
 import { CitizenState } from '../types';
 import { usePWAInstall } from '../hooks/usePWAInstall';
+import { buildAppShareUrl } from '../lib/qrDeepLink';
 
 interface AppStoreLaunchModalProps {
   isOpen: boolean;
@@ -20,9 +21,71 @@ export const AppStoreLaunchModal: React.FC<AppStoreLaunchModalProps> = ({
 }) => {
   const [activeTab, setActiveTab] = useState<'audit' | 'privacy_policy' | 'metadata' | 'export_compliance'>('audit');
   const [copiedField, setCopiedField] = useState<string | null>(null);
+  const [shareNote, setShareNote] = useState<string | null>(null);
+  const [serverHealth, setServerHealth] = useState<{
+    checked: boolean;
+    ok: boolean;
+    geminiConfigured: boolean;
+    emailConfigured: boolean;
+    mapsConfigured: boolean;
+    appUrlConfigured: boolean;
+  }>({
+    checked: false,
+    ok: false,
+    geminiConfigured: false,
+    emailConfigured: false,
+    mapsConfigured: false,
+    appUrlConfigured: false,
+  });
   const { canInstall, isInstalled, isOnline, isIOS, promptInstall } = usePWAInstall();
 
+  useEffect(() => {
+    if (!isOpen) return;
+    let cancelled = false;
+    fetch('/api/health')
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (cancelled || !data) return;
+        setServerHealth({
+          checked: true,
+          ok: Boolean(data.ok),
+          geminiConfigured: Boolean(data.geminiConfigured),
+          emailConfigured: Boolean(data.emailConfigured),
+          mapsConfigured: Boolean(data.mapsConfigured),
+          appUrlConfigured: Boolean(data.appUrlConfigured),
+        });
+      })
+      .catch(() => {
+        if (!cancelled) {
+          setServerHealth((prev) => ({ ...prev, checked: true, ok: false }));
+        }
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [isOpen]);
+
   if (!isOpen) return null;
+
+  const handleShareApp = async () => {
+    const shareUrl = buildAppShareUrl();
+    try {
+      if (navigator.share) {
+        await navigator.share({
+          title: 'BlurBubble Privacy Shield',
+          text: 'Offline-first RFC-9402 bystander privacy shield and Safe-Zone verifier.',
+          url: shareUrl,
+        });
+        setShareNote('Shared!');
+      } else {
+        await navigator.clipboard.writeText(shareUrl);
+        setShareNote('Link Copied!');
+      }
+    } catch {
+      // cancelled share
+    }
+    window.setTimeout(() => setShareNote(null), 2200);
+  };
 
   const handleCopy = (text: string, fieldName: string) => {
     navigator.clipboard.writeText(text);
@@ -214,6 +277,49 @@ https://github.com/blurbubble-privacy/rfc9402-standard
                 </div>
               </div>
 
+              <div className="p-4 bg-slate-900 border border-slate-800 rounded-xl space-y-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="text-xs font-mono font-bold text-white uppercase">
+                    Live Environment &amp; Public Launch Readiness Check
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => void handleShareApp()}
+                    className="px-3 py-1.5 bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/35 text-emerald-300 text-[11px] font-mono font-bold rounded-lg cursor-pointer transition flex items-center gap-1.5 whitespace-nowrap"
+                  >
+                    <Share2 className="w-3.5 h-3.5" />
+                    <span>{shareNote || 'Share Public App Link'}</span>
+                  </button>
+                </div>
+
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-[11px] font-mono">
+                  <div className="p-2.5 rounded-lg bg-slate-950 border border-slate-800">
+                    <div className="text-slate-400">HTTPS / Crypto</div>
+                    <div className={typeof window !== 'undefined' && window.isSecureContext ? 'text-emerald-400 font-bold' : 'text-amber-400 font-bold'}>
+                      {typeof window !== 'undefined' && window.isSecureContext ? 'Secure Context Ready' : 'Requires HTTPS'}
+                    </div>
+                  </div>
+                  <div className="p-2.5 rounded-lg bg-slate-950 border border-slate-800">
+                    <div className="text-slate-400">Gemini AI Key</div>
+                    <div className={serverHealth.geminiConfigured ? 'text-emerald-400 font-bold' : 'text-amber-300 font-bold'}>
+                      {!serverHealth.checked ? 'Checking...' : serverHealth.geminiConfigured ? 'Configured' : 'Set GEMINI_API_KEY'}
+                    </div>
+                  </div>
+                  <div className="p-2.5 rounded-lg bg-slate-950 border border-slate-800">
+                    <div className="text-slate-400">Resend Email</div>
+                    <div className={serverHealth.emailConfigured ? 'text-emerald-400 font-bold' : 'text-amber-300 font-bold'}>
+                      {!serverHealth.checked ? 'Checking...' : serverHealth.emailConfigured ? 'Live Email Ready' : 'Local RFQ Mode'}
+                    </div>
+                  </div>
+                  <div className="p-2.5 rounded-lg bg-slate-950 border border-slate-800">
+                    <div className="text-slate-400">Maps Tiles Key</div>
+                    <div className={serverHealth.mapsConfigured ? 'text-emerald-400 font-bold' : 'text-amber-300 font-bold'}>
+                      {!serverHealth.checked ? 'Checking...' : serverHealth.mapsConfigured ? 'Configured' : 'Vector Radar Fallback'}
+                    </div>
+                  </div>
+                </div>
+              </div>
+
               <div className="p-4 bg-slate-900 border border-slate-800 rounded-xl space-y-2">
                 <div className="flex items-center justify-between">
                   <span className="text-xs font-mono font-bold text-white uppercase">App Store Reviewer Notes:</span>
@@ -235,19 +341,30 @@ https://github.com/blurbubble-privacy/rfc9402-standard
 
           {activeTab === 'privacy_policy' && (
             <div className="space-y-4">
-              <div className="flex items-center justify-between bg-slate-900/80 p-3 rounded-xl border border-slate-800">
+              <div className="flex flex-wrap items-center justify-between gap-3 bg-slate-900/80 p-3 rounded-xl border border-slate-800">
                 <div>
-                  <span className="text-xs font-mono font-bold text-white">App Store Privacy Compliance File</span>
-                  <p className="text-xs text-slate-400">Download formatted Privacy Policy Markdown for App Store Connect & Play Console links.</p>
+                  <span className="text-xs font-mono font-bold text-white">App Store Privacy Compliance File &amp; Public URL</span>
+                  <p className="text-xs text-slate-400">Download Markdown or point App Store Connect &amp; Google Play Console to <code className="text-emerald-300">/privacy.html</code>.</p>
                 </div>
-                <button
-                  type="button"
-                  onClick={handleDownloadPrivacyPolicy}
-                  className="px-3.5 py-1.5 bg-emerald-500/20 hover:bg-emerald-500/30 text-emerald-300 border border-emerald-500/40 rounded-lg text-xs font-mono font-bold flex items-center gap-1.5 cursor-pointer transition"
-                >
-                  <Download className="w-4 h-4" />
-                  Download PRIVACY_POLICY.md
-                </button>
+                <div className="flex items-center gap-2">
+                  <a
+                    href="/privacy.html"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="px-3 py-1.5 bg-slate-950 hover:bg-slate-800 text-cyan-300 border border-slate-700 rounded-lg text-xs font-mono font-bold flex items-center gap-1.5 whitespace-nowrap"
+                  >
+                    <ExternalLink className="w-3.5 h-3.5" />
+                    <span>View /privacy.html</span>
+                  </a>
+                  <button
+                    type="button"
+                    onClick={handleDownloadPrivacyPolicy}
+                    className="px-3.5 py-1.5 bg-emerald-500/20 hover:bg-emerald-500/30 text-emerald-300 border border-emerald-500/40 rounded-lg text-xs font-mono font-bold flex items-center gap-1.5 cursor-pointer transition whitespace-nowrap"
+                  >
+                    <Download className="w-4 h-4" />
+                    <span>Download PRIVACY_POLICY.md</span>
+                  </button>
+                </div>
               </div>
 
               <div className="p-4 bg-slate-950 rounded-xl border border-slate-850 text-xs font-mono space-y-2 text-slate-300 max-h-60 overflow-y-auto">

@@ -29,5 +29,19 @@
       "type": "image/png",
       "purpose": "maskable"
     }
+  ],
+  "shortcuts": [
+    {
+      "name": "Safe-Zone Kit",
+      "short_name": "Safe Zone",
+      "description": "Configure venue protection & doorway QR placards",
+      "url": "/?tab=safe_zone"
+    },
+    {
+      "name": "Privacy Policy",
+      "short_name": "Privacy",
+      "description": "Read BlurBubble zero-PII privacy policy",
+      "url": "/privacy.html"
+    }
   ]
 }

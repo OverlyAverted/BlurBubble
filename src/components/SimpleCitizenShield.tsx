@@ -31,7 +31,8 @@ import {
   X,
   UserCheck,
   ShieldPlus,
-  Video
+  Video,
+  Building2
 } from 'lucide-react';
 import { CitizenState, PrivacyLevel, RegisteredEntity } from '../types';
 import EncryptedBackupPanel from './EncryptedBackupPanel';
@@ -47,6 +48,7 @@ interface SimpleCitizenShieldProps {
   onOpenPassport?: () => void;
   onSwitchToProMode?: () => void;
   onNavigateToTab?: (tab: string) => void;
+  onOpenCommercialKit?: () => void;
 }
 
 interface LifestylePreset {
@@ -139,7 +141,8 @@ export default function SimpleCitizenShield({
   onSetAlertsMuted,
   onOpenPassport,
   onSwitchToProMode,
-  onNavigateToTab
+  onNavigateToTab,
+  onOpenCommercialKit
 }: SimpleCitizenShieldProps) {
   const [localPassportOpen, setLocalPassportOpen] = useState(false);
   const [notificationBanner, setNotificationBanner] = useState<string | null>(null);
@@ -441,16 +444,29 @@ export default function SimpleCitizenShield({
           </div>
         </div>
 
-        <div className="flex items-center gap-2 w-full sm:w-auto">
+        <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto">
           {onSwitchToProMode && (
             <button
               type="button"
               onClick={onSwitchToProMode}
-              className="flex-1 sm:flex-initial flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-mono font-bold bg-slate-950 hover:bg-slate-800 text-slate-300 hover:text-emerald-400 border border-slate-800 hover:border-emerald-500/40 transition cursor-pointer"
+              className="flex-1 sm:flex-initial flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-mono font-bold bg-slate-950 hover:bg-slate-800 text-slate-300 hover:text-emerald-400 border border-slate-800 hover:border-emerald-500/40 transition cursor-pointer whitespace-nowrap"
               title="Switch to Tactical Pro Engineer Mode with full RF telemetry, charts, and hex registers"
             >
               <Sliders className="w-3.5 h-3.5 text-emerald-400" />
               <span>Switch to Pro Mode</span>
+            </button>
+          )}
+
+          {onOpenCommercialKit && (
+            <button
+              type="button"
+              id="btn-simple-open-safe-zone-kit"
+              onClick={onOpenCommercialKit}
+              className="flex-1 sm:flex-initial flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-mono font-bold bg-cyan-500/10 hover:bg-cyan-500/20 text-cyan-300 border border-cyan-500/30 transition cursor-pointer whitespace-nowrap"
+              title="Open Public & Business Safe-Zone Placard Generator & Deployment Kit"
+            >
+              <Building2 className="w-3.5 h-3.5 text-cyan-400" />
+              <span>Safe Zone Kit</span>
             </button>
           )}
 

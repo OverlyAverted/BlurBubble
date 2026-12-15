@@ -57,6 +57,7 @@ export interface CitizenState {
   biometricEnrollmentDate?: string;
   biometricRelyingParty?: string;
   biometricCredentialId?: string;
+  biometricPinHash?: string;
   batterySaverActive?: boolean;
   intelligentBatteryOptimization?: boolean;
   familyShieldSync?: boolean;

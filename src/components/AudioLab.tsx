@@ -58,6 +58,7 @@ export default function AudioLab({ citizenState, addLog, isActive }: AudioLabPro
   });
   const [isSimulatingVoiceScan, setIsSimulatingVoiceScan] = useState<boolean>(false);
   const [voiceMatchDetected, setVoiceMatchDetected] = useState<boolean>(false);
+  const [scramblerSyncNotice, setScramblerSyncNotice] = useState<string | null>(null);
 
   // Ultrasonic Generator Node handler
   const ultrasonicOscRef = useRef<OscillatorNode | null>(null);
@@ -956,6 +957,7 @@ export default function AudioLab({ citizenState, addLog, isActive }: AudioLabPro
 
           <button
             id="sync-scrambler-profile-btn"
+            type="button"
             onClick={() => {
               addLog({
                 deviceModel: 'Decentralized Audio Node',
@@ -964,13 +966,19 @@ export default function AudioLab({ citizenState, addLog, isActive }: AudioLabPro
                 distance: 1.0,
                 rotatedId: `COMPLIANCE_${complianceScore}%_APPLIED`
               });
-              alert(`Secure Compliance Profile (${scrambleAlgo.toUpperCase()}) synced to your family beacons!`);
+              setScramblerSyncNotice(`Synced ${scrambleAlgo.toUpperCase()} (${complianceScore}%) to active family beacons.`);
+              setTimeout(() => setScramblerSyncNotice(null), 3500);
             }}
             className="w-full mt-1 py-1.5 bg-slate-900 border border-slate-800 hover:border-slate-700 hover:text-white text-slate-400 text-[10px] font-bold uppercase tracking-wider rounded-lg transition-all active:scale-95 cursor-pointer flex items-center justify-center gap-1.5"
           >
             <Radio className="w-3.5 h-3.5" />
             Deploy Scrambler Parameters
           </button>
+          {scramblerSyncNotice && (
+            <p className="text-[10px] font-mono text-emerald-400 bg-emerald-500/10 border border-emerald-500/30 rounded-lg px-2.5 py-1.5">
+              {scramblerSyncNotice}
+            </p>
+          )}
         </div>
 
         {/* 🛡️ Advanced Ultrasonic Boundary Noise Deflector */}

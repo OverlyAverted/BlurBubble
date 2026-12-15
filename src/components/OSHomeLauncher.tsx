@@ -24,7 +24,8 @@ import {
   RefreshCw,
   Sun,
   Moon,
-  Compass
+  Compass,
+  Building2
 } from 'lucide-react';
 import { CitizenState, PrivacyLevel } from '../types';
 
@@ -212,6 +213,15 @@ export default function OSHomeLauncher({ citizenState, setCitizenState, onLaunch
       view: 'tech' as const,
       tab: 'sdk_code',
       desc: 'Core implementation code'
+    },
+    {
+      id: 'safe_zone',
+      name: 'Safe-Zone Kit',
+      icon: <Building2 className="w-6 h-6 text-emerald-400" />,
+      bg: 'bg-emerald-950/40 border border-emerald-500/25',
+      view: 'tech' as const,
+      tab: 'safe_zone',
+      desc: 'Signed QR signs & venue kit'
     }
   ];
 

@@ -245,3 +245,174 @@ TASK PROTOCOLS:
 - **Modularization & Automated Testing**:
   - Extracted `PrivacyBeacon.tsx`'s inline Recharts Signal History chart into lazy-loaded `SignalHistoryAreaChart.tsx`.
   - Added native TypeScript unit tests (`tests/privacyCrypto.test.ts`, `tests/scheduleRules.test.ts`) wired to `npm test`.
+
+---
+
+## 🛡️ Milestone 9: Real-World Integrity, Redacted Media Export, Continuous GPS, GATT & Web Serial Hardware
+
+- **Persistent Identity & Cryptographically Signed Audits (`src/lib/identityKeyStore.ts`, `PrivacyPassportModal.tsx`, `PrivacyBeacon.tsx`)**:
+  - Created an IndexedDB-backed ECDSA P-256 key store (`blurbubble_crypto_keystore`) so `citizenId` persists across sessions alongside an explicit keypair rotation button and an automatic keypair fallback for headless environments.
+  - Replaced placeholder audit hashes in log and telemetry JSON exports with genuine ECDSA P-256 `signStructuredAuditDocument()` envelopes verifiable by `verifySignedPassportEnvelope()`.
+  - Added live camera QR scanning (`jsqr` + `getUserMedia`) in the **"Verify Any Passport"** tab of `PrivacyPassportModal.tsx` with clean stream teardown on decode, tab change, or close.
+- **Hardened App Lock (`src/lib/appLockCrypto.ts`, `App.tsx`, `PrivacyBeacon.tsx`, `types.ts`)**:
+  - Removed the auto-unlocking simulated TouchID bypass, `virtual_ecc_` mock passkey auto-enrollment, and hardcoded default `'1234'` bypass PIN.
+  - Implemented 100,000-iteration salted PBKDF2-SHA256 PIN hashing (`PBKDF2-SHA256$<salt>$<hash>`) with constant-time byte verification and real WebAuthn `allowCredentials` assertions.
+- **Practical Daily Utility (`src/lib/redactedMediaExport.ts`, `GlassesHUD.tsx`, `App.tsx`, `GoogleMapsPrivacyRadar.tsx`)**:
+  - Added canvas-composited, EXIF-stripped redacted PNG snapshot export (`canvas.toBlob`) and MediaRecorder WebM/MP4 video export (`canvas.captureStream(30)`) in `GlassesHUD.tsx` baking active censorship filters directly into output pixels.
+  - Added continuous `navigator.geolocation.watchPosition()` background geofence monitoring in `App.tsx` with throttled persistence, automatic privacy escalation on perimeter entry, and Haversine nearest-zone distance badges in `GoogleMapsPrivacyRadar.tsx`.
+- **Hardware & Backend Hardening (`esp32BeaconFirmware.ts`, `WebSerialProvisioner.tsx`, `PrivacyBeacon.tsx`, `server.ts`, `.env.example`)**:
+  - Upgraded Web Bluetooth pairing (`startRealBleScan` / `runHandshakeSequence`) with `optionalServices` (`battery_service`, `device_information`, `0xFD70`, `0xFE69`), real characteristic reads, and `gattserverdisconnected` tracking.
+  - Built an offline ESP32/nRF52 Arduino RFC-9402 beacon sketch and USB **Web Serial** provisioner (`WebSerialProvisioner.tsx`) writing beacon configurations over `115200` baud.
+  - Added iframe-safe `helmet` security headers, `trust proxy`, `GET /api/health`, and optional live transactional email dispatch via `RESEND_API_KEY` + `OUTREACH_FROM_EMAIL` in `server.ts`.
+  - Expanded test coverage with `tests/appLockCrypto.test.ts` and `tests/hardwareProvisioning.test.ts`.
+
+---
+
+## ✅ Milestone 10: Comprehensive Codebase Audit, Optimization, Alert Removal & Honest Capability Ledger
+
+- **Surplus & Alert Cleanup**:
+  - Replaced remaining `window.alert()` calls with non-blocking UI feedback and real outputs across `/src/components/PrivacyBeacon.tsx` (inline legal notice copy feedback), `/src/components/AudioLab.tsx` (inline scrambler sync status), and `/src/components/TechSpecs.tsx` (downloadable `.txt` signed SLA certificate export).
+  - Updated `/src/App.tsx` Help Center FAQ copy to accurately document the hardened salted PBKDF2-SHA256 user-set Lock PIN and real WebAuthn passkeys (removing outdated references to `'1234'` and simulated Touch ID), and wired `clearIdentityKeyStore()` from `/src/lib/identityKeyStore.ts` into Factory Reset so IndexedDB identity keys purge cleanly alongside `localStorage`.
+  - Removed duplicate lockfile `bun.lock` (`npm` / `package-lock.json` is the canonical toolchain).
+- **UI & Server Integration Polish**:
+  - Moved the **Floating Redacted Media Export Bar** (`Save Photo (No EXIF)` & `Record Redacted Video`) in `/src/components/GlassesHUD.tsx` to the shared viewport layer so one-tap EXIF-stripped photo & video capture works identically in both **Virtual NPU Emulator** and **Live Webcam** modes.
+  - Wired `/src/components/TechOutreachHub.tsx` to `GET /api/health` on mount so operators see real server readiness (`Gemini AI: Connected/Missing`, `Email: Resend Live API / Local Queue Mode`) and genuine distinction between `SENT_RESEND` vs. `QUEUED_SIMULATION`.
+- **Bundle Splitting & Caching Optimization**:
+  - Added `build.rollupOptions.output.manualChunks` in `/vite.config.ts` (`vendor-react`, `vendor-motion`, `vendor-icons`, `vendor-charts`, `vendor-maps`) so core entry bundles stay lean and independently cacheable under Workbox PWA precaching.
+
+---
+
+## 🏢 Milestone 11: Public & Commercial Safe-Zone Launch Kit (`VenueComplianceStudio`)
+
+- **Practical Public (B2C) & Venue (B2B) Deployment Studio (`/src/components/VenueComplianceStudio.tsx`, `/src/lib/venueCompliance.ts`)**:
+  - Built a dedicated, lazy-loaded launch studio accessible from **Tech, Hardware & Guides → Safe Zone & Commercial Kit**, **Simple Citizen Mode** (`Safe Zone Kit` button), **OS Home Launcher**, and **`Ctrl+K` Global Search**.
+  - Added **5 real-world sector deployment templates** grounded in `USE_CASES.md` and `COMPLIANCE.md`: *Public, Creator & Family Safe Card*, *School & Youth Safeguarding Gate*, *Design Studio & R&D Cleanroom*, *Clinic, Therapy & Patient Lounge*, and *Café, Gallery & Hospitality Venue*.
+  - Added live **BLE Anchor Coverage & Dual-License Cost Calculator** comparing GNU GPLv3 Self-Hosted + `$49.99` Pebble beacons against the `$1,500` 10-Anchor Facility Pack + `$199/mo` Commercial OEM/Venue license using a 65% indoor attenuation link-budget margin.
+  - Wired **one-click Live Shield Activation** (`Apply Zone to Active Shield`) updating `citizenState` (`privacyLevel`, `rangeMeters`, acoustic options, `activeGeofenceZoneName`, audit log entry) alongside instant **Preview Live Blur HUD** testing.
+  - Built **ECDSA P-256 Signed Doorway Placard & Exports**: signs every venue config via `signStructuredAuditDocument()` (`RFC-9402-VENUE-SAFE-ZONE`), renders a scannable QR code compatible offline with `<PrivacyPassportModal />` (**Verify Any Passport**), renders a `1200×1600` printable PNG poster via offscreen `<canvas>`, prints cleanly via `window.print()`, and exports `.blurbubble-zone.json`, guest/staff `*-privacy-notice.md`, and shareable public/B2B pitch summaries.
+  - Verified all logic and ECDSA round-trips in `/tests/venueCompliance.test.ts`.
+
+---
+
+## 🔐 Milestone 12: RFC-9402 Binary Protocol Workbench, W3C Decentralized Consent Passes, ZKM Enclave & ECDSA OEM SLAs
+
+- **RFC-9402 Binary Wire Protocol Engine & Protocol/Silicon Workbench (`/src/lib/rfc9402WireProtocol.ts`, `/src/components/ProtocolSiliconLab.tsx`, `/src/components/TechSpecs.tsx`)**:
+  - Built bit-accurate TypeScript wire encoders matching `/production_assets/firmware/nrf52840_beacon.cpp` and `draft-stuart-blurbubble-opt-out-03.txt`: **12-byte Compact Service Frame (`0xFE69`)**, **28-byte Extended Hardware AD Frame (`0xFD70` / Manufacturer ID `0x04BB`)**, live HMAC-SHA256 epoch token derivation (**300s Citizen** vs **90s Child-Tag HOTT** rotation + `BlurBubble_OptOut_*` Wi-Fi SSID), and bitwise **CRC-16/MODBUS (`0xA001`)** verification.
+  - Added an interactive **Hex Frame Decoder & Tamper Verifier** plus one-click C-header byte array copy (`const uint8_t ...[]`) and direct sync into active `citizenState` privacy modes.
+  - Built an interactive **nRF52840 / ESP32-C3 Silicon & Battery Link-Budget Calculator** (`CR2032 220mAh` vs `Pebble LiPo 150mAh`) computing duty-cycle μA draw, estimated longevity (hours/days/months), adaptive TX power (`-12 dBm` to `+10 dBm`), and 2.4 GHz boundary RSSI checked against the `-70 dBm` RFC draft compliance floor.
+- **Zero-Knowledge 128-Landmark Biometric Commitment Enclave (`/src/lib/biometricCommitment.ts`, `/src/components/ProtocolSiliconLab.tsx`)**:
+  - Implemented Patent Claim 6 local-only biometric commitment generation: scale-invariant L2 normalization of 128-dimension facial landmark vectors hashed via **10,000-iteration PBKDF2-SHA256** (`BB_ZKM_PBKDF2_V1`) with rotatable 16-byte BLE matching tags—never storing or transmitting raw facial pixels.
+- **W3C Decentralized Consent Passes (`did:blur` Verifiable Credentials) (`/src/lib/w3cConsentDid.ts`, `/src/components/VenueComplianceStudio.tsx`, `/src/components/PrivacyPassportModal.tsx`)**:
+  - Added Step 5 in `VenueComplianceStudio.tsx` to issue time-bounded, role-scoped ECDSA P-256 W3C Verifiable Credentials (`W3C-DID-CONSENT-VC`) with QR sharing and downloadable `.blurbubble-consent-vc.json` passes for whitelisted family photographers, school staff, caregivers, and accredited media.
+  - Upgraded `PrivacyPassportModal.tsx` (**Verify Any Passport**) with live expiration enforcement (`CONSENT ACTIVE` / `EXPIRED` / `REJECTED`), issuer/subject `did:blur:...` inspection, and `RFC-9402-OEM-SLA` recognition.
+- **Genuine ECDSA P-256 Enterprise OEM Compliance SLAs (`/src/components/TechSpecs.tsx`)**:
+  - Upgraded **BigTech Portal → Compliance SLA Contract Signer** (`portalSubTab === 'sla_contract'`) from a random serial generator into real `signStructuredAuditDocument()` ECDSA P-256 envelopes (`RFC-9402-OEM-SLA`), exporting both verifiable `.blurbubble-sla.json` contracts and `.txt` certificates with audit timeline logging.
+- **Verification**: Added `/tests/rfc9402WireProtocol.test.ts` and `/tests/w3cConsentAndZkm.test.ts`.
+
+---
+
+## 📱 Milestone 13: Capacitor Native BLE Shell, Live UART/GATT Verifier, Modular Lens & Commercial Pilot Funnel
+
+- **Capacitor Native Shell & Dual-Platform BLE Bridge (`/capacitor.config.ts`, `/src/lib/nativeBleBridge.ts`)**:
+  - Added typed Capacitor configuration (`appId: 'com.blurbubble.shield'`, `webDir: 'dist'`) aligned with iOS `BlurBubbleBleBridge.swift` (`CoreBluetooth`) and Android `BlurBubbleBleModule.kt` (`BluetoothLeAdvertiser`) for `0xFE69` / `0xFD70` (`0x04BB`) peripheral broadcasting.
+  - Built runtime-aware native bridge detection (`detectMobileBleRuntime`, `startNativeBleBroadcast`, `stopNativeBleBroadcast`) plus live Web Bluetooth GATT peripheral probing (`probeNearbyBleRfc9402Device`) that reads standard Battery/Device Info characteristics and decodes `0xFE69` / `0xFD70` wire payloads in real time.
+- **Live USB UART Stream Verifier & Pilot Firmware Presets (`/src/lib/rfc9402WireProtocol.ts`, `/src/components/WebSerialProvisioner.tsx`, `/src/components/ProtocolSiliconLab.tsx`)**:
+  - Upgraded Web Serial provisioning with quick pilot node role presets, 4-second live UART RX telemetry capture (`BB_PING`), noisy-line hex extraction (`extractRfc9402HexFromSerialLine`), and instant CRC-16/MODBUS frame verification.
+  - Added an interactive **Hardware Firmware Vector Self-Test** (`runDeterministicHardwareVectorSelfTest`) and **Mobile Capacitor + Live GATT Probe** card inside `ProtocolSiliconLab.tsx`.
+- **Modularized TechSpecs & Buyer Journey Lens (`/src/components/TechSpecs.tsx`, `/src/components/techspecs/*`)**:
+  - Split the monolithic 5,794-line `TechSpecs.tsx` into 7 focused lazy-loaded tab modules (`TimelineSpecsTab`, `DeveloperCodeTab`, `InvestorPitchTab`, `HardwareRfAudioTab`, `OemComplianceTab`, `BigTechPortalTab`, `CryptoVaultTab`) with clean inline `<canvas>` edge telemetry and a top-level **Journey Lens Switcher** (`All Views`, `Venues & Business`, `Protocol & Silicon`, `OEM & Investor`).
+- **Commercial Anchor Pilot & Hardware Batch RFQ Funnel (`/src/components/VenueComplianceStudio.tsx`, `/src/lib/venueCompliance.ts`, `/server.ts`)**:
+  - Added Step 6 in `VenueComplianceStudio.tsx` connected to `POST /api/venue/pilot-request` in `server.ts`, validating organization contacts, dispatching live quote confirmations via Resend when credentials exist, or returning downloadable `.rfq.md` and `.rfq.json` deployment packets locally with one-click navigation into the Silicon Bench.
+- **Automated Hardware & Security Lifecycle Verification (`/tests/hardwareTestVectors.test.ts`, `/tests/appSecurityLifecycle.test.ts`)**:
+  - Added dedicated test coverage for CRC-16/RFC-9402 firmware parity vectors, noisy UART frame extraction, Capacitor bridge fallback/native routing, PBKDF2-SHA256 PIN lock verification, AES-256-GCM backup recovery, and signed Safe-Zone + RFQ lifecycles.
+
+---
+
+## 🌐 Milestone 14: Public Distribution Pack, Deep-Link QR Verifier, Capacitor Plugins & PlatformIO Kit
+
+- **URL Deep-Link QR Verification (`/src/lib/qrDeepLink.ts`, `/src/components/PrivacyPassportModal.tsx`, `/src/components/VenueComplianceStudio.tsx`, `/src/App.tsx`)**:
+  - Upgraded Citizen Passports, Safe-Zone Doorway Placards, and W3C Consent Pass QRs to encode clickable `?verify=...` deep-link URLs readable by native phone cameras, automatically opening the offline ECDSA P-256 verifier on load while retaining backwards compatibility with raw JSON QR scans.
+- **Public Legal Routes, Social SEO & PWA Shortcuts (`/index.html`, `/public/privacy.html`, `/public/robots.txt`, `/public/manifest.webmanifest`, `/src/components/PublicLegalModal.tsx`)**:
+  - Added full OpenGraph/Twitter social share metadata, Schema.org `WebApplication` JSON-LD, standalone `/privacy.html` & `robots.txt` assets for app store submissions, PWA shortcuts (`?tab=safe_zone`, `/privacy.html`), and an in-app Privacy Policy & Terms modal (`#privacy` / `#terms`) alongside a native OS **Share App Link** button.
+- **Capacitor Drop-In Native Plugins & OS Permissions (`/production_assets/mobile/capacitor/*`, `/package.json`)**:
+  - Authored `BlurBubbleBleCapacitorPlugin.swift` (`CAPPlugin` / `CoreBluetooth`) and `BlurBubbleBleCapacitorPlugin.kt` (`@CapacitorPlugin` / `BluetoothLeAdvertiser`) matched to JS bridge names, plus Apple `Info.plist.fragment.xml`, `AndroidManifest.permissions.xml`, and `cap:sync`/`cap:ios`/`cap:android` npm scripts.
+- **Live Readiness Check & Multi-Board PlatformIO Config (`/src/components/AppStoreLaunchModal.tsx`, `/src/data/esp32BeaconFirmware.ts`, `/src/components/WebSerialProvisioner.tsx`, `/server.ts`)**:
+  - Extended `/api/health` (`mapsConfigured`, `appUrlConfigured`) and wired a live pre-flight launch readiness grid + Web Share button into `AppStoreLaunchModal.tsx`.
+  - Added downloadable `platformio.ini` targeting `esp32c3`, `esp32dev`, and `nrf52840_dk`, removed duplicate `bun.lock`, and verified all paths with `/tests/publicDistribution.test.ts`.
+
+---
+
+## 📋 5. Chronological Feature Usage & Verification Matrix
+
+| Step Order | Capability & Location | Practical How-To-Use |
+| :--- | :--- | :--- |
+| **1** | **Simple Citizen Shield & 1-Click Profiles** (`/src/components/SimpleCitizenShield.tsx`) | Open the app in **Simple Citizen Mode** to arm/pause protection with one button, pick lifestyle presets (`Transit`, `Cafe`, `Street`, `Ghost`, `Home`), toggle family tags, or complete the dismissible 10s quickstart wizard. |
+| **2** | **Persistent ECDSA P-256 Keystore & QR Privacy Passport** (`/src/lib/identityKeyStore.ts`, `/src/components/PrivacyPassportModal.tsx`) | Open **Privacy Passport** (from Simple Mode, Tactical Mode, or `Ctrl+K`), export a verifiable JSON/QR opt-out pass, rotate your ECDSA keypair anytime, or switch to **Verify Any Passport** to scan a QR pass with your camera or paste JSON offline. |
+| **3** | **PBKDF2 Lock PIN & WebAuthn Passkeys** (`/src/lib/appLockCrypto.ts`, `/src/App.tsx`, `/src/components/PrivacyBeacon.tsx`) | In Tactical Pro Mode security settings, enroll your device passkey (Touch ID / Face ID / Windows Hello) or define your personal Lock PIN (hashed via 100k-iteration PBKDF2-SHA256). Use **Factory Reset** to wipe all keys, hashes, and rules cleanly. |
+| **4** | **Encrypted State Portability** (`/src/components/EncryptedBackupPanel.tsx`, `/src/lib/backupSchema.ts`) | Export an AES-256-GCM password-protected backup of your BlurBubble profile and restore it cleanly across browsers without any cloud account. |
+| **5** | **Optical Redaction HUD & Zero-EXIF Photo/Video Export** (`/src/components/GlassesHUD.tsx`, `/src/lib/redactedMediaExport.ts`) | Switch to **Smart Glasses HUD**, test real webcam or Virtual NPU mode with Blur / Pixelate / Emoji / Magic Removal / Black Bar filters, and click **Save Photo (No EXIF)** or **Record Redacted Video** to export pixels with camera metadata stripped. |
+| **6** | **Live Audio FFT Sampler & Acoustic Deflector** (`/src/components/AiAcousticClassifier.tsx`, `/src/components/AudioLab.tsx`) | Run a live 1.2s microphone spectrum check, calibrate voice-scrambling profiles, or adjust ultrasonic sweep controls. |
+| **7** | **Continuous Geofence Auto-Shield** (`/src/App.tsx`, `/src/utils/geofence.ts`, `/src/components/GoogleMapsPrivacyRadar.tsx`) | Enable GPS geofencing on the Privacy Radar tab to automatically escalate privacy strictness when entering defined perimeters via `watchPosition()` + Haversine checks. |
+| **8** | **Real Web Bluetooth GATT + Web Serial ESP32 Provisioning** (`/src/components/PrivacyBeacon.tsx`, `/src/components/WebSerialProvisioner.tsx`, `/src/data/esp32BeaconFirmware.ts`) | Pair nearby BLE peripherals (`navigator.bluetooth`), read standard Battery/Device Info characteristics, or flash RFC-9402 beacon configuration directly over USB to an ESP32/nRF52 microcontroller at `115200` baud. |
+| **9** | **Signed Audit Exports & Server Outreach API** (`/src/components/PrivacyBeacon.tsx`, `/src/components/TechOutreachHub.tsx`, `/server.ts`) | Export detection & telemetry logs wrapped in verifiable ECDSA P-256 envelopes, or draft Gemini outreach pitches & dispatch live emails when `GEMINI_API_KEY` and `RESEND_API_KEY` + `OUTREACH_FROM_EMAIL` are configured. |
+| **10** | **Safe-Zone & Commercial Launch Kit** (`/src/components/VenueComplianceStudio.tsx`, `/src/lib/venueCompliance.ts`) | Open **Safe Zone Kit** from Simple Mode or Tech Specs, pick a public or commercial sector template, estimate anchor coverage & pricing, apply it live to your shield, and download signed doorway PNG posters, `.blurbubble-zone.json` verifier configs, or Markdown guest privacy notices. |
+| **11** | **RFC-9402 Binary Protocol & Silicon Workbench** (`/src/components/ProtocolSiliconLab.tsx`, `/src/lib/rfc9402WireProtocol.ts`) | Open **Tech, Hardware & Guides → Crypto Vault**, inspect/forge live `0xFE69` (12B) & `0xFD70` (28B) hex packets with CRC-16/MODBUS checksum validation, decode pasted beacon hex frames, or model `nRF52840`/`CR2032` battery life & `-70 dBm` range margins. |
+| **12** | **ZKM 128-Landmark Biometric Enclave** (`/src/lib/biometricCommitment.ts`, `/src/components/ProtocolSiliconLab.tsx`) | Inside **Protocol & Silicon Workbench**, generate a normalized 128-dimension facial landmark vector hashed via 10,000-iteration PBKDF2-SHA256 (`BB_ZKM_PBKDF2_V1`) to bind rotatable 16-byte BLE privacy tags without leaving pixel data on disk. |
+| **13** | **W3C `did:blur` Consent Passes & ECDSA OEM SLAs** (`/src/lib/w3cConsentDid.ts`, `/src/components/VenueComplianceStudio.tsx`, `/src/components/techspecs/BigTechPortalTab.tsx`) | In **Safe Zone Kit** Step 5, issue time-limited ECDSA-signed W3C Consent QR/JSON passes for authorized photographers; in **BigTech Portal → SLA Contract**, seal verifiable `.blurbubble-sla.json` compliance contracts and verify both offline in **Privacy Passport → Verify Any Passport**. |
+| **14** | **Capacitor Native Shell & Live BLE GATT Scanner** (`/capacitor.config.ts`, `/src/lib/nativeBleBridge.ts`, `/src/components/ProtocolSiliconLab.tsx`) | Inspect native iOS/Android peripheral broadcast readiness, scan nearby BLE beacons via Web Bluetooth GATT to read battery/info and live `0xFE69`/`0xFD70` frames, or copy Capacitor sync steps for iOS/Android builds. |
+| **15** | **USB Serial Pilot Presets, Live UART Verifier & Journey Lens** (`/src/components/WebSerialProvisioner.tsx`, `/src/components/TechSpecs.tsx`) | Provision citizen/venue/entrance ESP32 beacons over USB with 4s live UART RX hex decoding and CRC verification, and filter Technical Specs views via the top **Journey Lens Switcher** (`Venues & Business`, `Protocol & Silicon`, `OEM & Investor`). |
+| **16** | **Commercial Hardware Pilot & Batch RFQ Funnel** (`/src/components/VenueComplianceStudio.tsx`, `/server.ts`) | Complete **Safe Zone Kit → Step 6**, validate organization quote details against `/api/venue/pilot-request`, and email or download signed `.rfq.md` / `.rfq.json` anchor deployment packages. |
+| **17** | **Public Deep-Link QR Verification (`?verify=...`)** (`/src/lib/qrDeepLink.ts`, `/src/components/PrivacyPassportModal.tsx`, `/src/App.tsx`) | Scan any Citizen Passport, Doorway Placard, or W3C Consent Pass QR code with a native phone camera (or click **Copy Verify Link**) to open BlurBubble directly into offline ECDSA signature verification. |
+| **18** | **Public Legal Routes, Live Launch Audit & Web Share** (`/public/privacy.html`, `/src/components/PublicLegalModal.tsx`, `/src/components/AppStoreLaunchModal.tsx`) | Open footer links (`#privacy`, `#terms`, `/privacy.html`) or the **Launch & PWA Readiness** modal to verify live HTTPS, API key status, install PWA shortcuts, or share the public link. |
+| **19** | **Capacitor Native Plugins & Multi-Board PlatformIO Kit** (`/production_assets/mobile/capacitor/*`, `/src/components/WebSerialProvisioner.tsx`) | Drop ready-made Swift/Kotlin BLE plugins plus `Info.plist`/`AndroidManifest` permissions into `cap:ios`/`cap:android`, or download `platformio.ini` to flash ESP32-C3 / nRF52840 beacons directly. |
+
+---
+
+## 🚧 6. Suggestions Not Implemented Yet / Restricted Future Roadmap (With Reasons)
+
+These capabilities were analyzed during engineering reviews and **intentionally withheld or kept as architectural reference artifacts** because web browser sandboxes, OS permissions, hardware physics, or external API dependencies prevent safe or genuine pure-browser execution today. Each item is ready for future native/hardware phases:
+
+1. **Direct Browser BLE GATT Peripheral Advertising (Acting as a Physical Beacon Directly from a Web Tab)**
+   * **Why Not Implemented in Browser**: Web Bluetooth (`navigator.bluetooth`) supports *Central/Scanner/GATT Client* roles only—browsers do not expose a Peripheral/Advertising API to broadcast custom BLE manufacturer/service frames (`0xFD70` / `0xFE69`) from a web page.
+   * **Current Workaround & Future Path**: Solved today for desktop Chromium users via `/src/components/WebSerialProvisioner.tsx` + Arduino firmware (`/src/data/esp32BeaconFirmware.ts`) flashing real ESP32/nRF52 hardware over USB. Full phone-native advertising requires wrapping the app in **Capacitor / React Native** using iOS `CoreBluetooth` (`CBPeripheralManager`) and Android `BluetoothLeAdvertiser`.
+
+2. **Background OS-Level Continuous BLE Scanning & Raw Hardware MAC Inspection**
+   * **Why Not Implemented in Browser**: Browsers randomize/hide device Bluetooth MAC addresses for anti-fingerprinting privacy and suspend background JavaScript timers/scans when tabs lose focus or screens lock.
+   * **Future Path**: Implement as a native iOS/Android foreground service in a Capacitor/Native shell with explicit OS Bluetooth background permissions (`NSBluetoothAlwaysUsageDescription`, `BLUETOOTH_SCAN`).
+
+3. **System-Wide Camera ISP / OS Frame Interception Before Third-Party Apps Save Photos**
+   * **Why Not Implemented in Browser**: A web app can only process its own `getUserMedia` camera stream—it has no permission or kernel access to intercept frames captured by another user's phone, smart glasses, or native OS camera pipeline.
+   * **Current Reference & Future Path**: Architectural C++ Binder hook preserved in `/src/hardware_reference/android_camera_hal3_hook.cpp` and `/production_assets/` for future OEM/AOSP firmware partnerships and smart-glasses SDK agreements.
+
+4. **Physical Ultrasonic Jamming Above 22 kHz & NIR / Liquid Crystal Glasses Shutter Control**
+   * **Why Not Implemented in Browser**: Consumer laptop/phone speakers physically roll off around 20–22 kHz and cannot emit true 24–25.5 kHz high-SPL ultrasonic interference; browsers also lack hardware GPIO to drive ±12V LCD shutters or IR photodetectors.
+   * **Current Reference & Future Path**: Embedded microcontroller implementations preserved in `/src/hardware_reference/ultrasonic_speech_jammer.c` and `/src/hardware_reference/liquid_crystal_shutter.ino` for dedicated wearable pocket/eyewear PCBs (`/src/hardware_reference/pcb_design_and_bom.md`).
+
+5. **Web NFC (`NDEFReader`) Tap-to-Share Privacy Passes**
+   * **Why Not Implemented Yet**: Web NFC is currently unsupported on iOS Safari, Firefox, and all desktop browsers (Android Chrome only), creating broken experiences for most users.
+   * **Future Path**: Can be added later as an Android Chrome progressive-enhancement card beside QR Passport sharing or via native CoreNFC / Android `NfcAdapter`.
+
+6. **Automated Live Takedown Submissions to Third-Party Social & Data Broker Platforms**
+   * **Why Not Implemented Yet**: Platforms (YouTube, Instagram, TikTok, Spotify, background search brokers) do not offer unauthenticated public APIs for automated takedown filings; doing so requires verified OAuth partnerships, domain reputation, and formal legal portal integrations.
+   * **Current Workaround & Future Path**: Today, BlurBubble drafts GDPR Art. 17 / CCPA notices, lets users copy demand summaries safely, and routes optional partnership pitches through `/server.ts` + Resend when credentials are configured.
+
+7. **Cross-Device Encrypted Vault Sync & Shared Multi-User Accounts**
+   * **Why Not Implemented Yet**: Intentionally kept 100% offline/local-first (`localStorage` + IndexedDB Web Crypto) per `/AGENTS.md` architecture rules to uphold strict zero-server PII guarantees.
+   * **Future Path**: Can be added cleanly as end-to-end encrypted backup sync using Firebase Auth + Firestore if cloud sync or multi-device profiles are explicitly requested.
+
+8. **Self-Hosted Offline Neural Face Mesh (TensorFlow.js / MediaPipe WASM Weights)**
+   * **Why Not Implemented Directly in Precache Bundle**: Bundling multi-megabyte neural model weights inside Vite assets would push the PWA Workbox precache beyond the `5 MiB` mobile-friendly offline shell ceiling.
+   * **Current Workaround & Future Path**: Uses browser-native Chromium `FaceDetector` + offline Integral-Image HSL/Haar tracker with zero external weight bloat; optional self-hosted on-demand WASM caching can be added if users opt into a heavyweight offline AI model pack.
+
+9. **Live Email Dispatch & Map Tiles Out-of-the-Box Without Deployment Secrets**
+   * **Why Conditional on Secrets**: Resend email delivery (`RESEND_API_KEY` + `OUTREACH_FROM_EMAIL`) and interactive Google Maps tiles (`GOOGLE_MAPS_PLATFORM_KEY`) require runtime credentials to prevent unauthorized abuse; `/api/health` surfaces their live status transparently so simulated queues never masquerade as live emails.
+
+---
+
+## 🧭 7. Original Vision Adherence & Codebase Health Audit
+
+Verified across `/src/`, `/server.ts`, `/tests/`, and `/public/`:
+* **Identity & Aesthetic**: Strictly preserves the `slate-950` / `emerald-400` tactical slate design system, `lucide-react` icon exclusivity, and Framer Motion (`motion/react`) responsiveness wrapped in `<MotionConfig reducedMotion="user">`.
+* **Architecture Purity**: Zero orphaned `.ts`/`.tsx` modules inside `/src/`, zero `window.alert`/`window.open` popups, zero hardcoded Lock PINs or mock passkey auto-unlocks, and zero unrequested server-side databases. Reference hardware/patent assets in `/production_assets/` and `/src/hardware_reference/` remain cleanly separated from the web runtime bundle.
+
+

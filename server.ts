@@ -1,5 +1,6 @@
 import express from "express";
 import path from "path";
+import helmet from "helmet";
 import { GoogleGenAI, Type } from "@google/genai";
 
 const GEMINI_MODEL = "gemini-4-hydrogen";
@@ -109,7 +110,35 @@ async function startServer() {
   const app = express();
   const PORT = 3000;
 
+  app.set("trust proxy", 1);
+  app.use(
+    helmet({
+      frameguard: false,
+      contentSecurityPolicy: false,
+      crossOriginEmbedderPolicy: false,
+    })
+  );
   app.use(express.json({ limit: "8mb" }));
+
+  // Public health & capability status endpoint (exposes booleans only, never keys)
+  app.get("/api/health", (_req, res) => {
+    const geminiConfigured = Boolean(process.env.GEMINI_API_KEY?.trim());
+    const emailConfigured = Boolean(
+      process.env.RESEND_API_KEY?.trim() &&
+      process.env.OUTREACH_FROM_EMAIL?.trim() &&
+      isValidEmail(process.env.OUTREACH_FROM_EMAIL.trim())
+    );
+    const mapsConfigured = Boolean(process.env.GOOGLE_MAPS_PLATFORM_KEY?.trim());
+    const appUrlConfigured = Boolean(process.env.APP_URL?.trim());
+    res.json({
+      ok: true,
+      geminiConfigured,
+      emailConfigured,
+      mapsConfigured,
+      appUrlConfigured,
+      timestamp: new Date().toISOString(),
+    });
+  });
 
   // Per-IP sliding window rate limiter for /api/* routes
   const rateLimitMap = new Map<string, RateLimitBucket>();
@@ -594,6 +623,56 @@ Generate structured JSON with:
       const cryptographicReceipt = `RFC9402-OUTREACH-${Date.now()}-${Math.floor(Math.random() * 1000000).toString(16)}`;
       const appUrl = process.env.APP_URL || "https://blurbubble.local";
 
+      const resendApiKey = process.env.RESEND_API_KEY?.trim();
+      const fromEmail = process.env.OUTREACH_FROM_EMAIL?.trim();
+      if (resendApiKey && fromEmail && isValidEmail(fromEmail)) {
+        const resendRes = await fetch("https://api.resend.com/emails", {
+          method: "POST",
+          headers: {
+            Authorization: `Bearer ${resendApiKey}`,
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({
+            from: fromEmail,
+            to: [recipientEmail],
+            subject: emailSubject,
+            text: `${emailBody}\n\n---\nTarget: ${targetName}\nReference Dashboard: ${appUrl}`,
+          }),
+          signal: AbortSignal.timeout(10_000),
+        });
+
+        const resendPayload = (await resendRes.json().catch(() => ({}))) as {
+          id?: string;
+          message?: string;
+        };
+
+        if (!resendRes.ok) {
+          throw new ApiError(
+            502,
+            resendPayload?.message || `Email provider rejected request (${resendRes.status}).`
+          );
+        }
+
+        return res.json({
+          success: true,
+          simulated: false,
+          dispatchId: resendPayload.id || dispatchId,
+          timestamp,
+          dispatchMethod: "RESEND_HTTPS_API",
+          recipientEmail,
+          targetName,
+          status: "SENT_RESEND",
+          cryptographicReceipt,
+          deliveryDetails: {
+            protocol: "Resend Transactional HTTPS API",
+            rfc9402SpecAttached: true,
+            liveDemoLinkIncluded: true,
+            dashboardUrl: appUrl,
+          },
+          message: `Dispatched live presentation email to ${recipientEmail} (${resendPayload.id || dispatchId}).`,
+        });
+      }
+
       res.json({
         success: true,
         simulated: true,
@@ -1024,6 +1103,114 @@ Return JSON with:
       });
     } catch (error) {
       handleRouteError(res, "Autopilot Engine API", error);
+    }
+  });
+
+  // Commercial Venue Pilot & Hardware Batch RFQ Funnel
+  app.post("/api/venue/pilot-request", async (req, res) => {
+    try {
+      const venueName = clampText(req.body?.venueName, "", 140);
+      const sectorId = clampText(req.body?.sectorId, "public_family", 64);
+      const contactName = clampText(req.body?.contactName, "", 120);
+      const contactEmail = clampText(req.body?.contactEmail, "", 160);
+      const licenseTrack = clampText(req.body?.licenseTrack, "commercial_pack", 64);
+      const zoneSignerId = clampText(req.body?.zoneSignerId, "LOCAL-ECDSA", 64);
+      const notes = clampText(req.body?.notes, "", 1200);
+
+      const recommendedAnchors = clampNumber(req.body?.recommendedAnchors, 1, 1, 1000);
+      const floorAreaSqm = clampNumber(req.body?.floorAreaSqm, 120, 20, 250000);
+      const entryPoints = clampNumber(req.body?.entryPoints, 1, 1, 100);
+      const rangeMeters = clampNumber(req.body?.rangeMeters, 12, 5, 50);
+      const estimatedAnnualTotalUsd = clampNumber(req.body?.estimatedAnnualTotalUsd, 0, 0, 5000000);
+
+      if (venueName.length < 2) {
+        throw new ApiError(400, "Venue or organization name is required (at least 2 characters).");
+      }
+      if (contactName.length < 2) {
+        throw new ApiError(400, "Primary contact name is required.");
+      }
+      if (!contactEmail || !isValidEmail(contactEmail)) {
+        throw new ApiError(400, "Valid contact email address is required.");
+      }
+
+      const timestamp = new Date().toISOString();
+      const pilotRefId = `PILOT-${Date.now().toString(36).toUpperCase()}-${Math.random()
+        .toString(36)
+        .substring(2, 6)
+        .toUpperCase()}`;
+
+      const rfqSummary = [
+        `# BlurBubble Hardware Pilot & Compliance RFQ (${pilotRefId})`,
+        ``,
+        `- **Venue / Organization:** ${venueName}`,
+        `- **Sector Profile:** ${sectorId}`,
+        `- **Primary Contact:** ${contactName} (${contactEmail})`,
+        `- **License Track:** ${licenseTrack}`,
+        `- **Zone Signer ID:** ${zoneSignerId}`,
+        `- **Floor Area:** ${floorAreaSqm.toLocaleString()} m² across ${entryPoints} entry point(s)`,
+        `- **Signal Perimeter:** ${rangeMeters}m (RFC-9402 BLE 0xFE69 / 0xFD70)`,
+        `- **Recommended Anchor Batch:** ${recommendedAnchors} beacon node(s)`,
+        `- **Estimated Year-1 Total:** $${estimatedAnnualTotalUsd.toLocaleString()}`,
+        `- **Requested At:** ${timestamp}`,
+        ``,
+        `## Deployment Notes`,
+        notes || "Standard doorway Safe-Zone placard & pre-flashed RFC-9402 anchor pack.",
+      ].join("\n");
+
+      const resendApiKey = process.env.RESEND_API_KEY?.trim();
+      const fromEmail = process.env.OUTREACH_FROM_EMAIL?.trim();
+      if (resendApiKey && fromEmail && isValidEmail(fromEmail)) {
+        const resendRes = await fetch("https://api.resend.com/emails", {
+          method: "POST",
+          headers: {
+            Authorization: `Bearer ${resendApiKey}`,
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({
+            from: fromEmail,
+            to: [contactEmail],
+            subject: `BlurBubble Pilot Hardware RFQ [${pilotRefId}] — ${venueName}`,
+            text: rfqSummary,
+          }),
+          signal: AbortSignal.timeout(10_000),
+        });
+
+        const resendPayload = (await resendRes.json().catch(() => ({}))) as {
+          id?: string;
+          message?: string;
+        };
+
+        if (!resendRes.ok) {
+          throw new ApiError(
+            502,
+            resendPayload?.message || `Email provider rejected RFQ dispatch (${resendRes.status}).`
+          );
+        }
+
+        return res.json({
+          success: true,
+          simulated: false,
+          status: "SENT_RESEND",
+          pilotRefId,
+          dispatchId: resendPayload.id || pilotRefId,
+          timestamp,
+          rfqSummary,
+          message: `Dispatched live Hardware Pilot RFQ confirmation (${pilotRefId}) to ${contactEmail}.`,
+        });
+      }
+
+      return res.json({
+        success: true,
+        simulated: true,
+        status: "LOCAL_RFQ_PACKET_READY",
+        pilotRefId,
+        dispatchId: pilotRefId,
+        timestamp,
+        rfqSummary,
+        message: `Mailer keys absent — generated verified local RFQ specification (${pilotRefId}) ready for download.`,
+      });
+    } catch (error) {
+      handleRouteError(res, "Venue Pilot Request API", error);
     }
   });
 

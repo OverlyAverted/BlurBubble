@@ -4,13 +4,21 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <title>BlurBubble — Privacy Shield &amp; Opt-Out Signal Manager</title>
-    <meta name="description" content="Interactive universal privacy-protection and opt-out signal manager. Protect your face, devices, valuables, art, and intellectual property from unwanted AI recordings and smart camera scans." />
+    <meta name="description" content="Broadcast RFC-9402 privacy opt-out signals, blur faces locally on smart glasses, issue verifiable W3C consent passes, and deploy safe-zone beacons offline." />
     <meta property="og:title" content="BlurBubble — Privacy Shield &amp; Opt-Out Signal Manager" />
-    <meta property="og:description" content="Interactive universal privacy-protection and opt-out signal manager. Protect your face, devices, valuables, art, and intellectual property from unwanted AI recordings and smart camera scans." />
+    <meta property="og:description" content="Broadcast RFC-9402 privacy opt-out signals, blur faces locally on smart glasses, issue verifiable W3C consent passes, and deploy safe-zone beacons offline." />
+    <meta property="og:site_name" content="BlurBubble" />
     <meta property="og:type" content="website" />
+    <meta property="og:image" content="/pwa-512x512.png" />
+
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="BlurBubble — Privacy Shield &amp; Opt-Out Signal Manager" />
+    <meta name="twitter:description" content="Offline-first bystander privacy shield, ECDSA P-256 verifiable passports, and RFC-9402 BLE/USB safe-zone beacons." />
+    <meta name="twitter:image" content="/pwa-512x512.png" />
 
     <!-- PWA & Mobile Web App Meta Tags -->
     <meta name="theme-color" content="#020617" />
+    <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
     <meta name="apple-mobile-web-app-title" content="BlurBubble" />
@@ -21,6 +29,22 @@
     <link rel="icon" type="image/svg+xml" href="/icon.svg" />
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
     <link rel="manifest" href="/manifest.webmanifest" />
+
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@type": "WebApplication",
+        "name": "BlurBubble",
+        "applicationCategory": "SecurityApplication",
+        "operatingSystem": "All",
+        "description": "Offline-first bystander privacy shield and RFC-9402 localized opt-out manager with ECDSA P-256 privacy passports, safe-zone doorway placards, and real-time redaction.",
+        "offers": {
+          "@type": "Offer",
+          "price": "0",
+          "priceCurrency": "USD"
+        }
+      }
+    </script>
   </head>
   <body class="bg-slate-950 text-slate-100 selection:bg-emerald-500/30 selection:text-emerald-300">
     <div id="root"></div>
