@@ -944,7 +944,9 @@ export default function PrivacyBeacon({ state, onChange, logs, onClearLogs, acti
                 >
                   <LayoutGrid className="w-3.5 h-3.5" />
                   <span>Tools &amp; Menus</span>
-                  <span className="text-[9px] bg-slate-950 text-emerald-400 px-1.5 py-0.5 rounded font-mono font-black">20+</span>
+                  <span className="text-[9px] bg-slate-950 text-emerald-400 px-1.5 py-0.5 rounded font-mono font-black">
+                    {state.showSimulatorLab ? ALL_PRIVACY_MODULES.length : ALL_PRIVACY_MODULES.filter((m) => m.tier === 'real').length}
+                  </span>
                 </button>
               </div>
             </div>
@@ -1071,6 +1073,7 @@ export default function PrivacyBeacon({ state, onChange, logs, onClearLogs, acti
               <div className="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-4 gap-2">
                 {ALL_PRIVACY_MODULES
                   .filter((item) => {
+                    if (!state.showSimulatorLab && item.tier !== 'real') return false;
                     if (selectedCategory === "compliance") return item.id === "legal" || item.id === "scrub" || item.id === "audio_scrub";
                     if (selectedCategory === "rules") return item.id === "perimeter" || item.id === "hierarchy" || item.id === "biometric";
                     if (selectedCategory === "hardware") return item.id === "licensing" || item.id === "retention" || item.id === "escrow" || item.id === "pairing";
@@ -1429,7 +1432,7 @@ export default function PrivacyBeacon({ state, onChange, logs, onClearLogs, acti
       <PrivacyToolsDirectoryModal
         isOpen={isToolsMenuOpen}
         onClose={() => setIsToolsMenuOpen(false)}
-        modules={ALL_PRIVACY_MODULES}
+        modules={state.showSimulatorLab ? ALL_PRIVACY_MODULES : ALL_PRIVACY_MODULES.filter((m) => m.tier === 'real')}
         activeTab={activeTab}
         onSelectTab={(tabId) => {
           setActiveTab(tabId as any);

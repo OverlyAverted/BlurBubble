@@ -297,6 +297,7 @@ export const INITIAL_CITIZEN_STATE: CitizenState = {
   showSimpleEntities: false,
   showSimpleBackup: false,
   showSimpleEmergency: false,
+  showSimulatorLab: false,
   intelligentBatteryOptimization: true,
   adversarialPoisoning: true,
   decoyPersonaBroadcast: false,

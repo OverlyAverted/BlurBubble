@@ -22,7 +22,7 @@ import { signStructuredAuditDocument } from '../../lib/identityKeyStore';
 import { CitizenState, DetectionLog } from '../../types';
 import appLogo from '../../assets/images/app_logo.webp';
 
-const D3SignalMap = lazy(() => import('../D3SignalMap'));
+const TacticalSignalRadar = lazy(() => import('../TacticalSignalRadar'));
 const BatteryPowerAreaChart = lazy(() => import('../BatteryPowerAreaChart'));
 const BeaconRssiGauge = lazy(() => import('../BeaconRssiGauge'));
 const SignalHistoryAreaChart = lazy(() => import('../SignalHistoryAreaChart'));
@@ -2042,7 +2042,7 @@ export function BeaconOverviewTab({
                     <Suspense
                       fallback={<div className="h-72 rounded-xl bg-slate-900/60 border border-slate-800 animate-pulse" />}
                     >
-                      <D3SignalMap state={state} onChange={onChange} onAddLog={onAddLog} />
+                      <TacticalSignalRadar variant="beacon" state={state} onChange={onChange} onAddLog={onAddLog} />
                     </Suspense>
                   </motion.div>
                 </motion.div>

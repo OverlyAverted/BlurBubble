@@ -147,6 +147,7 @@ export interface CitizenState {
   showSimpleEntities?: boolean;
   showSimpleBackup?: boolean;
   showSimpleEmergency?: boolean;
+  showSimulatorLab?: boolean;
 }
 
 export interface GeofenceZone {

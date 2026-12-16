@@ -102,7 +102,36 @@ export const VIEW_GROUPS: ViewGroup[] = [
   }
 ];
 
+export function getFilteredViewGroups(showSimulatorLab: boolean): ViewGroup[] {
+  if (!showSimulatorLab) {
+    return VIEW_GROUPS.map((group) => ({
+      ...group,
+      options: group.options.filter((opt) => opt.capabilityTier === 'real'),
+    })).filter((group) => group.options.length > 0);
+  }
+
+  const realGroups = VIEW_GROUPS.map((group) => ({
+    ...group,
+    options: group.options.filter((opt) => opt.capabilityTier === 'real'),
+  })).filter((group) => group.options.length > 0);
+
+  const simulatorOptions = VIEW_GROUPS.flatMap((group) =>
+    group.options.filter((opt) => opt.capabilityTier === 'simulator')
+  );
+
+  return [
+    ...realGroups,
+    {
+      id: 'simulator_lab',
+      label: 'Simulator Lab (RF, AR & Engineering)',
+      icon: '🧪',
+      options: simulatorOptions,
+    },
+  ];
+}
+
 export interface SearchItemsDeps {
+  showSimulatorLab?: boolean;
   alertsMuted: boolean;
   vocalAlertsEnabled: boolean;
   setActiveView: (v: 'citizen' | 'glasses' | 'tech' | 'audit') => void;
@@ -122,7 +151,8 @@ export interface SearchItemsDeps {
 }
 
 export function buildSearchItems(deps: SearchItemsDeps): SearchItem[] {
-  return [
+  const showSim = !!deps.showSimulatorLab;
+  const allItems: SearchItem[] = [
     {
       id: 'screen-home',
       title: 'Main Dashboard (Citizen Shield Overview)',
@@ -500,6 +530,35 @@ export function buildSearchItems(deps: SearchItemsDeps): SearchItem[] {
       keywords: ['voice', 'silence', 'mute', 'blurbubble silence'],
       icon: <VolumeX className="w-4 h-4 text-cyan-400" />,
       onSelect: () => deps.onVoiceSilence()
+    },
+    {
+      id: 'setting-toggle-simulator-lab',
+      title: showSim ? 'Hide Simulator Lab (Clean Daily Mode)' : 'Enable Simulator Lab (RF, AR & Engineering)',
+      description: showSim
+        ? 'Collapse RF emulators, street walk AR, audio crawler, and OEM reference labs'
+        : 'Reveal RF signal propagation, AR glasses sandboxes, and engineering test tools',
+      category: 'Settings & Controls',
+      keywords: ['simulator', 'lab', 'rf', 'sandbox', 'engineering', 'ar', 'emulator', 'developer'],
+      icon: <Cpu className="w-4 h-4 text-amber-400" />,
+      badge: showSim ? 'Lab ON' : 'Lab OFF',
+      onSelect: () => deps.setCitizenState(prev => ({ ...prev, showSimulatorLab: !prev.showSimulatorLab }))
     }
   ];
+
+  if (showSim) return allItems;
+  const simulatorIds = new Set([
+    'screen-signal-radius',
+    'screen-wearable-beacons',
+    'screen-vibration-engine',
+    'screen-acoustic-crawler',
+    'screen-glasses-models',
+    'screen-tech-hardware',
+    'screen-tech-oem',
+    'screen-tech-portal',
+    'screen-tech-pitch',
+    'screen-tech-timeline',
+    'screen-audit-ledger',
+    'action-master-autopilot',
+  ]);
+  return allItems.filter(item => !simulatorIds.has(item.id));
 }

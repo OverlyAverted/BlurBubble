@@ -34,7 +34,8 @@ import {
 import { GlassesWebcamViewport, GlassesWebcamInspector } from './glasses/GlassesWebcamTab';
 
 const AudioLab = lazy(() => import('./AudioLab'));
-const AiVisionCensorship = lazy(() => import('./AiVisionCensorship').then(m => ({ default: m.AiVisionCensorship })));
+const AiPrivacyModuleCard = lazy(() => import('./AiPrivacyModuleCard').then(m => ({ default: m.AiPrivacyModuleCard })));
+const PhotoPrivacyRedactor = lazy(() => import('./glasses/PhotoPrivacyRedactor'));
 
 interface GlassesHUDProps {
   citizenState: CitizenState;
@@ -46,10 +47,19 @@ interface GlassesHUDProps {
 }
 
 export default function GlassesHUD({ citizenState, onChange, addLog, logs = [], activeTab: externalActiveTab, onTabChange: externalOnTabChange }: GlassesHUDProps) {
-  const [internalActiveTab, setInternalActiveTab] = useState<'webcam' | 'street' | 'scanner' | 'heatmap' | 'audio-lab'>('street');
-  
+  const [internalActiveTab, setInternalActiveTab] = useState<'webcam' | 'street' | 'scanner' | 'heatmap' | 'audio-lab'>('webcam');
+  const [showOpticsHud, setShowOpticsHud] = useState(false);
+
+  const showSimulatorLab = !!citizenState.showSimulatorLab;
   const activeTab = externalActiveTab || internalActiveTab;
   const setActiveTab = externalOnTabChange || setInternalActiveTab;
+
+  useEffect(() => {
+    if (!showSimulatorLab && (activeTab === 'street' || activeTab === 'heatmap' || activeTab === 'audio-lab')) {
+      setActiveTab('webcam');
+      setShowOpticsHud(false);
+    }
+  }, [showSimulatorLab, activeTab, setActiveTab]);
 
   // Emergency Coercion Hard Shutdown States
   const [hardShutdownInProgress, setHardShutdownInProgress] = useState(false);
@@ -2155,11 +2165,84 @@ export default function GlassesHUD({ citizenState, onChange, addLog, logs = [], 
     }
   };
 
+  if (activeTab === 'webcam' && (!showSimulatorLab || !showOpticsHud)) {
+    return (
+      <div className="space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-2 bg-slate-900/60 border border-slate-800 rounded-xl p-2.5 sm:p-3">
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              id="tab-live-webcam"
+              type="button"
+              onClick={() => setActiveTab('webcam')}
+              className="min-h-[42px] sm:min-h-0 flex items-center gap-2 px-3.5 py-2 sm:py-1.5 rounded-lg text-xs font-semibold bg-emerald-500/15 text-emerald-300 border border-emerald-500/30 cursor-pointer"
+            >
+              <Camera className="w-4 h-4" />
+              <span>Photo &amp; Camera Redactor</span>
+            </button>
+            <button
+              id="tab-network-scanner"
+              type="button"
+              onClick={() => setActiveTab('scanner')}
+              className="min-h-[42px] sm:min-h-0 flex items-center gap-2 px-3.5 py-2 sm:py-1.5 rounded-lg text-xs font-semibold text-slate-400 hover:text-white border border-transparent hover:bg-slate-800/60 cursor-pointer"
+            >
+              <Radio className="w-4 h-4 text-blue-400" />
+              <span>Local Devices Finder</span>
+            </button>
+          </div>
+          {showSimulatorLab && (
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                onClick={() => setShowOpticsHud(true)}
+                className="min-h-[38px] px-3 py-1.5 rounded-lg text-xs font-mono font-bold bg-slate-950 hover:bg-slate-800 border border-slate-800 text-amber-300 cursor-pointer"
+              >
+                AR Optics HUD
+              </button>
+              <button
+                type="button"
+                onClick={() => setActiveTab('street')}
+                className="min-h-[38px] px-3 py-1.5 rounded-lg text-xs font-mono font-bold bg-slate-950 hover:bg-slate-800 border border-slate-800 text-slate-300 cursor-pointer"
+              >
+                Simulator Tabs →
+              </button>
+            </div>
+          )}
+        </div>
+
+        <Suspense fallback={<div className="p-8 text-center text-xs font-mono text-slate-400">Loading Photo &amp; Camera Redactor...</div>}>
+          <PhotoPrivacyRedactor
+            citizenState={citizenState}
+            onChange={onChange}
+            addLog={addLog}
+            onOpenAdvancedHud={showSimulatorLab ? () => setShowOpticsHud(true) : undefined}
+          />
+        </Suspense>
+      </div>
+    );
+  }
+
   return (
     <div className="space-y-6">
       {/* Upper Navigation & HUD info bar */}
       <div className="flex flex-col md:flex-row items-stretch md:items-center justify-between gap-3 sm:gap-4 bg-slate-900/60 border border-slate-800 rounded-xl p-3 sm:p-4 backdrop-blur-md">
         <div className="flex overflow-x-auto sm:flex-wrap items-center justify-start gap-2 md:gap-3 w-full md:w-auto pb-1 sm:pb-0">
+          <button
+            id="tab-live-webcam"
+            type="button"
+            onClick={() => {
+              setActiveTab('webcam');
+              setShowOpticsHud(false);
+              playHudSound('beep');
+            }}
+            className={`shrink-0 whitespace-nowrap min-h-[42px] sm:min-h-0 flex items-center gap-2 px-3.5 py-2 sm:py-1.5 rounded-lg text-xs font-semibold transition-all cursor-pointer ${
+              activeTab === 'webcam' && !showOpticsHud
+                ? 'bg-emerald-500/15 text-emerald-300 border border-emerald-500/30'
+                : 'text-slate-400 hover:text-white border border-transparent'
+            }`}
+          >
+            <Camera className="w-4 h-4" />
+            Photo &amp; Camera
+          </button>
           <button
             id="tab-network-scanner"
             type="button"
@@ -2174,72 +2257,76 @@ export default function GlassesHUD({ citizenState, onChange, addLog, logs = [], 
             }`}
           >
             <Radio className="w-4 h-4 text-blue-400 animate-pulse" />
-            BLE &amp; Wi-Fi Scanner
+            Local Devices Finder
           </button>
-          <button
-            id="tab-live-webcam"
-            type="button"
-            onClick={() => {
-              setActiveTab('webcam');
-              playHudSound('beep');
-            }}
-            className={`shrink-0 whitespace-nowrap min-h-[42px] sm:min-h-0 flex items-center gap-2 px-3.5 py-2 sm:py-1.5 rounded-lg text-xs font-semibold transition-all cursor-pointer ${
-              activeTab === 'webcam' 
-                ? 'bg-slate-800 text-white border border-slate-700' 
-                : 'text-slate-400 hover:text-white border border-transparent'
-            }`}
-          >
-            <Camera className="w-4 h-4" />
-            Live Webcam HUD
-          </button>
-          <button
-            id="tab-privacy-heatmap"
-            type="button"
-            onClick={() => {
-              setActiveTab('heatmap');
-              playHudSound('beep');
-            }}
-            className={`shrink-0 whitespace-nowrap min-h-[42px] sm:min-h-0 flex items-center gap-2 px-3.5 py-2 sm:py-1.5 rounded-lg text-xs font-semibold transition-all cursor-pointer ${
-              activeTab === 'heatmap' 
-                ? 'bg-slate-800 text-white border border-slate-700' 
-                : 'text-slate-400 hover:text-white border border-transparent'
-            }`}
-          >
-            <Map className="w-4 h-4 text-emerald-400" />
-            Privacy Threat Map
-          </button>
-          <button
-            id="tab-street-sim"
-            type="button"
-            onClick={() => {
-              setActiveTab('street');
-              playHudSound('beep');
-            }}
-            className={`shrink-0 whitespace-nowrap min-h-[42px] sm:min-h-0 flex items-center gap-2 px-3.5 py-2 sm:py-1.5 rounded-lg text-xs font-semibold transition-all cursor-pointer ${
-              activeTab === 'street' 
-                ? 'bg-slate-800 text-white border border-slate-700' 
-                : 'text-slate-400 hover:text-white border border-transparent'
-            }`}
-          >
-            <Tv className="w-4 h-4" />
-            Virtual Street Sandbox
-          </button>
-          <button
-            id="tab-audio-lab"
-            type="button"
-            onClick={() => {
-              setActiveTab('audio-lab');
-              playHudSound('beep');
-            }}
-            className={`shrink-0 whitespace-nowrap min-h-[42px] sm:min-h-0 flex items-center gap-2 px-3.5 py-2 sm:py-1.5 rounded-lg text-xs font-semibold transition-all cursor-pointer ${
-              activeTab === 'audio-lab' 
-                ? 'bg-slate-800 text-white border border-slate-700' 
-                : 'text-slate-400 hover:text-white border border-transparent'
-            }`}
-          >
-            <Mic className="w-4 h-4 text-purple-400 animate-pulse" />
-            Vocal Scrambler Lab
-          </button>
+          {showSimulatorLab && (
+            <>
+              <button
+                type="button"
+                onClick={() => {
+                  setActiveTab('webcam');
+                  setShowOpticsHud(true);
+                  playHudSound('beep');
+                }}
+                className={`shrink-0 whitespace-nowrap min-h-[42px] sm:min-h-0 flex items-center gap-2 px-3.5 py-2 sm:py-1.5 rounded-lg text-xs font-semibold transition-all cursor-pointer ${
+                  activeTab === 'webcam' && showOpticsHud
+                    ? 'bg-slate-800 text-white border border-slate-700' 
+                    : 'text-slate-400 hover:text-white border border-transparent'
+                }`}
+              >
+                <Camera className="w-4 h-4 text-amber-400" />
+                AR Optics HUD
+              </button>
+              <button
+                id="tab-privacy-heatmap"
+                type="button"
+                onClick={() => {
+                  setActiveTab('heatmap');
+                  playHudSound('beep');
+                }}
+                className={`shrink-0 whitespace-nowrap min-h-[42px] sm:min-h-0 flex items-center gap-2 px-3.5 py-2 sm:py-1.5 rounded-lg text-xs font-semibold transition-all cursor-pointer ${
+                  activeTab === 'heatmap' 
+                    ? 'bg-slate-800 text-white border border-slate-700' 
+                    : 'text-slate-400 hover:text-white border border-transparent'
+                }`}
+              >
+                <Map className="w-4 h-4 text-emerald-400" />
+                Privacy Threat Map
+              </button>
+              <button
+                id="tab-street-sim"
+                type="button"
+                onClick={() => {
+                  setActiveTab('street');
+                  playHudSound('beep');
+                }}
+                className={`shrink-0 whitespace-nowrap min-h-[42px] sm:min-h-0 flex items-center gap-2 px-3.5 py-2 sm:py-1.5 rounded-lg text-xs font-semibold transition-all cursor-pointer ${
+                  activeTab === 'street' 
+                    ? 'bg-slate-800 text-white border border-slate-700' 
+                    : 'text-slate-400 hover:text-white border border-transparent'
+                }`}
+              >
+                <Tv className="w-4 h-4" />
+                Virtual Street Sandbox
+              </button>
+              <button
+                id="tab-audio-lab"
+                type="button"
+                onClick={() => {
+                  setActiveTab('audio-lab');
+                  playHudSound('beep');
+                }}
+                className={`shrink-0 whitespace-nowrap min-h-[42px] sm:min-h-0 flex items-center gap-2 px-3.5 py-2 sm:py-1.5 rounded-lg text-xs font-semibold transition-all cursor-pointer ${
+                  activeTab === 'audio-lab' 
+                    ? 'bg-slate-800 text-white border border-slate-700' 
+                    : 'text-slate-400 hover:text-white border border-transparent'
+                }`}
+              >
+                <Mic className="w-4 h-4 text-purple-400 animate-pulse" />
+                Vocal Scrambler Lab
+              </button>
+            </>
+          )}
         </div>
 
         <div className="flex flex-wrap items-center justify-between sm:justify-end gap-3 sm:gap-6 font-mono text-[10px] text-slate-400 w-full md:w-auto">
@@ -2735,7 +2822,8 @@ export default function GlassesHUD({ citizenState, onChange, addLog, logs = [], 
 
       {/* Gemini Vision AI Optical Censorship Assistant */}
       <Suspense fallback={null}>
-        <AiVisionCensorship
+        <AiPrivacyModuleCard
+          mode="vision"
           citizenState={citizenState}
           onChange={onChange || (() => {})}
           addLog={addLog}

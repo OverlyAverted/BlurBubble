@@ -33,7 +33,7 @@ import {
   ResponsiveContainer 
 } from 'recharts';
 import { CitizenState, DetectionLog } from '../types';
-import { AiComplianceGenerator } from './AiComplianceGenerator';
+import { AiPrivacyModuleCard } from './AiPrivacyModuleCard';
 
 interface ComplianceAuditProps {
   citizenState: CitizenState;
@@ -1080,8 +1080,8 @@ export default function ComplianceAudit({ citizenState, logs, onAddLog, onClearL
               </p>
             </div>
 
-            {/* Gemini 3.7 AI Cease-and-Desist Legal Generator */}
-            <AiComplianceGenerator addLog={onAddLog} />
+            {/* Gemini AI Cease-and-Desist Legal Generator */}
+            <AiPrivacyModuleCard mode="compliance" addLog={onAddLog} />
 
           </div>
 

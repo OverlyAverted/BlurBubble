@@ -17,7 +17,7 @@ import {
 } from 'lucide-react';
 import { motion } from 'motion/react';
 import { CitizenState, DetectionLog } from '../types';
-import { AiAcousticClassifier } from './AiAcousticClassifier';
+import { AiPrivacyModuleCard } from './AiPrivacyModuleCard';
 
 interface AudioLabProps {
   citizenState: CitizenState;
@@ -1101,8 +1101,8 @@ export default function AudioLab({ citizenState, addLog, isActive }: AudioLabPro
           </div>
         </div>
 
-        {/* Gemini 3.7 Acoustic Classifier & Voice Crawler Shield */}
-        <AiAcousticClassifier citizenState={citizenState} addLog={addLog} />
+        {/* Gemini Acoustic Classifier & Voice Crawler Shield */}
+        <AiPrivacyModuleCard mode="acoustic" citizenState={citizenState} addLog={addLog} />
 
       </div>
 

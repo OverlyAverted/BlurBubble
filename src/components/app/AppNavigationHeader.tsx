@@ -28,9 +28,10 @@ import {
   Radio,
   Lock,
   Zap,
+  FlaskConical,
 } from 'lucide-react';
 import { CitizenState } from '../../types';
-import { VIEW_GROUPS } from '../../data/appNavigation';
+import { VIEW_GROUPS, getFilteredViewGroups } from '../../data/appNavigation';
 import { useI18n, languageNames, Language } from '../../lib/i18n';
 import appLogo from '../../assets/images/app_logo.webp';
 
@@ -159,7 +160,7 @@ export const AppNavigationHeader: React.FC<AppNavigationHeaderProps> = ({
             }`}
           >
             <EyeOff className="w-3.5 h-3.5" />
-            <span>Camera &amp; HUD</span>
+            <span>Photo &amp; Camera</span>
           </button>
 
           <button
@@ -176,24 +177,26 @@ export const AppNavigationHeader: React.FC<AppNavigationHeaderProps> = ({
             }`}
           >
             <FileCode className="w-3.5 h-3.5" />
-            <span>Safe Zone &amp; Tech</span>
+            <span>Safe Zone &amp; Vault</span>
           </button>
 
-          <button
-            type="button"
-            onClick={() => {
-              setActiveView('audit');
-              setIsViewSelectorOpen(false);
-            }}
-            className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer whitespace-nowrap ${
-              activeView === 'audit'
-                ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 shadow-[0_0_10px_rgba(16,185,129,0.2)]'
-                : 'text-slate-400 hover:text-slate-200 hover:bg-slate-800/60'
-            }`}
-          >
-            <FileText className="w-3.5 h-3.5" />
-            <span>Audit</span>
-          </button>
+          {!!citizenState.showSimulatorLab && (
+            <button
+              type="button"
+              onClick={() => {
+                setActiveView('audit');
+                setIsViewSelectorOpen(false);
+              }}
+              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer whitespace-nowrap ${
+                activeView === 'audit'
+                  ? 'bg-amber-500/20 text-amber-300 border border-amber-500/40 shadow-[0_0_10px_rgba(245,158,11,0.2)]'
+                  : 'text-slate-400 hover:text-slate-200 hover:bg-slate-800/60'
+              }`}
+            >
+              <FileText className="w-3.5 h-3.5" />
+              <span>Simulator Audit</span>
+            </button>
+          )}
         </nav>
 
         <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5 w-full sm:w-auto min-w-0 relative">
@@ -296,12 +299,24 @@ export const AppNavigationHeader: React.FC<AppNavigationHeaderProps> = ({
 
                 {!isCustomizerExpanded && (
                   <div>
-                    <div className="flex flex-wrap items-center justify-between gap-2 px-3.5 py-2 bg-slate-900/50 border-b border-slate-850/60 text-[10px] font-mono font-semibold text-slate-400">
-                      <span className="truncate">SECTIONS (REAL vs SIMULATOR LAB)</span>
-                      <div className="flex items-center gap-2">
+                    <div className="flex flex-wrap items-center justify-between gap-2 px-3.5 py-2.5 bg-slate-900/70 border-b border-slate-800/70">
+                      <button
+                        id="toggle-simulator-lab-screens-btn"
+                        type="button"
+                        onClick={() => setCitizenState(prev => ({ ...prev, showSimulatorLab: !prev.showSimulatorLab }))}
+                        className={`flex items-center gap-2 px-2.5 py-1.5 rounded-lg text-[11px] font-bold border transition cursor-pointer ${
+                          citizenState.showSimulatorLab
+                            ? 'bg-amber-500/15 border-amber-500/40 text-amber-300'
+                            : 'bg-slate-950 border-slate-800 text-slate-400 hover:text-white'
+                        }`}
+                      >
+                        <FlaskConical className="w-3.5 h-3.5 text-amber-400" />
+                        <span>Simulator Lab: {citizenState.showSimulatorLab ? 'ON' : 'OFF'}</span>
+                      </button>
+                      <div className="flex items-center gap-2 text-[10px] font-mono text-slate-400">
                         <button
                           type="button"
-                          onClick={() => setExpandedGroups({ beacon: true, glasses: true, tech: true, audit: true })}
+                          onClick={() => setExpandedGroups({ beacon: true, glasses: true, tech: true, simulator_lab: true })}
                           className="hover:text-emerald-400 transition cursor-pointer"
                         >
                           Expand All
@@ -309,16 +324,16 @@ export const AppNavigationHeader: React.FC<AppNavigationHeaderProps> = ({
                         <span className="text-slate-700">•</span>
                         <button
                           type="button"
-                          onClick={() => setExpandedGroups({ beacon: false, glasses: false, tech: false, audit: false })}
+                          onClick={() => setExpandedGroups({ beacon: false, glasses: false, tech: false, simulator_lab: false })}
                           className="hover:text-emerald-400 transition cursor-pointer"
                         >
-                          Collapse All
+                          Collapse
                         </button>
                       </div>
                     </div>
 
                     <div className="py-1">
-                      {VIEW_GROUPS.map((group) => {
+                      {getFilteredViewGroups(!!citizenState.showSimulatorLab).map((group) => {
                         const isExpanded = !!expandedGroups[group.id];
                         return (
                           <div key={group.id} className="flex flex-col">
@@ -329,7 +344,9 @@ export const AppNavigationHeader: React.FC<AppNavigationHeaderProps> = ({
                             >
                               <div className="flex items-center gap-2">
                                 <span className="text-sm select-none">{group.icon}</span>
-                                <span className="text-[10px] font-extrabold uppercase tracking-wider font-sans">{t(`cat.${group.id}`)}</span>
+                                <span className="text-[10px] font-extrabold uppercase tracking-wider font-sans">
+                                  {group.id === 'simulator_lab' ? group.label : t(`cat.${group.id}`)}
+                                </span>
                               </div>
                               <ChevronDown className={`w-3.5 h-3.5 text-slate-500 transition-transform duration-200 ${isExpanded ? 'rotate-180 text-emerald-400' : ''}`} />
                             </button>
@@ -366,7 +383,7 @@ export const AppNavigationHeader: React.FC<AppNavigationHeaderProps> = ({
                                             opt.capabilityTier === 'real' ? 'text-emerald-400' : 'text-amber-300/80'
                                           }`}
                                         >
-                                          {opt.capabilityTier === 'real' ? 'Real Today' : 'Simulator'}
+                                          {opt.capabilityTier === 'real' ? 'Core' : 'Lab'}
                                         </span>
                                       </div>
                                       <span className="text-[9px] text-slate-500 pl-5 leading-normal truncate w-full block font-medium">
@@ -420,6 +437,32 @@ export const AppNavigationHeader: React.FC<AppNavigationHeaderProps> = ({
                         </button>
                       </div>
                     </div>
+
+                    <button
+                      id="toggle-simulator-lab-options-btn"
+                      type="button"
+                      onClick={() => setCitizenState(prev => ({ ...prev, showSimulatorLab: !prev.showSimulatorLab }))}
+                      className={`w-full flex items-center justify-between px-3 py-2.5 rounded-xl border text-left transition cursor-pointer ${
+                        citizenState.showSimulatorLab
+                          ? 'bg-amber-500/15 border-amber-500/40 text-amber-200'
+                          : 'bg-slate-900/80 border-slate-800 text-slate-300 hover:border-slate-700'
+                      }`}
+                    >
+                      <div className="min-w-0 pr-2">
+                        <div className="flex items-center gap-2 text-xs font-bold">
+                          <FlaskConical className="w-3.5 h-3.5 text-amber-400 shrink-0" />
+                          <span>Simulator Lab</span>
+                        </div>
+                        <p className="text-[10px] text-slate-400 mt-0.5">
+                          RF propagation, AR street walk, audio crawler &amp; OEM tabs
+                        </p>
+                      </div>
+                      <span className={`text-[10px] font-mono font-bold px-2 py-0.5 rounded shrink-0 ${
+                        citizenState.showSimulatorLab ? 'bg-amber-400 text-slate-950' : 'bg-slate-950 text-slate-500 border border-slate-800'
+                      }`}>
+                        {citizenState.showSimulatorLab ? 'ON' : 'OFF'}
+                      </span>
+                    </button>
 
                     <div className="bg-slate-900/60 p-2.5 rounded-xl border border-slate-800/80">
                       <div className="text-[9px] font-extrabold text-slate-400 uppercase tracking-wider px-0.5 mb-1.5 flex items-center justify-between">
@@ -713,6 +756,25 @@ export const AppNavigationHeader: React.FC<AppNavigationHeaderProps> = ({
                       </span>
                       <span className={`text-[10px] font-mono ${vocalAlertsEnabled ? 'text-emerald-400' : 'text-slate-500'}`}>
                         {vocalAlertsEnabled ? 'ON' : 'OFF'}
+                      </span>
+                    </button>
+
+                    <button
+                      id="tools-toggle-simulator-lab-btn"
+                      type="button"
+                      onClick={() => setCitizenState(prev => ({ ...prev, showSimulatorLab: !prev.showSimulatorLab }))}
+                      className={`w-full flex items-center justify-between gap-2 px-2.5 py-2 rounded-xl text-xs font-semibold transition text-left cursor-pointer ${
+                        citizenState.showSimulatorLab
+                          ? 'bg-amber-500/15 text-amber-300 border border-amber-500/30'
+                          : 'text-slate-200 hover:bg-slate-900'
+                      }`}
+                    >
+                      <span className="flex items-center gap-2.5">
+                        <FlaskConical className="w-3.5 h-3.5 text-amber-400 shrink-0" />
+                        <span>Simulator Lab</span>
+                      </span>
+                      <span className={`text-[10px] font-mono ${citizenState.showSimulatorLab ? 'text-amber-300' : 'text-slate-500'}`}>
+                        {citizenState.showSimulatorLab ? 'ON' : 'OFF'}
                       </span>
                     </button>
 

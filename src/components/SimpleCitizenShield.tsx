@@ -929,6 +929,17 @@ export default function SimpleCitizenShield({
             <span className="text-[10px] text-slate-500 font-mono mt-2 text-center md:text-right">
               100% On-Device &bull; No Internet Required
             </span>
+            {onOpenWebcam && (
+              <button
+                id="hero-open-photo-redactor-btn"
+                type="button"
+                onClick={onOpenWebcam}
+                className="mt-2.5 w-full sm:w-auto px-4 py-2 rounded-xl bg-cyan-500/15 hover:bg-cyan-500/25 border border-cyan-500/40 text-cyan-200 text-xs font-mono font-bold flex items-center justify-center gap-2 transition cursor-pointer"
+              >
+                <Camera className="w-3.5 h-3.5 text-cyan-400 shrink-0" />
+                <span>Blur Photo / Camera (Zero EXIF)</span>
+              </button>
+            )}
           </div>
         </div>
 

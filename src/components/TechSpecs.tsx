@@ -70,8 +70,10 @@ interface TechSpecsProps {
   onOpenPassport?: () => void;
 }
 
+const SIMULATOR_ONLY_TABS: TechSpecsTab[] = ['hardware', 'oem', 'portal', 'pitch', 'timeline'];
+
 const JOURNEY_LENSES: { id: JourneyLens; label: string; tabs: TechSpecsTab[] }[] = [
-  { id: 'all', label: 'All Views', tabs: ['hardware', 'sdk_code', 'oem', 'portal', 'pitch', 'timeline', 'crypto', 'safe_zone'] },
+  { id: 'all', label: 'All Views', tabs: ['safe_zone', 'crypto', 'sdk_code', 'hardware', 'oem', 'portal', 'pitch', 'timeline'] },
   { id: 'venues', label: 'Venues & Business', tabs: ['safe_zone', 'timeline', 'pitch'] },
   { id: 'protocol', label: 'Protocol & Silicon', tabs: ['crypto', 'hardware', 'sdk_code'] },
   { id: 'oem', label: 'OEM & Investor', tabs: ['oem', 'portal', 'pitch'] },
@@ -85,11 +87,18 @@ const TAB_ITEMS: {
   activeClass: string;
 }[] = [
   {
-    id: 'hardware',
-    domId: 'spec-tab-hardware',
-    label: 'RF & Hardware Health',
-    icon: Activity,
-    activeClass: 'bg-cyan-500/15 border-cyan-500/40 text-cyan-300',
+    id: 'safe_zone',
+    domId: 'spec-tab-safe-zone',
+    label: 'Safe Zone & Commercial Kit',
+    icon: Building2,
+    activeClass: 'bg-emerald-500/15 border-emerald-500/40 text-emerald-300',
+  },
+  {
+    id: 'crypto',
+    domId: 'spec-tab-crypto',
+    label: 'Crypto Vault',
+    icon: Key,
+    activeClass: 'bg-emerald-500/15 border-emerald-500/40 text-emerald-300',
   },
   {
     id: 'sdk_code',
@@ -97,6 +106,13 @@ const TAB_ITEMS: {
     label: 'SDK & RFC Code',
     icon: Code,
     activeClass: 'bg-blue-500/15 border-blue-500/40 text-blue-300',
+  },
+  {
+    id: 'hardware',
+    domId: 'spec-tab-hardware',
+    label: 'RF & Hardware Lab',
+    icon: Activity,
+    activeClass: 'bg-cyan-500/15 border-cyan-500/40 text-cyan-300',
   },
   {
     id: 'oem',
@@ -126,20 +142,6 @@ const TAB_ITEMS: {
     icon: Layers,
     activeClass: 'bg-emerald-500/15 border-emerald-500/40 text-emerald-300',
   },
-  {
-    id: 'crypto',
-    domId: 'spec-tab-crypto',
-    label: 'Crypto & Silicon',
-    icon: Key,
-    activeClass: 'bg-emerald-500/15 border-emerald-500/40 text-emerald-300',
-  },
-  {
-    id: 'safe_zone',
-    domId: 'spec-tab-safe-zone',
-    label: 'Safe Zone & Commercial Kit',
-    icon: Building2,
-    activeClass: 'bg-emerald-500/15 border-emerald-500/40 text-emerald-300',
-  },
 ];
 
 export default function TechSpecs({
@@ -154,11 +156,18 @@ export default function TechSpecs({
   onOpenGlassesDemo: _onOpenGlassesDemo,
   onOpenPassport: _onOpenPassport,
 }: TechSpecsProps = {}) {
-  const [internalSpecsTab, setInternalSpecsTab] = useState<TechSpecsTab>('timeline');
+  const [internalSpecsTab, setInternalSpecsTab] = useState<TechSpecsTab>('safe_zone');
   const [journeyLens, setJourneyLens] = useState<JourneyLens>('all');
 
+  const showSimulatorLab = !!citizenState?.showSimulatorLab;
   const specsTab = externalActiveTab || internalSpecsTab;
   const setSpecsTab = externalOnTabChange || setInternalSpecsTab;
+
+  useEffect(() => {
+    if (!showSimulatorLab && SIMULATOR_ONLY_TABS.includes(specsTab)) {
+      setSpecsTab('safe_zone');
+    }
+  }, [showSimulatorLab, specsTab, setSpecsTab]);
 
   useEffect(() => {
     try {
@@ -173,7 +182,9 @@ export default function TechSpecs({
   }, [specsTab]);
 
   const currentLensConfig = JOURNEY_LENSES.find((l) => l.id === journeyLens) || JOURNEY_LENSES[0];
-  const visibleTabs = TAB_ITEMS.filter((t) => currentLensConfig.tabs.includes(t.id));
+  const visibleTabs = TAB_ITEMS.filter(
+    (t) => currentLensConfig.tabs.includes(t.id) && (showSimulatorLab || !SIMULATOR_ONLY_TABS.includes(t.id)),
+  );
 
   const handleSelectLens = (lensId: JourneyLens) => {
     setJourneyLens(lensId);
@@ -190,27 +201,39 @@ export default function TechSpecs({
         <div className="flex flex-wrap items-center justify-between gap-3 px-1">
           <div className="flex items-center gap-2 text-[11px] font-mono text-slate-400">
             <Compass className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
-            <span className="uppercase tracking-wider font-bold text-slate-300">Workspace Lens</span>
-            <span className="text-slate-600">&middot;</span>
-            <span className="text-slate-500">Focus modules by buyer or engineering role</span>
+            <span className="uppercase tracking-wider font-bold text-slate-300">
+              {showSimulatorLab ? 'Workspace Lens (Simulator Lab Active)' : 'Safe Zone & Cryptographic Tools'}
+            </span>
           </div>
 
-          <div className="flex flex-wrap items-center gap-1 bg-slate-900/90 p-1 rounded-xl border border-slate-800">
-            {JOURNEY_LENSES.map((lens) => (
+          {showSimulatorLab ? (
+            <div className="flex flex-wrap items-center gap-1 bg-slate-900/90 p-1 rounded-xl border border-slate-800">
+              {JOURNEY_LENSES.map((lens) => (
+                <button
+                  key={lens.id}
+                  type="button"
+                  onClick={() => handleSelectLens(lens.id)}
+                  className={`px-3 py-1 rounded-lg text-[11px] font-mono font-bold transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
+                    journeyLens === lens.id
+                      ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/30'
+                      : 'text-slate-400 hover:text-slate-200 border border-transparent'
+                  }`}
+                >
+                  {lens.label}
+                </button>
+              ))}
+            </div>
+          ) : (
+            onUpdateCitizenState && (
               <button
-                key={lens.id}
                 type="button"
-                onClick={() => handleSelectLens(lens.id)}
-                className={`px-3 py-1 rounded-lg text-[11px] font-mono font-bold transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
-                  journeyLens === lens.id
-                    ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/30'
-                    : 'text-slate-400 hover:text-slate-200 border border-transparent'
-                }`}
+                onClick={() => onUpdateCitizenState((prev) => ({ ...prev, showSimulatorLab: true }))}
+                className="px-3 py-1.5 rounded-lg text-[11px] font-mono font-bold bg-slate-900 hover:bg-slate-800 border border-slate-800 text-amber-300 transition cursor-pointer"
               >
-                {lens.label}
+                Enable Simulator Lab →
               </button>
-            ))}
-          </div>
+            )
+          )}
         </div>
 
         <div className="flex items-center gap-1.5 overflow-x-auto scrollbar-none pt-1 border-t border-slate-900">

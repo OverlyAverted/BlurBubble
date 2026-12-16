@@ -40,7 +40,7 @@ const HelpCenterModal = lazy(() => import('./components/app/HelpCenterModal'));
 const GlobalSearchModal = lazy(() => import('./components/GlobalSearchModal').then(m => ({ default: m.GlobalSearchModal })));
 const AppStoreLaunchModal = lazy(() => import('./components/AppStoreLaunchModal').then(m => ({ default: m.AppStoreLaunchModal })));
 const VoiceCommandController = lazy(() => import('./components/VoiceCommandController').then(m => ({ default: m.VoiceCommandController })));
-const AiThreatOptimizer = lazy(() => import('./components/AiThreatOptimizer').then(m => ({ default: m.AiThreatOptimizer })));
+const AiPrivacyModuleCard = lazy(() => import('./components/AiPrivacyModuleCard').then(m => ({ default: m.AiPrivacyModuleCard })));
 const AutomatedShieldEngine = lazy(() => import('./components/AutomatedShieldEngine').then(m => ({ default: m.AutomatedShieldEngine })));
 const AiTacticalCopilot = lazy(() => import('./components/AiTacticalCopilot').then(m => ({ default: m.AiTacticalCopilot })));
 
@@ -414,6 +414,7 @@ export default function App() {
   const searchItems = useMemo(
     () =>
       buildSearchItems({
+        showSimulatorLab: !!citizenState.showSimulatorLab,
         alertsMuted,
         vocalAlertsEnabled,
         setActiveView,
@@ -431,7 +432,7 @@ export default function App() {
         onVoiceEmergency: () => searchActionRef.current.activateEmergency(),
         onVoiceSilence: () => searchActionRef.current.silenceAlerts(),
       }),
-    [alertsMuted, vocalAlertsEnabled, setLanguage]
+    [citizenState.showSimulatorLab, alertsMuted, vocalAlertsEnabled, setLanguage]
   );
 
   useEffect(() => {
@@ -439,6 +440,19 @@ export default function App() {
       setBroadcastStartedAt(Date.now());
     }
   }, [citizenState.isBroadcasting]);
+
+  useEffect(() => {
+    if (citizenState.showSimulatorLab) return;
+    if (activeView === 'audit') {
+      setActiveView('citizen');
+      setCitizenTab('overview');
+    } else if (
+      activeView === 'citizen' &&
+      ['signal', 'tags', 'licensing', 'escrow', 'scrub', 'audio_shield', 'audio_scrub', 'audio_map', 'experimental'].includes(citizenTab)
+    ) {
+      setCitizenTab('overview');
+    }
+  }, [citizenState.showSimulatorLab, activeView, citizenTab]);
 
   const [autoHideInactive, setAutoHideInactive] = useState<boolean>(false);
 
@@ -849,7 +863,7 @@ export default function App() {
       } else if (e.key === '1') handleViewChangeWithHaptic('citizen');
       else if (e.key === '2') handleViewChangeWithHaptic('glasses');
       else if (e.key === '3') handleViewChangeWithHaptic('tech');
-      else if (e.key === '4') handleViewChangeWithHaptic('audit');
+      else if (e.key === '4' && citizenState.showSimulatorLab) handleViewChangeWithHaptic('audit');
     }
   };
 
@@ -1060,7 +1074,7 @@ export default function App() {
                   {activeView === 'citizen' && (
                     <>
                       {citizenState.showThreatOptimizer && citizenTab === 'overview' && (
-                        <AiThreatOptimizer citizenState={citizenState} onChange={setCitizenState} addLog={addLog} />
+                        <AiPrivacyModuleCard mode="threat" citizenState={citizenState} onChange={setCitizenState} addLog={addLog} />
                       )}
                       {citizenState.showAutomationHub && citizenTab === 'overview' && (
                         <AutomatedShieldEngine citizenState={citizenState} onChange={setCitizenState} addLog={addLog} triggerAlert={(title, msg, type) => triggerAlert(title, msg, type as any)} />
@@ -1216,7 +1230,7 @@ export default function App() {
         {!citizenState.disguiseUiActive && (
           <nav
             aria-label="Mobile Bottom Navigation"
-            className="mobile-bottom-nav lg:hidden fixed bottom-0 inset-x-0 z-40 bg-slate-950/95 border-t border-slate-800/90 backdrop-blur-xl px-2 pt-1.5 pb-[calc(0.375rem+env(safe-area-inset-bottom))] grid grid-cols-4 gap-1 shadow-[0_-10px_30px_rgba(0,0,0,0.65)]"
+            className={`mobile-bottom-nav lg:hidden fixed bottom-0 inset-x-0 z-40 bg-slate-950/95 border-t border-slate-800/90 backdrop-blur-xl px-2 pt-1.5 pb-[calc(0.375rem+env(safe-area-inset-bottom))] grid ${citizenState.showSimulatorLab ? 'grid-cols-4' : 'grid-cols-3'} gap-1 shadow-[0_-10px_30px_rgba(0,0,0,0.65)]`}
           >
             <button
               id="mobile-nav-shield-btn"
@@ -1251,7 +1265,7 @@ export default function App() {
               }`}
             >
               <EyeOff className="w-4 h-4" />
-              <span className="truncate max-w-full">Camera</span>
+              <span className="truncate max-w-full">Blur Photo</span>
             </button>
 
             <button
@@ -1272,22 +1286,24 @@ export default function App() {
               <span className="truncate max-w-full">Safe Zone</span>
             </button>
 
-            <button
-              id="mobile-nav-audit-btn"
-              type="button"
-              onClick={() => {
-                setActiveView('audit');
-                haptics.trigger('selection');
-              }}
-              className={`min-h-[48px] flex flex-col items-center justify-center gap-0.5 rounded-xl px-1 py-1 text-[10px] font-bold transition-all cursor-pointer ${
-                activeView === 'audit'
-                  ? 'bg-emerald-500/15 text-emerald-400 border border-emerald-500/30'
-                  : 'text-slate-400 hover:text-white border border-transparent'
-              }`}
-            >
-              <FileText className="w-4 h-4" />
-              <span className="truncate max-w-full">Audit</span>
-            </button>
+            {!!citizenState.showSimulatorLab && (
+              <button
+                id="mobile-nav-audit-btn"
+                type="button"
+                onClick={() => {
+                  setActiveView('audit');
+                  haptics.trigger('selection');
+                }}
+                className={`min-h-[48px] flex flex-col items-center justify-center gap-0.5 rounded-xl px-1 py-1 text-[10px] font-bold transition-all cursor-pointer ${
+                  activeView === 'audit'
+                    ? 'bg-amber-500/15 text-amber-300 border border-amber-500/30'
+                    : 'text-slate-400 hover:text-white border border-transparent'
+                }`}
+              >
+                <FileText className="w-4 h-4" />
+                <span className="truncate max-w-full">Sim Audit</span>
+              </button>
+            )}
           </nav>
         )}
 

@@ -4,7 +4,7 @@ import { Activity, Map } from 'lucide-react';
 import { CitizenState, DetectionLog } from '../../types';
 import { SimulatedThreatBlip } from '../../data/glassesHudData';
 
-const PrivacyThreatMap = lazy(() => import('../PrivacyThreatMap'));
+const TacticalSignalRadar = lazy(() => import('../TacticalSignalRadar'));
 
 export interface GlassesHeatmapViewportProps {
   citizenState: CitizenState;
@@ -33,10 +33,11 @@ export const GlassesHeatmapViewport: React.FC<GlassesHeatmapViewportProps> = ({
 
       <div className="my-3 flex-1 min-h-0 font-sans">
         <Suspense fallback={<div className="p-8 text-center text-xs font-mono text-slate-400">Loading Threat Map...</div>}>
-          <PrivacyThreatMap
-            citizenState={citizenState}
+          <TacticalSignalRadar
+            variant="threat_map"
+            state={citizenState}
             onChange={onChange || (() => {})}
-            addLog={addLog}
+            onAddLog={addLog}
           />
         </Suspense>
       </div>
