@@ -44,6 +44,13 @@ export const PrivacyAuditSidebar: React.FC<PrivacyAuditSidebarProps> = ({
   const [isSendingReportSimulation, setIsSendingReportSimulation] = useState(false);
   const [reportSimulationSuccess, setReportSimulationSuccess] = useState(false);
   const [copiedEmailHtml, setCopiedEmailHtml] = useState(false);
+  const [socialCardDismissed, setSocialCardDismissed] = useState(false);
+
+  React.useEffect(() => {
+    if (state.privacyLevel !== 'none') {
+      setSocialCardDismissed(false);
+    }
+  }, [state.privacyLevel]);
 
   const handleProfileSave = () => {
     const interestsArray = tempInterests
@@ -203,14 +210,16 @@ export const PrivacyAuditSidebar: React.FC<PrivacyAuditSidebarProps> = ({
     }, 1500);
   };
 
-  if (!(state.showAuditLogs || (state.privacyLevel === 'none' && state.isBroadcasting))) {
+  const showSocialCard = state.privacyLevel === 'none' && state.isBroadcasting && !socialCardDismissed;
+
+  if (!(state.showAuditLogs || showSocialCard)) {
     return null;
   }
 
   return (
-    <div className="lg:col-span-5 space-y-6">
+    <div className="lg:col-span-5 min-w-0 space-y-6">
       <AnimatePresence mode="wait">
-        {state.privacyLevel === 'none' && state.isBroadcasting ? (
+        {showSocialCard ? (
           <motion.div
             key="social-card"
             initial={{ opacity: 0, scale: 0.98 }}
@@ -218,9 +227,24 @@ export const PrivacyAuditSidebar: React.FC<PrivacyAuditSidebarProps> = ({
             exit={{ opacity: 0, scale: 0.98 }}
             className="bg-slate-900/60 border border-slate-800 rounded-2xl p-6 backdrop-blur-md space-y-4"
           >
-            <div className="flex items-center gap-2 mb-2 text-emerald-400">
-              <Sparkle className="w-5 h-5 fill-emerald-400 animate-spin" style={{ animationDuration: '10s' }} />
-              <h3 className="text-base font-semibold text-white">Opt-In Social Discovery</h3>
+            <div className="flex items-center justify-between gap-2 mb-2">
+              <div className="flex items-center gap-2 text-emerald-400">
+                <Sparkle className="w-5 h-5 fill-emerald-400 animate-spin" style={{ animationDuration: '10s' }} />
+                <h3 className="text-base font-semibold text-white">Opt-In Social Discovery</h3>
+              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  setSocialCardDismissed(true);
+                  if (state.showAuditLogs) {
+                    onChange({ ...state, showAuditLogs: false });
+                  }
+                }}
+                className="text-slate-400 hover:text-rose-400 transition-colors text-xs font-bold font-mono px-1.5 py-0.5 rounded bg-slate-950/65 border border-slate-800 cursor-pointer"
+                title="Close Window"
+              >
+                ✕
+              </button>
             </div>
             <p className="text-xs text-slate-400 leading-relaxed">
               By disabling privacy shields, your beacon shifts into &ldquo;Social Discovery&rdquo; mode. Nearby AI Glasses wearers will see your virtual AR nameplate, helping you connect.
@@ -455,9 +479,9 @@ export const PrivacyAuditSidebar: React.FC<PrivacyAuditSidebarProps> = ({
                                 {log.action}
                               </span>
                             </div>
-                            <div className="flex justify-between items-center text-white font-medium">
-                              <span>{log.deviceModel}</span>
-                              <span className={`font-mono text-[10px] tabular-nums ${isProximityAlert ? 'text-red-400 font-bold' : 'text-slate-400'}`}>
+                            <div className="flex justify-between items-center gap-2 text-white font-medium">
+                              <span className="min-w-0 truncate">{log.deviceModel}</span>
+                              <span className={`font-mono text-[10px] tabular-nums shrink-0 ${isProximityAlert ? 'text-red-400 font-bold' : 'text-slate-400'}`}>
                                 {log.distance.toFixed(1)}m away
                               </span>
                             </div>
@@ -500,8 +524,8 @@ export const PrivacyAuditSidebar: React.FC<PrivacyAuditSidebarProps> = ({
                     </p>
                   </div>
 
-                  <div className="grid grid-cols-2 gap-3">
-                    <div className="space-y-1">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div className="space-y-1 min-w-0">
                       <label className="text-[9px] font-mono font-bold text-slate-400 uppercase tracking-wider block">Recipient Address</label>
                       <input
                         type="email"
@@ -513,7 +537,7 @@ export const PrivacyAuditSidebar: React.FC<PrivacyAuditSidebarProps> = ({
                       />
                     </div>
 
-                    <div className="space-y-1">
+                    <div className="space-y-1 min-w-0">
                       <label className="text-[9px] font-mono font-bold text-slate-400 uppercase tracking-wider block">Auto-Dispatch Hour</label>
                       <input
                         type="time"
@@ -525,7 +549,7 @@ export const PrivacyAuditSidebar: React.FC<PrivacyAuditSidebarProps> = ({
                     </div>
                   </div>
 
-                  <div className="grid grid-cols-2 gap-3">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <div className="space-y-1">
                       <label className="text-[9px] font-mono font-bold text-slate-400 uppercase tracking-wider block">Telemetry Verbosity</label>
                       <select
@@ -618,7 +642,7 @@ export const PrivacyAuditSidebar: React.FC<PrivacyAuditSidebarProps> = ({
                     </div>
                   )}
 
-                  <div className="flex gap-2">
+                  <div className="flex flex-wrap gap-2">
                     <button
                       id="copy-email-html-btn"
                       type="button"
@@ -628,7 +652,7 @@ export const PrivacyAuditSidebar: React.FC<PrivacyAuditSidebarProps> = ({
                         setCopiedEmailHtml(true);
                         setTimeout(() => setCopiedEmailHtml(false), 2000);
                       }}
-                      className="flex-1 py-2 bg-slate-950 hover:bg-slate-900 border border-slate-800 text-slate-300 hover:text-white rounded-xl text-[10px] font-bold uppercase tracking-wider transition-all duration-150 flex items-center justify-center gap-1.5 cursor-pointer whitespace-nowrap"
+                      className="flex-1 min-w-[140px] py-2 bg-slate-950 hover:bg-slate-900 border border-slate-800 text-slate-300 hover:text-white rounded-xl text-[10px] font-bold uppercase tracking-wider transition-all duration-150 flex items-center justify-center gap-1.5 cursor-pointer whitespace-nowrap"
                     >
                       {copiedEmailHtml ? <Check className="w-3.5 h-3.5 text-emerald-400" /> : <Copy className="w-3.5 h-3.5" />}
                       <span>{copiedEmailHtml ? 'Copied HTML' : 'Copy HTML Payload'}</span>

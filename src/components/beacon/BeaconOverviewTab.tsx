@@ -375,36 +375,36 @@ export function BeaconOverviewTab({
   return (
     <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} className="space-y-6">
       {/* Mode Switch Header */}
-      <div className="flex flex-col sm:flex-row items-center justify-between p-2 bg-slate-900/90 border border-slate-800 rounded-2xl gap-3 shadow-lg">
-        <div className="flex items-center gap-1.5 p-1 bg-slate-950 rounded-xl border border-slate-800 w-full sm:w-auto">
+      <div className="flex flex-col lg:flex-row lg:items-center justify-between p-2 bg-slate-900/90 border border-slate-800 rounded-2xl gap-2.5 sm:gap-3 shadow-lg">
+        <div className="grid grid-cols-2 sm:inline-flex items-center gap-1.5 p-1 bg-slate-950 rounded-xl border border-slate-800 w-full lg:w-auto">
           <button
             type="button"
             onClick={() => onChange({ ...state, interfaceMode: 'simple' })}
-            className={`flex-1 sm:flex-initial flex items-center justify-center gap-2 px-3.5 py-1.5 rounded-lg text-xs font-mono font-bold transition cursor-pointer ${
+            className={`flex items-center justify-center gap-1.5 px-2.5 sm:px-3.5 py-2 sm:py-1.5 rounded-lg text-[11px] sm:text-xs font-mono font-bold transition cursor-pointer text-center leading-tight ${
               (state.interfaceMode || 'simple') === 'simple'
                 ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 shadow-[0_0_10px_rgba(16,185,129,0.2)] font-black'
                 : 'text-slate-400 hover:text-white'
             }`}
           >
-            <span>🌱</span>
+            <span className="shrink-0">🌱</span>
             <span>Simple Citizen Mode</span>
           </button>
           <button
             type="button"
             onClick={() => onChange({ ...state, interfaceMode: 'tactical' })}
-            className={`flex-1 sm:flex-initial flex items-center justify-center gap-2 px-3.5 py-1.5 rounded-lg text-xs font-mono font-bold transition cursor-pointer ${
+            className={`flex items-center justify-center gap-1.5 px-2.5 sm:px-3.5 py-2 sm:py-1.5 rounded-lg text-[11px] sm:text-xs font-mono font-bold transition cursor-pointer text-center leading-tight ${
               state.interfaceMode === 'tactical'
                 ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 shadow-[0_0_10px_rgba(16,185,129,0.2)] font-black'
                 : 'text-slate-400 hover:text-white'
             }`}
           >
-            <span>⚡</span>
+            <span className="shrink-0">⚡</span>
             <span>Tactical Pro Mode</span>
           </button>
         </div>
 
-        <div className="flex items-center gap-2 w-full sm:w-auto justify-end px-2">
-          <span className="text-[10px] font-mono text-slate-400">
+        <div className="flex flex-wrap items-center justify-between lg:justify-end gap-2 w-full lg:w-auto px-1 sm:px-2">
+          <span className="text-[10px] font-mono text-slate-400 leading-snug">
             {(state.interfaceMode || 'simple') === 'simple'
               ? 'Streamlined essentials & 1-click presets'
               : 'Full RF telemetry, D3 gauges & hex registers'}
@@ -511,16 +511,16 @@ export function BeaconOverviewTab({
           </AnimatePresence>
 
           {/* Comprehensive Central Privacy Shield Widget */}
-          <div className="p-6 rounded-2xl bg-slate-950/70 border border-slate-800/80 shadow-2xl backdrop-blur-sm space-y-6">
+          <div className="p-4 sm:p-6 rounded-2xl bg-slate-950/70 border border-slate-800/80 shadow-2xl backdrop-blur-sm space-y-6">
             {/* Top Status & Telemetry Strip */}
             <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-900 pb-4">
-              <div className="flex items-center gap-2">
-                <div className="flex items-center gap-2 bg-slate-900 px-3 py-1.5 rounded-full border border-slate-850 text-[10px] font-mono">
+              <div className="flex flex-wrap items-center gap-2 min-w-0 max-w-full">
+                <div className="flex flex-wrap items-center gap-1.5 sm:gap-2 bg-slate-900 px-3 py-1.5 rounded-2xl sm:rounded-full border border-slate-850 text-[10px] font-mono max-w-full">
                   <span
-                    className={`w-2 h-2 rounded-full ${state.isBroadcasting ? 'bg-emerald-400 animate-ping' : 'bg-slate-600'}`}
+                    className={`w-2 h-2 rounded-full shrink-0 ${state.isBroadcasting ? 'bg-emerald-400 animate-ping' : 'bg-slate-600'}`}
                   ></span>
-                  <span className="text-slate-400 font-bold uppercase">Shield Status:</span>
-                  <span className={state.isBroadcasting ? 'text-emerald-400 font-bold' : 'text-slate-500 font-semibold'}>
+                  <span className="text-slate-400 font-bold uppercase shrink-0">Shield Status:</span>
+                  <span className={`break-words ${state.isBroadcasting ? 'text-emerald-400 font-bold' : 'text-slate-500 font-semibold'}`}>
                     {state.isBroadcasting ? 'TRANSMITTING • ENCRYPTED' : 'STANDBY • SILENT'}
                   </span>
                 </div>
@@ -1229,7 +1229,26 @@ export function BeaconOverviewTab({
                       Choose Optional Dashboard Widgets
                     </span>
                   </div>
-                  <span className="text-[10px] text-slate-400 font-mono">{enabledWidgetIds.length} widgets enabled</span>
+                  <div className="flex items-center gap-2">
+                    <span className="text-[10px] text-slate-400 font-mono">{enabledWidgetIds.length} widgets enabled</span>
+                    {enabledWidgetIds.length > 0 && (
+                      <button
+                        type="button"
+                        onClick={() =>
+                          onChange({
+                            ...state,
+                            showPrivacyImpactScore: false,
+                            showSignalHistory: false,
+                            showBatteryWidget: false,
+                            showSignalMap: false,
+                          })
+                        }
+                        className="text-[10px] font-mono font-bold px-2 py-0.5 rounded bg-slate-950 border border-slate-800 text-slate-400 hover:text-rose-400 hover:border-rose-500/30 transition cursor-pointer"
+                      >
+                        Close All ✕
+                      </button>
+                    )}
+                  </div>
                 </div>
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
@@ -1363,6 +1382,22 @@ export function BeaconOverviewTab({
                     📜 Scroll
                   </button>
                 </div>
+                <button
+                  type="button"
+                  onClick={() =>
+                    onChange({
+                      ...state,
+                      showPrivacyImpactScore: false,
+                      showSignalHistory: false,
+                      showBatteryWidget: false,
+                      showSignalMap: false,
+                    })
+                  }
+                  className="text-slate-400 hover:text-rose-400 transition-colors text-xs font-bold font-mono px-2 py-1 rounded-lg bg-slate-900 border border-slate-800 cursor-pointer shrink-0"
+                  title="Close all open telemetry widgets"
+                >
+                  ✕
+                </button>
               </div>
             </div>
           )}
@@ -1593,6 +1628,14 @@ export function BeaconOverviewTab({
                             }`}
                           ></span>
                           <span>{state.isBroadcasting ? 'MONITORING' : 'SUSPENDED'}</span>
+                          <button
+                            type="button"
+                            onClick={() => onChange({ ...state, showSignalHistory: false })}
+                            className="text-slate-400 hover:text-rose-400 transition-colors text-xs font-bold font-mono px-1.5 py-0.5 rounded bg-slate-950/65 border border-slate-800 ml-1 cursor-pointer"
+                            title="Close Window"
+                          >
+                            ✕
+                          </button>
                         </div>
                       </div>
 
@@ -1654,21 +1697,12 @@ export function BeaconOverviewTab({
                           <SignalHistoryAreaChart data={signalHistoryData} />
                         </Suspense>
 
-                        <div className="flex flex-col sm:flex-row items-center justify-between gap-3 pt-2 border-t border-slate-800/60">
+                        <div className="pt-2 border-t border-slate-800/60">
                           <p className="text-[9px] text-slate-500 leading-relaxed max-w-xl text-left font-mono">
                             📡 Intensity represents the relative density of nearby active RF scanning packets (cameras,
                             drones, glasses) intercepted by your beacon. Shielding levels confirm localized opt-out
                             compliance performance.
                           </p>
-                          <button
-                            type="button"
-                            onClick={handleExportSignalHistoryAuditReport}
-                            className="px-3 py-1.5 bg-slate-950 hover:bg-slate-900 border border-emerald-500/40 text-emerald-300 font-mono text-[10px] font-bold rounded-lg flex items-center gap-1.5 transition cursor-pointer shrink-0 self-end sm:self-auto"
-                            title="Export signed JSON audit report of shield history & waveform logs for personal record-keeping"
-                          >
-                            <FileText className="w-3.5 h-3.5 text-emerald-400" />
-                            <span>Export Signed JSON Report</span>
-                          </button>
                         </div>
                       </div>
                     </div>

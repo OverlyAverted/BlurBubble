@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef, useMemo, lazy, Suspense } from 'react';
 import { motion, AnimatePresence, MotionConfig } from 'motion/react';
-import { LayoutGrid } from 'lucide-react';
+import { LayoutGrid, Shield, EyeOff, FileCode, FileText } from 'lucide-react';
 import { CitizenState, DetectionLog } from './types';
 import SimpleCitizenShield from './components/SimpleCitizenShield';
 import NDAGatekeeper from './components/NDAGatekeeper';
@@ -1046,7 +1046,7 @@ export default function App() {
           triggerAlert={triggerAlert}
         />
 
-        <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-8">
+        <main className="flex-1 max-w-7xl w-full mx-auto px-3 sm:px-6 lg:px-8 py-4 sm:py-8">
           <AnimatePresence mode="wait">
             {citizenState.disguiseUiActive ? (
               <motion.div key="os_launcher" initial={{ opacity: 0, scale: 0.96, y: 15 }} animate={{ opacity: 1, scale: 1, y: 0 }} exit={{ opacity: 0, scale: 0.96, y: -15 }} transition={{ duration: 0.25 }}>
@@ -1066,52 +1066,7 @@ export default function App() {
                         <AutomatedShieldEngine citizenState={citizenState} onChange={setCitizenState} addLog={addLog} triggerAlert={(title, msg, type) => triggerAlert(title, msg, type as any)} />
                       )}
                       {(citizenState.interfaceMode || 'simple') === 'simple' && citizenTab === 'overview' ? (
-                        <div className="bg-slate-900/60 border border-slate-800 rounded-2xl p-6 backdrop-blur-md space-y-6">
-                          <div className="flex flex-col sm:flex-row items-center justify-between p-2 bg-slate-900/90 border border-slate-800 rounded-2xl gap-3 shadow-lg">
-                            <div className="flex items-center gap-1.5 p-1 bg-slate-950 rounded-xl border border-slate-800 w-full sm:w-auto">
-                              <button
-                                type="button"
-                                onClick={() => setCitizenState(prev => ({ ...prev, interfaceMode: 'simple' }))}
-                                className="flex-1 sm:flex-initial flex items-center justify-center gap-2 px-3.5 py-1.5 rounded-lg text-xs font-mono font-black transition cursor-pointer bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 whitespace-nowrap"
-                              >
-                                <span>🌱</span>
-                                <span>Simple Citizen Mode</span>
-                              </button>
-                              <button
-                                type="button"
-                                onClick={() => setCitizenState(prev => ({ ...prev, interfaceMode: 'tactical' }))}
-                                className="flex-1 sm:flex-initial flex items-center justify-center gap-2 px-3.5 py-1.5 rounded-lg text-xs font-mono font-bold transition cursor-pointer text-slate-400 hover:text-white whitespace-nowrap"
-                              >
-                                <span>⚡</span>
-                                <span>Pro &amp; Simulator Lab</span>
-                              </button>
-                            </div>
-
-                            <div className="flex items-center gap-2 w-full sm:w-auto justify-end px-2">
-                              <span className="text-[10px] font-mono text-slate-400">
-                                Everyday on-device tools · Zero telemetry
-                              </span>
-                              <button
-                                type="button"
-                                onClick={() => {
-                                  setActiveView('glasses');
-                                  setGlassesTab('webcam');
-                                }}
-                                className="flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[10px] font-mono font-bold bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-300 border border-emerald-500/35 transition cursor-pointer whitespace-nowrap"
-                              >
-                                <span>Blur Photo / Camera</span>
-                              </button>
-                              <button
-                                type="button"
-                                onClick={() => setCitizenState(prev => ({ ...prev, interfaceMode: 'tactical' }))}
-                                className="flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[10px] font-mono font-bold bg-slate-950 hover:bg-slate-900 text-slate-300 border border-slate-800 transition cursor-pointer whitespace-nowrap"
-                              >
-                                <LayoutGrid className="w-3 h-3" />
-                                <span>Pro Tools (20+)</span>
-                              </button>
-                            </div>
-                          </div>
-
+                        <div className="bg-slate-900/60 border border-slate-800 rounded-2xl p-3.5 sm:p-6 backdrop-blur-md">
                           <SimpleCitizenShield
                             state={citizenState}
                             onChange={setCitizenState}
@@ -1122,6 +1077,10 @@ export default function App() {
                             onOpenPassport={() => setIsPassportOpen(true)}
                             onSwitchToProMode={() => setCitizenState(prev => ({ ...prev, interfaceMode: 'tactical' }))}
                             onNavigateToTab={(tab) => setCitizenTab(tab as any)}
+                            onOpenWebcam={() => {
+                              setActiveView('glasses');
+                              setGlassesTab('webcam');
+                            }}
                             onOpenCommercialKit={() => {
                               setActiveView('tech');
                               setTechTab('safe_zone');
@@ -1189,7 +1148,7 @@ export default function App() {
           </AnimatePresence>
         </main>
 
-        <footer className="border-t border-slate-900 py-8 text-center text-slate-500 text-xs">
+        <footer className="border-t border-slate-900 pt-8 pb-[calc(5.5rem+env(safe-area-inset-bottom))] lg:pb-8 text-center text-slate-500 text-xs">
           <div className="max-w-7xl mx-auto px-4 space-y-3">
             <p>BlurBubble Opt-Out Shield Protocol (RFC-9402) &middot; Offline-First Zero-PII Architecture</p>
             <div className="flex flex-wrap items-center justify-center gap-4 text-[11px] font-mono">
@@ -1253,6 +1212,84 @@ export default function App() {
           addLog={addLog}
           triggerAlert={triggerAlert}
         />
+
+        {!citizenState.disguiseUiActive && (
+          <nav
+            aria-label="Mobile Bottom Navigation"
+            className="mobile-bottom-nav lg:hidden fixed bottom-0 inset-x-0 z-40 bg-slate-950/95 border-t border-slate-800/90 backdrop-blur-xl px-2 pt-1.5 pb-[calc(0.375rem+env(safe-area-inset-bottom))] grid grid-cols-4 gap-1 shadow-[0_-10px_30px_rgba(0,0,0,0.65)]"
+          >
+            <button
+              id="mobile-nav-shield-btn"
+              type="button"
+              onClick={() => {
+                setActiveView('citizen');
+                setCitizenTab('overview');
+                haptics.trigger('selection');
+              }}
+              className={`min-h-[48px] flex flex-col items-center justify-center gap-0.5 rounded-xl px-1 py-1 text-[10px] font-bold transition-all cursor-pointer ${
+                activeView === 'citizen'
+                  ? 'bg-emerald-500/15 text-emerald-400 border border-emerald-500/30'
+                  : 'text-slate-400 hover:text-white border border-transparent'
+              }`}
+            >
+              <Shield className="w-4 h-4" />
+              <span className="truncate max-w-full">Shield</span>
+            </button>
+
+            <button
+              id="mobile-nav-camera-btn"
+              type="button"
+              onClick={() => {
+                setActiveView('glasses');
+                setGlassesTab('webcam');
+                haptics.trigger('selection');
+              }}
+              className={`min-h-[48px] flex flex-col items-center justify-center gap-0.5 rounded-xl px-1 py-1 text-[10px] font-bold transition-all cursor-pointer ${
+                activeView === 'glasses'
+                  ? 'bg-emerald-500/15 text-emerald-400 border border-emerald-500/30'
+                  : 'text-slate-400 hover:text-white border border-transparent'
+              }`}
+            >
+              <EyeOff className="w-4 h-4" />
+              <span className="truncate max-w-full">Camera</span>
+            </button>
+
+            <button
+              id="mobile-nav-safezone-btn"
+              type="button"
+              onClick={() => {
+                setActiveView('tech');
+                setTechTab('safe_zone');
+                haptics.trigger('selection');
+              }}
+              className={`min-h-[48px] flex flex-col items-center justify-center gap-0.5 rounded-xl px-1 py-1 text-[10px] font-bold transition-all cursor-pointer ${
+                activeView === 'tech'
+                  ? 'bg-emerald-500/15 text-emerald-400 border border-emerald-500/30'
+                  : 'text-slate-400 hover:text-white border border-transparent'
+              }`}
+            >
+              <FileCode className="w-4 h-4" />
+              <span className="truncate max-w-full">Safe Zone</span>
+            </button>
+
+            <button
+              id="mobile-nav-audit-btn"
+              type="button"
+              onClick={() => {
+                setActiveView('audit');
+                haptics.trigger('selection');
+              }}
+              className={`min-h-[48px] flex flex-col items-center justify-center gap-0.5 rounded-xl px-1 py-1 text-[10px] font-bold transition-all cursor-pointer ${
+                activeView === 'audit'
+                  ? 'bg-emerald-500/15 text-emerald-400 border border-emerald-500/30'
+                  : 'text-slate-400 hover:text-white border border-transparent'
+              }`}
+            >
+              <FileText className="w-4 h-4" />
+              <span className="truncate max-w-full">Audit</span>
+            </button>
+          </nav>
+        )}
 
         <SecurityAndStatusModals
           isLocked={isLocked}

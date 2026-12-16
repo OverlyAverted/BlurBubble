@@ -290,6 +290,16 @@ export const AutomatedShieldEngine: React.FC<AutomatedShieldEngineProps> = ({
             <Zap className="w-3.5 h-3.5 text-emerald-400" />
             Sweep Now
           </button>
+
+          <button
+            type="button"
+            onClick={() => onChange({ ...citizenState, showAutomationHub: false })}
+            aria-label="Close Automated Shield Operations Hub widget"
+            title="Close widget"
+            className="text-slate-400 hover:text-rose-400 transition-colors text-xs font-bold font-mono px-2 py-1.5 rounded-lg bg-slate-950 border border-slate-800 cursor-pointer"
+          >
+            ✕
+          </button>
         </div>
       </div>
 

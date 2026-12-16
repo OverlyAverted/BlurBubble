@@ -23,6 +23,11 @@ import {
   Map,
   Rocket,
   ShieldAlert,
+  Sliders,
+  X,
+  Radio,
+  Lock,
+  Zap,
 } from 'lucide-react';
 import { CitizenState } from '../../types';
 import { VIEW_GROUPS } from '../../data/appNavigation';
@@ -87,6 +92,7 @@ export const AppNavigationHeader: React.FC<AppNavigationHeaderProps> = ({
   onDeactivateEmergencyShield,
 }) => {
   const { language, setLanguage, t } = useI18n();
+  const [isQuickToolsOpen, setIsQuickToolsOpen] = React.useState(false);
 
   const activeFullValue = `${activeView}:${activeView === 'citizen' ? citizenTab : activeView === 'glasses' ? glassesTab : activeView === 'tech' ? techTab : 'main'}`;
   let activeOption = null as (typeof VIEW_GROUPS)[number]['options'][number] | null;
@@ -99,9 +105,9 @@ export const AppNavigationHeader: React.FC<AppNavigationHeaderProps> = ({
   }
 
   return (
-    <header className="border-b border-slate-900 bg-slate-950/80 sticky top-0 z-50 backdrop-blur-md">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4 flex flex-col sm:flex-row items-center justify-between gap-4">
-        <div className="flex items-center gap-3">
+    <header className="border-b border-slate-900 bg-slate-950/85 sticky top-0 z-50 backdrop-blur-md">
+      <div className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 py-2.5 sm:py-3.5 flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2.5 sm:gap-4">
+        <div className="flex items-center gap-3 min-w-0">
           <div className="w-10 h-10 rounded-xl bg-slate-900 border border-slate-800 flex items-center justify-center shadow-lg shadow-emerald-500/5 overflow-hidden shrink-0">
             <img
               src={appLogo}
@@ -110,14 +116,14 @@ export const AppNavigationHeader: React.FC<AppNavigationHeaderProps> = ({
               referrerPolicy="no-referrer"
             />
           </div>
-          <div>
-            <div className="flex items-center gap-2">
-              <h1 className="text-lg font-bold tracking-tight text-white font-sans">BlurBubble™</h1>
-              <span className="text-[9px] bg-emerald-500/15 border border-emerald-500/30 text-emerald-400 px-1.5 py-0.5 rounded uppercase font-bold tracking-wider font-mono">
+          <div className="min-w-0 flex-1">
+            <div className="flex items-center gap-2 flex-wrap">
+              <h1 className="text-lg font-bold tracking-tight text-white font-sans truncate">BlurBubble™</h1>
+              <span className="text-[9px] bg-emerald-500/15 border border-emerald-500/30 text-emerald-400 px-1.5 py-0.5 rounded uppercase font-bold tracking-wider font-mono shrink-0">
                 {t('app.version')}
               </span>
             </div>
-            <p className="text-xs text-slate-400">{t('app.subtitle')}</p>
+            <p className="text-xs text-slate-400 break-words leading-snug">{t('app.subtitle')}</p>
           </div>
         </div>
 
@@ -190,7 +196,7 @@ export const AppNavigationHeader: React.FC<AppNavigationHeaderProps> = ({
           </button>
         </nav>
 
-        <div className="flex flex-col sm:flex-row items-center sm:items-start gap-2.5 w-full sm:w-auto relative">
+        <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5 w-full sm:w-auto min-w-0 relative">
           <div className="flex items-center gap-2 w-full sm:w-auto z-30">
             <button
               id="back-to-home-btn"
@@ -256,7 +262,7 @@ export const AppNavigationHeader: React.FC<AppNavigationHeaderProps> = ({
             )}
 
             {isViewSelectorOpen && (
-              <div className="absolute top-full right-0 sm:right-auto sm:left-0 mt-2 w-full min-w-[310px] sm:min-w-[380px] max-w-[calc(100vw-2rem)] bg-slate-950/98 border border-slate-800/90 rounded-2xl shadow-2xl z-40 max-h-[480px] overflow-y-auto backdrop-blur-xl animate-in fade-in duration-150 divide-y divide-slate-900 glow-emerald">
+              <div className="absolute top-full left-0 right-0 sm:left-auto sm:right-0 mt-2 w-full sm:w-[390px] max-w-[calc(100vw-1.5rem)] bg-slate-950/98 border border-slate-800/90 rounded-2xl shadow-2xl z-40 max-h-[75dvh] sm:max-h-[480px] overflow-y-auto backdrop-blur-xl animate-in fade-in duration-150 divide-y divide-slate-900 glow-emerald">
                 <div className="p-2 bg-slate-900/90 border-b border-slate-800/80 flex items-center justify-between gap-2 sticky top-0 z-10 backdrop-blur-md">
                   <div className="flex items-center gap-1 bg-slate-950/80 p-1 rounded-xl border border-slate-800/80 flex-1">
                     <button
@@ -290,8 +296,8 @@ export const AppNavigationHeader: React.FC<AppNavigationHeaderProps> = ({
 
                 {!isCustomizerExpanded && (
                   <div>
-                    <div className="flex items-center justify-between px-3.5 py-2 bg-slate-900/50 border-b border-slate-850/60 text-[10px] font-mono font-semibold text-slate-400">
-                      <span>SECTIONS (REAL vs SIMULATOR LAB)</span>
+                    <div className="flex flex-wrap items-center justify-between gap-2 px-3.5 py-2 bg-slate-900/50 border-b border-slate-850/60 text-[10px] font-mono font-semibold text-slate-400">
+                      <span className="truncate">SECTIONS (REAL vs SIMULATOR LAB)</span>
                       <div className="flex items-center gap-2">
                         <button
                           type="button"
@@ -432,7 +438,18 @@ export const AppNavigationHeader: React.FC<AppNavigationHeaderProps> = ({
                             showSignalHistory: false,
                             showThreatOptimizer: false,
                             showAutomationHub: false,
-                            showPrivacyImpactScore: false
+                            showPrivacyImpactScore: false,
+                            showAuditLogs: false,
+                            showVoiceCommandsBar: false,
+                            showEmergencyButton: false,
+                            showGuideButton: false,
+                            showCopilotButton: false,
+                            showSimplePresets: false,
+                            showSimpleMasking: false,
+                            showSimpleRadius: false,
+                            showSimpleEntities: false,
+                            showSimpleBackup: false,
+                            showSimpleEmergency: false,
                           }))}
                           className="py-2 px-2 bg-emerald-500/10 hover:bg-emerald-500/20 border border-emerald-500/30 rounded-xl text-xs text-emerald-300 font-bold transition flex items-center justify-center gap-1.5 cursor-pointer"
                         >
@@ -446,7 +463,13 @@ export const AppNavigationHeader: React.FC<AppNavigationHeaderProps> = ({
                             showMetricsBar: true,
                             showControlBar: true,
                             showBatteryWidget: true,
-                            showSignalMap: true
+                            showSignalMap: true,
+                            showSimplePresets: true,
+                            showSimpleMasking: true,
+                            showSimpleRadius: true,
+                            showSimpleEntities: true,
+                            showSimpleBackup: true,
+                            showSimpleEmergency: true,
                           }))}
                           className="py-2 px-2 bg-slate-900 hover:bg-slate-850 border border-slate-800 rounded-xl text-xs text-slate-300 font-bold transition flex items-center justify-center gap-1.5 cursor-pointer"
                         >
@@ -458,31 +481,64 @@ export const AppNavigationHeader: React.FC<AppNavigationHeaderProps> = ({
 
                     <div>
                       <div className="text-[9px] font-extrabold text-slate-400 uppercase tracking-wider px-0.5 mb-1.5">
-                        Toggle Dashboard Boxes
+                        Home Cards &amp; Widgets
+                      </div>
+                      <div className="grid grid-cols-1 gap-1.5 mb-3">
+                        {[
+                          { label: '1-Click Lifestyle Presets', active: !!citizenState.showSimplePresets, icon: Sparkles, toggle: () => setCitizenState(prev => ({ ...prev, showSimplePresets: !prev.showSimplePresets })) },
+                          { label: 'Masking Style Card', active: !!citizenState.showSimpleMasking, icon: EyeOff, toggle: () => setCitizenState(prev => ({ ...prev, showSimpleMasking: !prev.showSimpleMasking })) },
+                          { label: 'Protection Radius Card', active: !!citizenState.showSimpleRadius, icon: Radio, toggle: () => setCitizenState(prev => ({ ...prev, showSimpleRadius: !prev.showSimpleRadius })) },
+                          { label: 'Protected Devices Strip', active: !!citizenState.showSimpleEntities, icon: Shield, toggle: () => setCitizenState(prev => ({ ...prev, showSimpleEntities: !prev.showSimpleEntities })) },
+                          { label: 'Encrypted Backup Vault', active: !!citizenState.showSimpleBackup, icon: Lock, toggle: () => setCitizenState(prev => ({ ...prev, showSimpleBackup: !prev.showSimpleBackup })) },
+                          { label: 'Emergency Cloak Bar', active: !!citizenState.showSimpleEmergency, icon: Zap, toggle: () => setCitizenState(prev => ({ ...prev, showSimpleEmergency: !prev.showSimpleEmergency })) },
+                        ].map((row) => {
+                          const IconComp = row.icon;
+                          return (
+                            <button
+                              key={row.label}
+                              type="button"
+                              onClick={row.toggle}
+                              className={`flex items-center justify-between px-3 py-1.5 rounded-xl text-xs font-semibold transition-all cursor-pointer ${
+                                row.active
+                                  ? 'bg-emerald-500/10 border border-emerald-500/20 text-emerald-400 hover:bg-emerald-500/20'
+                                  : 'bg-slate-950/50 border border-slate-850 text-slate-400 hover:text-white hover:border-slate-700'
+                              }`}
+                            >
+                              <div className="flex items-center gap-2">
+                                <IconComp className={`w-3.5 h-3.5 ${row.active ? 'text-emerald-400' : 'text-slate-500'}`} />
+                                <span>{row.label}</span>
+                              </div>
+                              <span className={`w-1.5 h-1.5 rounded-full ${row.active ? 'bg-emerald-500' : 'bg-slate-700'}`} />
+                            </button>
+                          );
+                        })}
+                      </div>
+
+                      <div className="text-[9px] font-extrabold text-slate-400 uppercase tracking-wider px-0.5 mb-1.5">
+                        Header Shortcuts &amp; Telemetry Boxes
                       </div>
                       <div className="grid grid-cols-1 gap-1.5">
                         {[
                           { label: 'Status Bar', active: citizenState.showTopBar !== false, icon: Eye, toggle: () => setCitizenState(prev => ({ ...prev, showTopBar: prev.showTopBar === false })) },
-                          { label: 'Emergency Shield Button', active: citizenState.showEmergencyButton !== false, icon: Shield, toggle: () => setCitizenState(prev => ({ ...prev, showEmergencyButton: prev.showEmergencyButton === false })) },
-                          { label: 'User Guide Button', active: citizenState.showGuideButton !== false, icon: HelpCircle, toggle: () => setCitizenState(prev => ({ ...prev, showGuideButton: prev.showGuideButton === false })) },
-                          { label: 'Camouflage Control Box', active: citizenState.showControlBar !== false, icon: Settings, toggle: () => setCitizenState(prev => ({ ...prev, showControlBar: prev.showControlBar === false })) },
-                          { label: 'Telemetry Metrics Box', active: citizenState.showMetricsBar !== false, icon: Activity, toggle: () => setCitizenState(prev => ({ ...prev, showMetricsBar: prev.showMetricsBar === false })) },
+                          { label: 'Emergency Shield Button', active: !!citizenState.showEmergencyButton, icon: Shield, toggle: () => setCitizenState(prev => ({ ...prev, showEmergencyButton: !prev.showEmergencyButton })) },
+                          { label: 'User Guide Button', active: !!citizenState.showGuideButton, icon: HelpCircle, toggle: () => setCitizenState(prev => ({ ...prev, showGuideButton: !prev.showGuideButton })) },
+                          { label: 'AI Privacy Copilot Button', active: !!citizenState.showCopilotButton, icon: Bot, toggle: () => setCitizenState(prev => ({ ...prev, showCopilotButton: !prev.showCopilotButton })) },
+                          { label: 'Camouflage Control Box', active: !!citizenState.showControlBar, icon: Settings, toggle: () => setCitizenState(prev => ({ ...prev, showControlBar: !prev.showControlBar })) },
+                          { label: 'Telemetry Metrics Box', active: !!citizenState.showMetricsBar, icon: Activity, toggle: () => setCitizenState(prev => ({ ...prev, showMetricsBar: !prev.showMetricsBar })) },
+                          { label: 'Privacy Audit Log Sidebar', active: !!citizenState.showAuditLogs, icon: FileText, toggle: () => setCitizenState(prev => ({ ...prev, showAuditLogs: !prev.showAuditLogs })) },
                           { label: 'Speech Alerts (Web Speech)', active: vocalAlertsEnabled, icon: vocalAlertsEnabled ? Volume2 : VolumeX, toggle: () => setVocalAlertsEnabled(!vocalAlertsEnabled) },
                           {
                             label: 'Voice Commands (Web Speech)',
-                            active: citizenState.showVoiceCommandsBar !== false,
+                            active: !!citizenState.showVoiceCommandsBar,
                             icon: Mic,
-                            toggle: () => {
-                              setIsVoiceCommandModalOpen(true);
-                              setCitizenState(prev => ({ ...prev, showVoiceCommandsBar: prev.showVoiceCommandsBar === false }));
-                            }
+                            toggle: () => setCitizenState(prev => ({ ...prev, showVoiceCommandsBar: !prev.showVoiceCommandsBar }))
                           },
                           { label: 'Signal History Panel', active: !!citizenState.showSignalHistory, icon: History, toggle: () => setCitizenState(prev => ({ ...prev, showSignalHistory: !prev.showSignalHistory })) },
                           { label: 'Gemini AI Threat Optimizer', active: !!citizenState.showThreatOptimizer, icon: Sparkles, toggle: () => setCitizenState(prev => ({ ...prev, showThreatOptimizer: !prev.showThreatOptimizer })) },
                           { label: 'Automated Shield Operations Hub', active: !!citizenState.showAutomationHub, icon: Bot, toggle: () => setCitizenState(prev => ({ ...prev, showAutomationHub: !prev.showAutomationHub })) },
                           { label: 'Privacy Impact Score', active: !!citizenState.showPrivacyImpactScore, icon: Award, toggle: () => setCitizenState(prev => ({ ...prev, showPrivacyImpactScore: !prev.showPrivacyImpactScore })) },
-                          { label: 'Battery Status Overview', active: citizenState.showBatteryWidget !== false, icon: Battery, toggle: () => setCitizenState(prev => ({ ...prev, showBatteryWidget: prev.showBatteryWidget === false ? true : false })) },
-                          { label: 'D3 Signal Strength Map', active: citizenState.showSignalMap !== false, icon: Map, toggle: () => setCitizenState(prev => ({ ...prev, showSignalMap: prev.showSignalMap === false ? true : false })) },
+                          { label: 'Battery Status Overview', active: !!citizenState.showBatteryWidget, icon: Battery, toggle: () => setCitizenState(prev => ({ ...prev, showBatteryWidget: !prev.showBatteryWidget })) },
+                          { label: 'D3 Signal Strength Map', active: !!citizenState.showSignalMap, icon: Map, toggle: () => setCitizenState(prev => ({ ...prev, showSignalMap: !prev.showSignalMap })) },
                         ].map((row) => {
                           const IconComp = row.icon;
                           return (
@@ -557,13 +613,135 @@ export const AppNavigationHeader: React.FC<AppNavigationHeaderProps> = ({
             )}
           </div>
 
+          <div className="flex overflow-x-auto sm:flex-wrap items-center gap-2 w-full sm:w-auto pb-1 sm:pb-0">
+            {/* Streamlined Quick Menu Dropdown containing header shortcuts */}
+            <div className={`relative shrink-0 ${isQuickToolsOpen ? 'z-50' : 'z-30'}`}>
+              <button
+                id="header-quick-tools-dropdown-btn"
+                type="button"
+                onClick={() => {
+                  setIsQuickToolsOpen(v => !v);
+                  setIsViewSelectorOpen(false);
+                }}
+                className="min-h-[38px] sm:min-h-0 flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold bg-slate-900/90 hover:bg-slate-900 border border-slate-800 hover:border-emerald-500/40 text-slate-300 hover:text-white transition cursor-pointer whitespace-nowrap"
+                title="Open Quick Tools, Emergency Shield, Guide, Voice & Widget Controls"
+              >
+                <Sliders className="w-3.5 h-3.5 text-emerald-400" />
+                <span>Tools</span>
+                <ChevronDown className={`w-3.5 h-3.5 text-slate-400 transition-transform ${isQuickToolsOpen ? 'rotate-180 text-emerald-400' : ''}`} />
+              </button>
+
+              {isQuickToolsOpen && (
+                <>
+                  <div className="fixed inset-0 z-30" onClick={() => setIsQuickToolsOpen(false)} />
+                  <div className="absolute right-0 mt-2 w-64 max-w-[calc(100vw-1.5rem)] bg-slate-950/98 border border-slate-800 rounded-2xl shadow-2xl z-40 p-2 space-y-1 backdrop-blur-xl">
+                    <div className="px-2.5 py-1.5 text-[10px] font-mono font-bold uppercase tracking-wider text-slate-400 border-b border-slate-900 flex items-center justify-between">
+                      <span>Quick Tools &amp; Shortcuts</span>
+                      <button
+                        type="button"
+                        onClick={() => setIsQuickToolsOpen(false)}
+                        aria-label="Close Quick Tools menu"
+                        className="text-slate-500 hover:text-white cursor-pointer"
+                      >
+                        <X className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
+
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setIsQuickToolsOpen(false);
+                        setShowHelpCenter(true);
+                      }}
+                      className="w-full flex items-center gap-2.5 px-2.5 py-2 rounded-xl text-xs font-semibold text-slate-200 hover:bg-slate-900 hover:text-blue-300 transition text-left cursor-pointer"
+                    >
+                      <HelpCircle className="w-3.5 h-3.5 text-blue-400 shrink-0" />
+                      <span>User Guide &amp; Info</span>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setIsQuickToolsOpen(false);
+                        if (citizenState.emergencyPrivacyActive) onDeactivateEmergencyShield();
+                        else setShowEmergencyConfirm(true);
+                      }}
+                      className={`w-full flex items-center justify-between gap-2 px-2.5 py-2 rounded-xl text-xs font-semibold transition text-left cursor-pointer ${
+                        citizenState.emergencyPrivacyActive
+                          ? 'bg-red-500/15 text-red-300 border border-red-500/30'
+                          : 'text-slate-200 hover:bg-slate-900 hover:text-red-300'
+                      }`}
+                    >
+                      <span className="flex items-center gap-2.5">
+                        <ShieldAlert className="w-3.5 h-3.5 text-red-400 shrink-0" />
+                        <span>{citizenState.emergencyPrivacyActive ? 'Disarm Emergency Shield' : 'Emergency Shield'}</span>
+                      </span>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setIsQuickToolsOpen(false);
+                        setIsVoiceCommandModalOpen(true);
+                      }}
+                      className="w-full flex items-center gap-2.5 px-2.5 py-2 rounded-xl text-xs font-semibold text-slate-200 hover:bg-slate-900 hover:text-emerald-300 transition text-left cursor-pointer"
+                    >
+                      <Mic className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
+                      <span>Voice Commands</span>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setIsQuickToolsOpen(false);
+                        setShowCopilot(!showCopilot);
+                      }}
+                      className="w-full flex items-center gap-2.5 px-2.5 py-2 rounded-xl text-xs font-semibold text-slate-200 hover:bg-slate-900 hover:text-emerald-300 transition text-left cursor-pointer"
+                    >
+                      <Bot className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
+                      <span>AI Privacy Copilot</span>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => setVocalAlertsEnabled(!vocalAlertsEnabled)}
+                      className="w-full flex items-center justify-between gap-2 px-2.5 py-2 rounded-xl text-xs font-semibold text-slate-200 hover:bg-slate-900 transition text-left cursor-pointer"
+                    >
+                      <span className="flex items-center gap-2.5">
+                        {vocalAlertsEnabled ? <Volume2 className="w-3.5 h-3.5 text-emerald-400" /> : <VolumeX className="w-3.5 h-3.5 text-slate-500" />}
+                        <span>Speech Alerts</span>
+                      </span>
+                      <span className={`text-[10px] font-mono ${vocalAlertsEnabled ? 'text-emerald-400' : 'text-slate-500'}`}>
+                        {vocalAlertsEnabled ? 'ON' : 'OFF'}
+                      </span>
+                    </button>
+
+                    <div className="pt-1 border-t border-slate-900">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setIsQuickToolsOpen(false);
+                          setIsCustomizerExpanded(true);
+                          setIsViewSelectorOpen(true);
+                        }}
+                        className="w-full flex items-center justify-between px-2.5 py-2 rounded-xl text-xs font-bold text-emerald-300 bg-emerald-500/10 hover:bg-emerald-500/20 border border-emerald-500/25 transition cursor-pointer"
+                      >
+                        <span>Customize Boxes &amp; Widgets</span>
+                        <span>→</span>
+                      </button>
+                    </div>
+                  </div>
+                </>
+              )}
+            </div>
+
           {citizenState.showGuideButton && (
-            <div className="flex items-center gap-1 bg-slate-900/45 p-1 rounded-xl border border-slate-800/40 shrink-0 w-full sm:w-auto">
+            <div className="flex items-center gap-1 bg-slate-900/45 p-1 rounded-xl border border-slate-800/40 shrink-0">
               <button
                 id="guide-toggle-btn"
                 type="button"
                 onClick={() => setShowHelpCenter(true)}
-                className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition-all bg-blue-500/10 border border-blue-500/20 text-blue-400 hover:bg-blue-500 hover:text-slate-950 hover:border-blue-500 flex-1 justify-center whitespace-nowrap"
+                className="min-h-[38px] sm:min-h-0 flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition-all bg-blue-500/10 border border-blue-500/20 text-blue-400 hover:bg-blue-500 hover:text-slate-950 hover:border-blue-500 justify-center whitespace-nowrap cursor-pointer"
               >
                 <HelpCircle className="w-3.5 h-3.5" />
                 <span>USER GUIDE &amp; INFO</span>
@@ -571,7 +749,7 @@ export const AppNavigationHeader: React.FC<AppNavigationHeaderProps> = ({
               <button
                 type="button"
                 onClick={() => setCitizenState({ ...citizenState, showGuideButton: false })}
-                className="p-1.5 rounded-lg text-slate-400 hover:text-rose-400 transition-colors"
+                className="min-h-[38px] min-w-[32px] sm:min-h-0 sm:min-w-0 p-1.5 rounded-lg text-slate-400 hover:text-rose-400 transition-colors cursor-pointer"
                 title="Hide User Guide button"
               >
                 ✕
@@ -580,7 +758,7 @@ export const AppNavigationHeader: React.FC<AppNavigationHeaderProps> = ({
           )}
 
           {citizenState.showEmergencyButton && (
-            <div className="flex items-center gap-1 bg-slate-900/45 p-1 rounded-xl border border-slate-800/40 shrink-0 w-full sm:w-auto">
+            <div className="flex items-center gap-1 bg-slate-900/45 p-1 rounded-xl border border-slate-800/40 shrink-0">
               <button
                 id="emergency-toggle"
                 type="button"
@@ -588,7 +766,7 @@ export const AppNavigationHeader: React.FC<AppNavigationHeaderProps> = ({
                   if (citizenState.emergencyPrivacyActive) onDeactivateEmergencyShield();
                   else setShowEmergencyConfirm(true);
                 }}
-                className={`flex items-center gap-2 px-3 py-1.5 rounded-lg text-xs font-bold transition-all duration-300 border flex-1 justify-center whitespace-nowrap ${
+                className={`min-h-[38px] sm:min-h-0 flex items-center gap-2 px-3 py-1.5 rounded-lg text-xs font-bold transition-all duration-300 border justify-center whitespace-nowrap cursor-pointer ${
                   citizenState.emergencyPrivacyActive
                     ? 'bg-red-500/20 text-red-400 border-red-500 shadow-[0_0_15px_rgba(239,68,68,0.35)] animate-pulse'
                     : 'bg-slate-950/40 text-slate-400 border-slate-850 hover:text-red-400 hover:border-red-500/50'
@@ -600,7 +778,7 @@ export const AppNavigationHeader: React.FC<AppNavigationHeaderProps> = ({
               <button
                 type="button"
                 onClick={() => setCitizenState({ ...citizenState, showEmergencyButton: false })}
-                className="p-1.5 rounded-lg text-slate-400 hover:text-rose-400 transition-colors"
+                className="min-h-[38px] min-w-[32px] sm:min-h-0 sm:min-w-0 p-1.5 rounded-lg text-slate-400 hover:text-rose-400 transition-colors cursor-pointer"
                 title="Hide Emergency Shield button"
               >
                 ✕
@@ -608,13 +786,13 @@ export const AppNavigationHeader: React.FC<AppNavigationHeaderProps> = ({
             </div>
           )}
 
-          {citizenState.showVoiceCommandsBar !== false && (
-            <div className="flex items-center gap-1 bg-slate-900/45 p-1 rounded-xl border border-slate-800/40 shrink-0 w-full sm:w-auto">
+          {!!citizenState.showVoiceCommandsBar && (
+            <div className="flex items-center gap-1 bg-slate-900/45 p-1 rounded-xl border border-slate-800/40 shrink-0">
               <button
                 id="btn-voice-command-header-trigger"
                 type="button"
                 onClick={() => setIsVoiceCommandModalOpen(true)}
-                className="flex items-center gap-2 px-3 py-1.5 rounded-lg text-xs font-bold font-mono transition-all duration-300 border flex-1 justify-center bg-slate-950/40 text-slate-300 border-slate-850 hover:text-emerald-300 hover:border-emerald-500/50 cursor-pointer whitespace-nowrap"
+                className="min-h-[38px] sm:min-h-0 flex items-center gap-2 px-3 py-1.5 rounded-lg text-xs font-bold font-mono transition-all duration-300 border justify-center bg-slate-950/40 text-slate-300 border-slate-850 hover:text-emerald-300 hover:border-emerald-500/50 cursor-pointer whitespace-nowrap"
                 title="Open Voice Command Engine (Web Speech API): 'BlurBubble emergency' & 'BlurBubble silence'"
               >
                 <Mic className="w-3.5 h-3.5 text-emerald-400" />
@@ -626,7 +804,7 @@ export const AppNavigationHeader: React.FC<AppNavigationHeaderProps> = ({
               <button
                 type="button"
                 onClick={() => setCitizenState({ ...citizenState, showVoiceCommandsBar: false })}
-                className="p-1.5 rounded-lg text-slate-400 hover:text-rose-400 transition-colors"
+                className="min-h-[38px] min-w-[32px] sm:min-h-0 sm:min-w-0 p-1.5 rounded-lg text-slate-400 hover:text-rose-400 transition-colors cursor-pointer"
                 title="Hide Voice Command button"
               >
                 ✕
@@ -635,18 +813,29 @@ export const AppNavigationHeader: React.FC<AppNavigationHeaderProps> = ({
           )}
 
           {citizenState.showCopilotButton && (
-            <button
-              id="ai-copilot-trigger-btn"
-              type="button"
-              onClick={() => setShowCopilot(!showCopilot)}
-              className="flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-mono font-bold bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/40 text-emerald-300 hover:text-white shadow-[0_0_15px_rgba(16,185,129,0.2)] transition cursor-pointer shrink-0 whitespace-nowrap"
-              title="Open Gemini AI Tactical Privacy Copilot Chat"
-            >
-              <Bot className="w-4 h-4 text-emerald-400" />
-              <span>AI COPILOT</span>
-              <span className="text-[9px] px-1.5 py-0.2 rounded bg-emerald-400 text-slate-950 font-black">AI</span>
-            </button>
+            <div className="flex items-center gap-1 bg-slate-900/45 p-1 rounded-xl border border-slate-800/40 shrink-0">
+              <button
+                id="ai-copilot-trigger-btn"
+                type="button"
+                onClick={() => setShowCopilot(!showCopilot)}
+                className="min-h-[38px] sm:min-h-0 flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-mono font-bold bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/40 text-emerald-300 hover:text-white shadow-[0_0_15px_rgba(16,185,129,0.2)] transition cursor-pointer shrink-0 whitespace-nowrap"
+                title="Open Gemini AI Tactical Privacy Copilot Chat"
+              >
+                <Bot className="w-4 h-4 text-emerald-400" />
+                <span>AI COPILOT</span>
+                <span className="text-[9px] px-1.5 py-0.2 rounded bg-emerald-400 text-slate-950 font-black">AI</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setCitizenState({ ...citizenState, showCopilotButton: false })}
+                className="min-h-[38px] min-w-[32px] sm:min-h-0 sm:min-w-0 p-1.5 rounded-lg text-slate-400 hover:text-rose-400 transition-colors cursor-pointer"
+                title="Hide AI Copilot button"
+              >
+                ✕
+              </button>
+            </div>
           )}
+          </div>
         </div>
       </div>
     </header>

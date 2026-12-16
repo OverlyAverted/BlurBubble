@@ -633,9 +633,9 @@ export function GoogleMapsPrivacyRadar({
             
             {/* Simulated Radar Sweep Animation */}
             <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
-              <div className="w-[380px] h-[380px] rounded-full border border-emerald-500/20 relative flex items-center justify-center">
-                <div className="w-[260px] h-[260px] rounded-full border border-emerald-500/30" />
-                <div className="w-[140px] h-[140px] rounded-full border border-emerald-500/40" />
+              <div className="w-[260px] h-[260px] sm:w-[380px] sm:h-[380px] rounded-full border border-emerald-500/20 relative flex items-center justify-center">
+                <div className="w-[180px] h-[180px] sm:w-[260px] sm:h-[260px] rounded-full border border-emerald-500/30" />
+                <div className="w-[100px] h-[100px] sm:w-[140px] sm:h-[140px] rounded-full border border-emerald-500/40" />
                 {/* Rotating Sweep Line */}
                 <motion.div
                   animate={{ rotate: 360 }}

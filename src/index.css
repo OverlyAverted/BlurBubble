@@ -19,6 +19,38 @@ html {
   -moz-osx-font-smoothing: grayscale;
 }
 
+html,
+body {
+  overflow-x: clip;
+  touch-action: manipulation;
+}
+
+button,
+a,
+select,
+input,
+summary,
+[role="button"] {
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
+}
+
+@media (max-width: 767px) {
+  input:not([type="range"]):not([type="checkbox"]):not([type="radio"]),
+  select,
+  textarea {
+    font-size: 16px;
+  }
+}
+
+.pt-safe {
+  padding-top: env(safe-area-inset-top);
+}
+
+.pb-safe {
+  padding-bottom: env(safe-area-inset-bottom);
+}
+
 /* Custom Scrollbar for Sleek Interfaces */
 ::-webkit-scrollbar {
   width: 6px;
@@ -84,15 +116,21 @@ input:focus, select:focus, textarea:focus {
   color: #18181b !important;
 }
 
-/* Header & Footer Panels */
+/* Header, Footer & Mobile Nav Panels */
 .theme-visibility header,
 .theme-visibility footer,
+.theme-visibility nav.mobile-bottom-nav,
 .theme-visibility header .bg-slate-950,
 .theme-visibility .bg-slate-950\/80,
 .theme-visibility .bg-slate-950\/90,
 .theme-visibility .bg-slate-950\/95,
 .theme-visibility .bg-slate-950\/60 {
   background-color: #ffffff !important;
+  border-color: #e4e4e7 !important;
+}
+
+.theme-visibility nav.mobile-bottom-nav {
+  background-color: rgba(255, 255, 255, 0.96) !important;
   border-color: #e4e4e7 !important;
 }
 

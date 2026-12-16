@@ -104,14 +104,14 @@ export const StatusBarTelemetryHud: React.FC<StatusBarTelemetryHudProps> = ({
   } = linkBudget;
 
   return (
-    <div className="bg-slate-950 border-b border-slate-900/60 text-slate-400 text-xs py-2 px-4 font-mono select-none flex items-center justify-between z-50 sticky top-0 bg-slate-950/95 backdrop-blur-md">
-      <div className="flex items-center gap-3">
+    <div className="bg-slate-950/95 border-b border-slate-900/60 text-slate-400 text-xs pt-[max(0.5rem,env(safe-area-inset-top))] pb-2 px-2.5 sm:px-4 font-mono select-none flex items-center justify-between gap-1.5 sm:gap-2 backdrop-blur-md max-w-full overflow-x-clip">
+      <div className="flex items-center gap-1.5 sm:gap-3 min-w-0">
         <LiveStatusClock />
-        <span className="text-slate-700 select-none text-[9px]">•</span>
-        <span className="text-[10px] font-bold text-slate-400 tracking-wider">BlurBubble 5G</span>
+        <span className="text-slate-700 select-none text-[9px] hidden sm:inline">•</span>
+        <span className="hidden sm:inline text-[10px] font-bold text-slate-400 tracking-wider truncate">BlurBubble 5G</span>
       </div>
 
-      <div className="flex items-center gap-3">
+      <div className="flex items-center gap-1.5 sm:gap-3 min-w-0 shrink-0">
         <div
           className="relative select-none"
           onMouseEnter={() => {
@@ -263,8 +263,8 @@ export const StatusBarTelemetryHud: React.FC<StatusBarTelemetryHudProps> = ({
             </div>
 
             {citizenState.isBroadcasting && (
-              <div className="flex items-center gap-1.5 ml-1.5 border-l border-slate-800 pl-1.5">
-                <span className={`text-[8px] font-mono font-extrabold tracking-wider ${
+              <div className="flex items-center gap-1 sm:gap-1.5 ml-1 sm:ml-1.5 border-l border-slate-800 pl-1.5">
+                <span className={`hidden sm:inline text-[8px] font-mono font-extrabold tracking-wider ${
                   integrityTrend === 'RISING'
                     ? 'text-emerald-300 animate-pulse'
                     : integrityTrend === 'DROPPING'
@@ -275,7 +275,7 @@ export const StatusBarTelemetryHud: React.FC<StatusBarTelemetryHudProps> = ({
                 }`}>
                   {integrityTrend}
                 </span>
-                <span className="text-slate-800 text-[8px] select-none font-mono">•</span>
+                <span className="hidden sm:inline text-slate-800 text-[8px] select-none font-mono">•</span>
                 <span className="text-[8px] font-mono font-bold text-emerald-400/90 flex items-center gap-0.5 tabular-nums" title="Broadcasting Time Active">
                   <Clock className="w-2.5 h-2.5 shrink-0 text-emerald-400/60" />
                   <ShieldUptimeTimer isBroadcasting={citizenState.isBroadcasting} startedAt={broadcastStartedAt} />
@@ -310,10 +310,10 @@ export const StatusBarTelemetryHud: React.FC<StatusBarTelemetryHudProps> = ({
                 userSelect: 'none',
                 touchAction: 'manipulation'
               }}
-              className="flex items-center gap-1.5 ml-2 border-l border-slate-800/80 pl-2 cursor-pointer group hover:bg-slate-900/40 p-1 rounded transition-all select-none"
+              className="flex items-center gap-1 sm:gap-1.5 ml-1 sm:ml-2 border-l border-slate-800/80 pl-1.5 sm:pl-2 cursor-pointer group hover:bg-slate-900/40 p-0.5 sm:p-1 rounded transition-all select-none"
               title={citizenState.showWarpGrid ? 'Face Warp Mesh Geometry Overlay is ACTIVE. Click to toggle.' : 'Click to overlay real-time 3D face mesh & perspective geometry on camera blurs'}
             >
-              <div className="relative w-4 h-4 overflow-hidden border border-slate-800/80 rounded bg-slate-950 flex items-center justify-center">
+              <div className="relative w-4 h-4 overflow-hidden border border-slate-800/80 rounded bg-slate-950 flex items-center justify-center shrink-0">
                 <div className="absolute inset-0 flex items-center justify-center" style={{ perspective: '40px' }}>
                   <motion.div
                     animate={{
@@ -339,7 +339,7 @@ export const StatusBarTelemetryHud: React.FC<StatusBarTelemetryHudProps> = ({
                 <div className={`absolute w-1 h-1 rounded-full ${citizenState.showWarpGrid ? 'bg-cyan-400 animate-ping' : 'bg-slate-600'}`} />
               </div>
 
-              <span className={`text-[8px] font-mono font-bold tracking-tight select-none ${
+              <span className={`hidden sm:inline text-[8px] font-mono font-bold tracking-tight select-none ${
                 citizenState.showWarpGrid ? 'text-cyan-400 font-extrabold' : 'text-slate-500 group-hover:text-slate-400'
               }`}>
                 {citizenState.showWarpGrid ? 'WARP ON' : 'WARP OFF'}
@@ -359,7 +359,7 @@ export const StatusBarTelemetryHud: React.FC<StatusBarTelemetryHudProps> = ({
                   e.preventDefault();
                   e.stopPropagation();
                 }}
-                className="absolute right-0 top-full mt-2 w-80 bg-slate-950/98 border border-emerald-500/40 rounded-2xl shadow-[0_0_30px_rgba(16,185,129,0.25)] backdrop-blur-xl p-4 text-slate-200 z-[100] flex flex-col font-sans select-none"
+                className="absolute right-0 top-full mt-2 w-[min(20rem,calc(100vw-1.5rem))] max-h-[80dvh] overflow-y-auto bg-slate-950/98 border border-emerald-500/40 rounded-2xl shadow-[0_0_30px_rgba(16,185,129,0.25)] backdrop-blur-xl p-4 text-slate-200 z-[100] flex flex-col font-sans select-none"
               >
                 <div className="flex items-center justify-between border-b border-slate-800 pb-2.5 mb-3">
                   <div className="flex items-center gap-2">
@@ -592,7 +592,7 @@ export const StatusBarTelemetryHud: React.FC<StatusBarTelemetryHudProps> = ({
                   touchAction: 'manipulation'
                 }}
                 id="statusbar-bubble-indicator-tooltip"
-                className="absolute right-0 top-full mt-2 w-84 sm:w-96 max-w-[calc(100vw-20px)] max-h-[85vh] overflow-y-auto bg-slate-950/98 border border-slate-800/90 rounded-2xl shadow-[0_16px_45px_rgba(0,0,0,0.85),0_0_24px_rgba(16,185,129,0.15)] backdrop-blur-xl p-4 text-slate-200 z-[60] flex flex-col font-sans select-none scrollbar-thin scrollbar-thumb-slate-800 scrollbar-track-slate-950/60"
+                className="absolute right-0 top-full mt-2 w-[min(22rem,calc(100vw-1.5rem))] sm:w-96 max-w-[calc(100vw-1.5rem)] max-h-[85dvh] overflow-y-auto bg-slate-950/98 border border-slate-800/90 rounded-2xl shadow-[0_16px_45px_rgba(0,0,0,0.85),0_0_24px_rgba(16,185,129,0.15)] backdrop-blur-xl p-4 text-slate-200 z-[60] flex flex-col font-sans select-none scrollbar-thin scrollbar-thumb-slate-800 scrollbar-track-slate-950/60"
               >
                 <div className="flex items-center justify-between border-b border-slate-900 pb-2 mb-2.5">
                   <div className="flex items-center gap-1.5">
@@ -1267,7 +1267,7 @@ export const StatusBarTelemetryHud: React.FC<StatusBarTelemetryHudProps> = ({
             animate={{ opacity: 1, scale: 1, x: 0 }}
             exit={{ opacity: 0, scale: 0.85, x: 8 }}
             transition={{ duration: 0.5, ease: [0.16, 1, 0.3, 1] }}
-            className="flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-rose-500/20 text-rose-300 border border-rose-500/60 shadow-[0_0_12px_rgba(244,63,94,0.35)] text-[10px] font-mono font-bold transition-all duration-500 ease-in-out backdrop-blur-md"
+            className="hidden md:flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-rose-500/20 text-rose-300 border border-rose-500/60 shadow-[0_0_12px_rgba(244,63,94,0.35)] text-[10px] font-mono font-bold transition-all duration-500 ease-in-out backdrop-blur-md"
             title={`Geofence Intercept Active: ${citizenState.activeGeofenceZoneName || 'High-Risk Perimeter'} (STRICT BLUR ENGAGED)`}
           >
             <span className="w-1.5 h-1.5 rounded-full bg-rose-500 shrink-0" />
@@ -1277,22 +1277,22 @@ export const StatusBarTelemetryHud: React.FC<StatusBarTelemetryHudProps> = ({
           </motion.div>
         )}
 
-        <div className="flex items-end gap-0.5 h-3.5 pb-0.5 text-emerald-400" title="Full Signal Strength">
+        <div className="hidden xs:flex items-end gap-0.5 h-3.5 pb-0.5 text-emerald-400" title="Full Signal Strength">
           <span className="w-1 h-1.5 bg-emerald-500 rounded-2xs inline-block" />
           <span className="w-1 h-2 bg-emerald-500 rounded-2xs inline-block" />
           <span className="w-1 h-2.5 bg-emerald-500 rounded-2xs inline-block" />
           <span className="w-1 h-3.5 bg-emerald-500 rounded-2xs inline-block" />
         </div>
 
-        <span title="Connected to Secure WiFi Network">
+        <span className="hidden sm:inline" title="Connected to Secure WiFi Network">
           <Wifi className="w-3.5 h-3.5 text-emerald-400" />
         </span>
 
-        <div className="flex items-center gap-1.5 text-[10px] text-slate-300 font-bold tabular-nums" title="Battery Level: 88%">
+        <div className="flex items-center gap-1 sm:gap-1.5 text-[10px] text-slate-300 font-bold tabular-nums" title="Battery Level: 88%">
           <span>88%</span>
-          <div className="relative w-6 h-3.5 border border-slate-700 rounded-sm p-0.5 flex items-center bg-slate-900/50">
+          <div className="relative w-5 sm:w-6 h-3.5 border border-slate-700 rounded-sm p-0.5 flex items-center bg-slate-900/50">
             <div className="h-full bg-emerald-500 rounded-3xs" style={{ width: '88%' }} />
-            <div className="absolute -right-1 top-1 w-0.5 h-1.5 bg-slate-700 rounded-r-3xs" />
+            <div className="hidden sm:block absolute -right-1 top-1 w-0.5 h-1.5 bg-slate-700 rounded-r-3xs" />
           </div>
         </div>
       </div>

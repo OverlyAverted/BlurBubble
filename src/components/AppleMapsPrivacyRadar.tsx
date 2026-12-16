@@ -287,14 +287,14 @@ export function AppleMapsPrivacyRadar({
           <div className="absolute inset-0 flex items-center justify-center pointer-events-none opacity-30">
             <div className="w-full h-px bg-sky-500/50" />
             <div className="absolute w-px h-full bg-sky-500/50" />
-            <div className="w-[300px] h-[300px] rounded-full border border-sky-500/30" />
+            <div className="w-[220px] h-[220px] sm:w-[300px] sm:h-[300px] rounded-full border border-sky-500/30" />
           </div>
 
           {/* Look Around Controls Bar */}
-          <div className="relative z-10 flex items-center justify-between bg-slate-900/90 border border-slate-800 rounded-xl p-3 backdrop-blur">
-            <div className="flex items-center gap-2">
-              <Eye className="w-4 h-4 text-sky-400" />
-              <span className="text-xs font-mono font-bold text-white">
+          <div className="relative z-10 flex flex-wrap items-center justify-between gap-2 bg-slate-900/90 border border-slate-800 rounded-xl p-3 backdrop-blur">
+            <div className="flex items-center gap-2 min-w-0">
+              <Eye className="w-4 h-4 text-sky-400 shrink-0" />
+              <span className="text-xs font-mono font-bold text-white truncate">
                 Apple Look Around 360° Street-Level Privacy Filter
               </span>
             </div>
@@ -302,7 +302,7 @@ export function AppleMapsPrivacyRadar({
             <button
               type="button"
               onClick={() => setIsLookAroundBlurring(!isLookAroundBlurring)}
-              className={`px-3 py-1 rounded-lg text-xs font-mono font-bold transition flex items-center gap-1.5 cursor-pointer ${
+              className={`min-h-[44px] sm:min-h-0 px-3 py-1.5 sm:py-1 rounded-lg text-xs font-mono font-bold transition flex items-center gap-1.5 cursor-pointer shrink-0 ${
                 isLookAroundBlurring 
                   ? 'bg-emerald-500 text-slate-950 border border-emerald-400' 
                   : 'bg-rose-950 border border-rose-500 text-rose-300'

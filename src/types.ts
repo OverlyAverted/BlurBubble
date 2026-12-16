@@ -141,6 +141,12 @@ export interface CitizenState {
   preferredMapProvider?: 'google' | 'apple';
   interfaceMode?: 'simple' | 'tactical';
   activePreset?: 'custom' | 'commuter' | 'cafe' | 'street' | 'ghost' | 'home';
+  showSimplePresets?: boolean;
+  showSimpleMasking?: boolean;
+  showSimpleRadius?: boolean;
+  showSimpleEntities?: boolean;
+  showSimpleBackup?: boolean;
+  showSimpleEmergency?: boolean;
 }
 
 export interface GeofenceZone {

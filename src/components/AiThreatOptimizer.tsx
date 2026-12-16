@@ -214,6 +214,16 @@ export const AiThreatOptimizer: React.FC<AiThreatOptimizerProps> = ({ citizenSta
               </>
             )}
           </button>
+
+          <button
+            type="button"
+            onClick={() => onChange({ ...citizenState, showThreatOptimizer: false })}
+            aria-label="Close AI Threat Optimizer widget"
+            title="Close widget"
+            className="text-slate-400 hover:text-rose-400 transition-colors text-xs font-bold font-mono px-2 py-1.5 rounded-lg bg-slate-950 border border-slate-800 cursor-pointer"
+          >
+            ✕
+          </button>
         </div>
       </div>
 

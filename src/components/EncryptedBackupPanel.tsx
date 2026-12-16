@@ -9,6 +9,7 @@ interface EncryptedBackupPanelProps {
   onRestoreState: (restored: CitizenState) => void;
   onAddLog: (log: any) => void;
   onFeedback: (msg: string) => void;
+  onClose?: () => void;
 }
 
 export default function EncryptedBackupPanel({
@@ -16,6 +17,7 @@ export default function EncryptedBackupPanel({
   onRestoreState,
   onAddLog,
   onFeedback,
+  onClose,
 }: EncryptedBackupPanelProps) {
   const [expanded, setExpanded] = useState(false);
   const [passphrase, setPassphrase] = useState('');
@@ -109,31 +111,45 @@ export default function EncryptedBackupPanel({
 
   return (
     <div className="rounded-2xl bg-slate-900/70 border border-slate-800 overflow-hidden">
-      <button
-        type="button"
-        onClick={() => setExpanded((v) => !v)}
-        aria-expanded={expanded}
-        className="w-full px-5 py-3.5 flex items-center justify-between gap-3 hover:bg-slate-900 transition cursor-pointer text-left"
-      >
-        <div className="flex items-center gap-2.5">
-          <div className="p-1.5 rounded-lg bg-emerald-500/10 border border-emerald-500/25 text-emerald-400">
-            <Lock className="w-4 h-4" />
-          </div>
-          <div>
-            <div className="text-xs font-mono font-bold text-slate-200 uppercase tracking-wider">
-              Encrypted Profile Backup &amp; Restore (AES-256-GCM)
+      <div className="px-4 sm:px-5 py-3.5 flex items-center justify-between gap-2 hover:bg-slate-900 transition">
+        <button
+          type="button"
+          onClick={() => setExpanded((v) => !v)}
+          aria-expanded={expanded}
+          className="flex items-center justify-between gap-3 cursor-pointer text-left min-w-0 flex-1"
+        >
+          <div className="flex items-start sm:items-center gap-2.5 min-w-0 flex-1">
+            <div className="p-1.5 rounded-lg bg-emerald-500/10 border border-emerald-500/25 text-emerald-400 shrink-0">
+              <Lock className="w-4 h-4" />
             </div>
-            <div className="text-[11px] text-slate-400">
-              Move your beacons, schedules &amp; identity privately across devices — zero cloud storage.
+            <div className="min-w-0 flex-1">
+              <div className="text-xs font-mono font-bold text-slate-200 uppercase tracking-wider break-words">
+                Encrypted Profile Backup &amp; Restore (AES-256-GCM)
+              </div>
+              <div className="text-[11px] text-slate-400 break-words leading-snug mt-0.5">
+                Move your beacons, schedules &amp; identity privately across devices — zero cloud storage.
+              </div>
             </div>
           </div>
-        </div>
-        {expanded ? (
-          <ChevronUp className="w-4 h-4 text-slate-400 shrink-0" />
-        ) : (
-          <ChevronDown className="w-4 h-4 text-slate-400 shrink-0" />
+          {expanded ? (
+            <ChevronUp className="w-4 h-4 text-slate-400 shrink-0" />
+          ) : (
+            <ChevronDown className="w-4 h-4 text-slate-400 shrink-0" />
+          )}
+        </button>
+
+        {onClose && (
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="Close Encrypted Backup widget"
+            title="Close widget"
+            className="text-slate-400 hover:text-rose-400 transition-colors text-xs font-bold font-mono px-2 py-1 rounded-lg bg-slate-950/70 border border-slate-800 shrink-0 cursor-pointer"
+          >
+            ✕
+          </button>
         )}
-      </button>
+      </div>
 
       {expanded && (
         <div className="px-5 pb-5 pt-2 border-t border-slate-800/80 space-y-3 bg-slate-950/50">

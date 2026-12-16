@@ -88,7 +88,7 @@ export const QuickActionsAndToasts: React.FC<QuickActionsAndToastsProps> = ({
               }
             }}
             whileDrag={{ scale: 0.98, opacity: 0.8 }}
-            className="fixed top-20 right-4 left-4 sm:left-auto sm:right-8 z-50 max-w-sm w-full max-w-[calc(100vw-2rem)] bg-slate-950/95 border border-slate-800 rounded-2xl shadow-[0_10px_30px_rgba(0,0,0,0.8)] backdrop-blur-xl p-4 overflow-hidden cursor-grab active:cursor-grabbing touch-pan-y select-none"
+            className="fixed top-[calc(4.5rem+env(safe-area-inset-top))] right-4 left-4 sm:left-auto sm:right-8 z-50 max-w-sm w-full max-w-[calc(100vw-2rem)] bg-slate-950/95 border border-slate-800 rounded-2xl shadow-[0_10px_30px_rgba(0,0,0,0.8)] backdrop-blur-xl p-4 overflow-hidden cursor-grab active:cursor-grabbing touch-pan-y select-none"
           >
             <div className={`absolute left-0 top-0 bottom-0 w-1.5 ${
               activeToast.type === 'blocking' ? 'bg-emerald-500' :
@@ -150,7 +150,7 @@ export const QuickActionsAndToasts: React.FC<QuickActionsAndToastsProps> = ({
             initial={{ opacity: 0, y: 40, scale: 0.9 }}
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: 20, scale: 0.9 }}
-            className="fixed bottom-24 right-6 z-50 bg-slate-950/90 border border-slate-800 rounded-2xl p-4 shadow-2xl flex items-center gap-3.5 max-w-xs font-sans text-xs text-slate-300 backdrop-blur"
+            className="fixed bottom-[calc(8.5rem+env(safe-area-inset-bottom))] lg:bottom-24 right-4 sm:right-6 z-50 bg-slate-950/90 border border-slate-800 rounded-2xl p-4 shadow-2xl flex items-center gap-3.5 max-w-[calc(100vw-2rem)] sm:max-w-xs font-sans text-xs text-slate-300 backdrop-blur"
           >
             <div className="relative w-12 h-12 rounded-xl bg-slate-900 border border-slate-800 flex items-center justify-center shrink-0 overflow-hidden">
               <Smartphone className={`w-6 h-6 text-emerald-400 ${buzzing ? 'animate-bounce' : ''}`} />
@@ -171,14 +171,14 @@ export const QuickActionsAndToasts: React.FC<QuickActionsAndToastsProps> = ({
       </AnimatePresence>
 
       {activeView === 'citizen' && citizenTab === 'overview' && (
-        <div className="fixed bottom-6 right-6 z-50 flex flex-col items-end gap-3 font-sans">
+        <div className="fixed bottom-[calc(4.75rem+env(safe-area-inset-bottom))] lg:bottom-6 right-4 sm:right-6 z-50 flex flex-col items-end gap-3 font-sans">
           <AnimatePresence>
             {isQuickActionsOpen && (
               <motion.div
                 initial={{ opacity: 0, scale: 0.95, y: 15 }}
                 animate={{ opacity: 1, scale: 1, y: 0 }}
                 exit={{ opacity: 0, scale: 0.95, y: 15 }}
-                className="bg-slate-950/95 border border-slate-800/80 rounded-2xl p-4 shadow-2xl w-72 backdrop-blur-xl flex flex-col gap-3 glow-emerald text-white"
+                className="bg-slate-950/95 border border-slate-800/80 rounded-2xl p-4 shadow-2xl w-[min(18rem,calc(100vw-2rem))] backdrop-blur-xl flex flex-col gap-3 glow-emerald text-white"
               >
                 <div className="border-b border-slate-900 pb-2 flex items-center justify-between">
                   <span className="text-[10px] font-extrabold uppercase tracking-widest text-emerald-400">Core Quick Actions</span>
@@ -302,14 +302,14 @@ export const QuickActionsAndToasts: React.FC<QuickActionsAndToastsProps> = ({
             id="quick-actions-floating-trigger"
             type="button"
             onClick={() => setIsQuickActionsOpen(!isQuickActionsOpen)}
-            className={`flex items-center gap-2 px-4 py-3 rounded-full font-bold text-xs border shadow-2xl transition-all duration-300 cursor-pointer whitespace-nowrap ${
+            title="Open Quick Actions floating helper menu"
+            className={`min-h-[44px] flex items-center gap-2 px-4 py-3 rounded-full font-bold text-xs border shadow-2xl transition-all duration-300 cursor-pointer whitespace-nowrap ${
               isQuickActionsOpen
                 ? 'bg-emerald-500 text-slate-950 border-emerald-400 scale-105 shadow-emerald-500/20'
                 : citizenState.emergencyPrivacyActive
-                ? 'bg-red-600 hover:bg-red-500 text-white border-red-500 scale-100 hover:scale-105 shadow-red-500/20'
-                : 'bg-slate-900 hover:bg-slate-850 text-white border-slate-800 hover:border-slate-700 scale-100 hover:scale-105 shadow-[0_10px_30px_rgba(0,0,0,0.6)]'
+                  ? 'bg-red-600 hover:bg-red-500 text-white border-red-500 scale-100 hover:scale-105 shadow-red-500/20'
+                  : 'bg-slate-900 hover:bg-slate-850 text-white border-slate-800 hover:border-slate-700 scale-100 hover:scale-105 shadow-[0_10px_30px_rgba(0,0,0,0.6)]'
             }`}
-            title="Open Quick Actions floating helper menu"
           >
             <Sparkles className="w-4 h-4" />
             <span>QUICK ACTIONS</span>
@@ -326,7 +326,7 @@ export const QuickActionsAndToasts: React.FC<QuickActionsAndToastsProps> = ({
             exit={{ opacity: 0 }}
             className="fixed inset-0 z-[100] flex flex-col items-center justify-center bg-slate-950/98 backdrop-blur-2xl p-6 font-sans select-none text-white"
           >
-            <div className="relative w-72 h-72 rounded-full border border-emerald-500/20 flex items-center justify-center">
+            <div className="relative w-64 h-64 sm:w-72 sm:h-72 rounded-full border border-emerald-500/20 flex items-center justify-center">
               <div className="absolute inset-1 rounded-full border border-emerald-500/10" />
               <div className="absolute inset-4 rounded-full border border-emerald-500/5" />
               <div className="absolute w-[2px] h-36 bg-gradient-to-t from-transparent via-emerald-500/30 to-emerald-400 origin-bottom bottom-1/2 left-1/2 animate-[spin_3s_linear_infinite]" />

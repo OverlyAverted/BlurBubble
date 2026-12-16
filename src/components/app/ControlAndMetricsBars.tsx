@@ -50,10 +50,10 @@ export const ControlAndMetricsBars: React.FC<ControlAndMetricsBarsProps> = ({
   return (
     <>
       {citizenState.showControlBar && (
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 mt-4">
+        <div className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 mt-4">
           <div className="rounded-xl border border-slate-800 bg-slate-950 overflow-hidden shadow-2xl backdrop-blur-md">
-            <div className="bg-slate-900 border-b border-slate-850/80 px-4 py-2.5 flex items-center justify-between">
-              <div className="flex items-center gap-2">
+            <div className="bg-slate-900 border-b border-slate-850/80 px-3 sm:px-4 py-2.5 flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2 min-w-0">
                 <div className="flex gap-1.5 shrink-0">
                   <span
                     className="w-2.5 h-2.5 rounded-full bg-rose-500/80 hover:bg-rose-600 transition-colors cursor-pointer"
@@ -63,7 +63,7 @@ export const ControlAndMetricsBars: React.FC<ControlAndMetricsBarsProps> = ({
                   <span className="w-2.5 h-2.5 rounded-full bg-amber-500/80" />
                   <span className="w-2.5 h-2.5 rounded-full bg-emerald-500/80" />
                 </div>
-                <span className="text-[10px] font-extrabold text-slate-400 tracking-wider font-mono uppercase pl-2">
+                <span className="text-[10px] font-extrabold text-slate-400 tracking-wider font-mono uppercase pl-2 truncate">
                   Theme &amp; Camouflage Control
                 </span>
               </div>
@@ -166,10 +166,10 @@ export const ControlAndMetricsBars: React.FC<ControlAndMetricsBarsProps> = ({
       )}
 
       {citizenState.showMetricsBar && (
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 mt-4">
+        <div className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 mt-4">
           <div className="rounded-xl border border-slate-800 bg-slate-950 overflow-hidden shadow-2xl backdrop-blur-md">
-            <div className="bg-slate-900 border-b border-slate-850/80 px-4 py-2.5 flex items-center justify-between">
-              <div className="flex items-center gap-2">
+            <div className="bg-slate-900 border-b border-slate-850/80 px-3 sm:px-4 py-2.5 flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2 min-w-0">
                 <div className="flex gap-1.5 shrink-0">
                   <span
                     className="w-2.5 h-2.5 rounded-full bg-rose-500/80 hover:bg-rose-600 transition-colors cursor-pointer"
@@ -179,26 +179,26 @@ export const ControlAndMetricsBars: React.FC<ControlAndMetricsBarsProps> = ({
                   <span className="w-2.5 h-2.5 rounded-full bg-amber-500/80" />
                   <span className="w-2.5 h-2.5 rounded-full bg-emerald-500/80" />
                 </div>
-                <span className="text-[10px] font-extrabold text-slate-400 tracking-wider font-mono uppercase pl-2">Live Telemetry Metrics</span>
+                <span className="text-[10px] font-extrabold text-slate-400 tracking-wider font-mono uppercase pl-2 truncate">Live Telemetry Metrics</span>
               </div>
               <button
                 type="button"
                 onClick={() => setCitizenState({ ...citizenState, showMetricsBar: false })}
-                className="text-slate-400 hover:text-rose-400 transition-colors text-xs font-bold font-mono px-1.5 py-0.5 rounded bg-slate-950/65 border border-slate-800"
+                className="text-slate-400 hover:text-rose-400 transition-colors text-xs font-bold font-mono px-1.5 py-0.5 rounded bg-slate-950/65 border border-slate-800 shrink-0"
                 title="Close Window"
               >
                 ✕
               </button>
             </div>
-            <div className="p-5 bg-slate-900/30 space-y-4">
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
-                <div id="privacy-impact-score-card" className="bg-gradient-to-br from-slate-950 via-slate-900 to-slate-950 border border-emerald-500/40 p-4 rounded-xl space-y-2 relative overflow-hidden shadow-[0_0_20px_rgba(16,185,129,0.12)] group">
-                  <div className="flex items-center justify-between">
-                    <span className="text-[10px] text-emerald-400 uppercase tracking-widest font-bold flex items-center gap-1 font-mono">
-                      <Award className="w-3.5 h-3.5 text-emerald-400" />
-                      Privacy Impact Score
+            <div className="p-3.5 sm:p-5 bg-slate-900/30 space-y-4">
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3 sm:gap-4">
+                <div id="privacy-impact-score-card" className="min-w-0 bg-gradient-to-br from-slate-950 via-slate-900 to-slate-950 border border-emerald-500/40 p-4 rounded-xl space-y-2 relative overflow-hidden shadow-[0_0_20px_rgba(16,185,129,0.12)] group">
+                  <div className="flex flex-wrap items-center justify-between gap-1.5">
+                    <span className="text-[10px] text-emerald-400 uppercase tracking-wider font-bold flex items-center gap-1 font-mono min-w-0">
+                      <Award className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
+                      <span className="truncate">Privacy Impact Score</span>
                     </span>
-                    <span className={`text-[9px] font-mono font-bold px-1.5 py-0.5 rounded border uppercase ${
+                    <span className={`text-[9px] font-mono font-bold px-1.5 py-0.5 rounded border uppercase shrink-0 ${
                       privacyImpactScore >= 80
                         ? 'bg-emerald-500/15 border-emerald-500/40 text-emerald-300'
                         : privacyImpactScore >= 50
@@ -209,7 +209,7 @@ export const ControlAndMetricsBars: React.FC<ControlAndMetricsBarsProps> = ({
                     </span>
                   </div>
 
-                  <div className="flex items-baseline justify-between gap-2">
+                  <div className="flex flex-wrap items-baseline justify-between gap-2">
                     <div className="flex items-baseline gap-1 tabular-nums">
                       <span className={`text-2xl font-black font-mono tracking-tight ${
                         privacyImpactScore >= 80 ? 'text-emerald-400' : privacyImpactScore >= 50 ? 'text-amber-400' : 'text-rose-400'
@@ -250,34 +250,34 @@ export const ControlAndMetricsBars: React.FC<ControlAndMetricsBarsProps> = ({
                   </div>
                 </div>
 
-                <div className="bg-slate-950/40 border border-slate-850 p-4 rounded-xl space-y-1">
+                <div className="min-w-0 bg-slate-950/40 border border-slate-850 p-4 rounded-xl space-y-1">
                   <span className="text-[10px] text-slate-500 uppercase tracking-widest font-semibold block">Censors Applied (Sim)</span>
-                  <div className="flex items-baseline gap-2 tabular-nums">
+                  <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5 tabular-nums">
                     <span className="text-xl font-bold text-white font-mono">{totalCensored}</span>
                     <span className="text-xs text-slate-400 font-medium">Simulated Events</span>
                   </div>
                 </div>
 
-                <div className="bg-slate-950/40 border border-slate-850 p-4 rounded-xl space-y-1">
+                <div className="min-w-0 bg-slate-950/40 border border-slate-850 p-4 rounded-xl space-y-1">
                   <span className="text-[10px] text-slate-500 uppercase tracking-widest font-semibold block">Discovery Matches</span>
-                  <div className="flex items-baseline gap-2 tabular-nums">
+                  <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5 tabular-nums">
                     <span className="text-xl font-bold text-white font-mono">{totalDiscovered}</span>
                     <span className="text-xs text-slate-400 font-medium">Profiles Shared</span>
                   </div>
                 </div>
 
-                <div className="bg-slate-950/40 border border-slate-850 p-4 rounded-xl space-y-1">
+                <div className="min-w-0 bg-slate-950/40 border border-slate-850 p-4 rounded-xl space-y-1">
                   <span className="text-[10px] text-slate-500 uppercase tracking-widest font-semibold block">RFC-9402 Spec</span>
-                  <div className="flex items-baseline gap-2">
+                  <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
                     <span className="text-xl font-bold text-emerald-400 font-mono">100%</span>
                     <span className="text-xs text-slate-400 font-medium">Wire Compliant</span>
                   </div>
                 </div>
 
-                <div className="bg-slate-950/40 border border-slate-850 p-4 rounded-xl space-y-1">
+                <div className="min-w-0 bg-slate-950/40 border border-slate-850 p-4 rounded-xl space-y-1">
                   <span className="text-[10px] text-slate-500 uppercase tracking-widest font-semibold block">Cryptographic Trust</span>
-                  <div className="flex items-baseline gap-2">
-                    <span className="text-xl font-bold text-blue-400 font-mono">ECDSA P-256</span>
+                  <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
+                    <span className="text-lg xl:text-xl font-bold text-blue-400 font-mono">ECDSA P-256</span>
                     <span className="text-xs text-slate-400 font-medium">Web Crypto ID</span>
                   </div>
                 </div>
@@ -292,10 +292,10 @@ export const ControlAndMetricsBars: React.FC<ControlAndMetricsBarsProps> = ({
                     transition={{ duration: 0.2 }}
                     className="overflow-hidden"
                   >
-                    <div className="pt-3 border-t border-slate-800/80 bg-slate-950/80 p-4 rounded-xl border">
-                      <div className="flex items-center justify-between mb-3">
-                        <div className="flex items-center gap-2">
-                          <Activity className="w-4 h-4 text-emerald-400" />
+                    <div className="pt-3 border-t border-slate-800/80 bg-slate-950/80 p-3.5 sm:p-4 rounded-xl border">
+                      <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
+                        <div className="flex items-center gap-2 min-w-0">
+                          <Activity className="w-4 h-4 text-emerald-400 shrink-0" />
                           <h4 className="text-xs font-mono font-bold text-white uppercase tracking-wider">
                             Real-Time Privacy Impact Score Breakdown
                           </h4>

@@ -879,8 +879,8 @@ export default function PrivacyBeacon({ state, onChange, logs, onClearLogs, acti
       </AnimatePresence>
 
       {/* Control Panel */}
-      <div className={`${(state.showAuditLogs || (state.privacyLevel === 'none' && state.isBroadcasting)) ? 'lg:col-span-7' : 'lg:col-span-12'} space-y-6`}>
-        <div className="bg-slate-900/60 border border-slate-800 rounded-2xl p-6 backdrop-blur-md relative overflow-hidden">
+      <div className={`${(state.showAuditLogs || (state.privacyLevel === 'none' && state.isBroadcasting)) ? 'lg:col-span-7' : 'lg:col-span-12'} min-w-0 space-y-6`}>
+        <div className="bg-slate-900/60 border border-slate-800 rounded-2xl p-3.5 sm:p-6 backdrop-blur-md relative overflow-hidden">
           
 
 
@@ -890,20 +890,20 @@ export default function PrivacyBeacon({ state, onChange, logs, onClearLogs, acti
           {activeTab === "overview" ? (
             /* Streamlined Privacy Shield Bar on Landing Page */
             <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 bg-slate-950/70 p-3.5 rounded-2xl border border-slate-800/80 mb-6 shadow-lg">
-              <div className="flex items-center gap-3">
-                <div className={`p-2.5 rounded-xl border ${state.isBroadcasting ? "bg-emerald-500/10 text-emerald-400 border-emerald-500/30 shadow-[0_0_12px_rgba(16,185,129,0.15)]" : "bg-slate-900 text-slate-500 border-slate-800"}`}>
+              <div className="flex items-start sm:items-center gap-3 min-w-0 w-full sm:w-auto">
+                <div className={`p-2.5 rounded-xl border shrink-0 ${state.isBroadcasting ? "bg-emerald-500/10 text-emerald-400 border-emerald-500/30 shadow-[0_0_12px_rgba(16,185,129,0.15)]" : "bg-slate-900 text-slate-500 border-slate-800"}`}>
                   <Radio className={`w-4 h-4 ${state.isBroadcasting ? "animate-pulse" : ""}`} />
                 </div>
-                <div>
-                  <div className="flex items-center gap-2">
+                <div className="min-w-0 flex-1">
+                  <div className="flex flex-wrap items-center gap-2">
                     <span className="text-xs font-black uppercase tracking-wider text-white">
                       Privacy Shield Controller
                     </span>
-                    <span className={`text-[9px] font-mono font-bold px-2 py-0.5 rounded-full border ${state.isBroadcasting ? "bg-emerald-500/15 text-emerald-400 border-emerald-500/30" : "bg-slate-850 text-slate-400 border-slate-750"}`}>
+                    <span className={`text-[9px] font-mono font-bold px-2 py-0.5 rounded-full border shrink-0 ${state.isBroadcasting ? "bg-emerald-500/15 text-emerald-400 border-emerald-500/30" : "bg-slate-850 text-slate-400 border-slate-750"}`}>
                       {state.isBroadcasting ? "TRANSMITTING" : "STANDBY"}
                     </span>
                   </div>
-                  <div className="flex items-center gap-2 text-[10px] text-slate-400 font-mono mt-0.5">
+                  <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[10px] text-slate-400 font-mono mt-0.5">
                     <span>ID: <span className="text-slate-300">{state.anonymousId?.slice(0, 8) || "0xA8F9"}...</span></span>
                     <span>•</span>
                     <span>Range: <span className="text-emerald-400 font-bold">{state.rangeMeters || 12}m</span></span>
@@ -913,7 +913,7 @@ export default function PrivacyBeacon({ state, onChange, logs, onClearLogs, acti
                 </div>
               </div>
 
-              <div className="flex items-center gap-2 w-full sm:w-auto justify-end">
+              <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto justify-end shrink-0">
                 {/* Customize Dashboard Widgets Toggle */}
                 <button
                   type="button"
@@ -960,21 +960,22 @@ export default function PrivacyBeacon({ state, onChange, logs, onClearLogs, acti
                     setActiveTab("overview");
                     if (externalOnTabChange) externalOnTabChange("overview");
                   }}
-                  className="flex items-center gap-2 px-3 py-1.5 rounded-lg text-xs font-bold bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-400 border border-emerald-500/30 hover:border-emerald-500/50 shadow-[0_0_10px_rgba(16,185,129,0.15)] transition cursor-pointer"
+                  className="flex items-center gap-2 px-3 py-1.5 rounded-lg text-xs font-bold bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-400 border border-emerald-500/30 hover:border-emerald-500/50 shadow-[0_0_10px_rgba(16,185,129,0.15)] transition cursor-pointer shrink-0"
                 >
                   <ArrowLeft className="w-3.5 h-3.5" />
                   <span>← Back to Privacy Shield</span>
                 </button>
 
-                <div className="flex items-center gap-2 text-xs font-mono text-slate-400">
-                  <span className="text-[10px] text-slate-500 uppercase font-bold">Active Module:</span>
-                  <span className="text-white font-bold bg-slate-900 px-2 py-0.5 rounded border border-slate-800 flex items-center gap-1.5">
-                    {ALL_PRIVACY_MODULES.find(m => m.id === activeTab)?.icon} {ALL_PRIVACY_MODULES.find(m => m.id === activeTab)?.label || activeTab}
+                <div className="flex flex-wrap items-center gap-2 text-xs font-mono text-slate-400 min-w-0 max-w-full">
+                  <span className="text-[10px] text-slate-500 uppercase font-bold shrink-0">Active Module:</span>
+                  <span className="text-white font-bold bg-slate-900 px-2 py-0.5 rounded border border-slate-800 flex items-center gap-1.5 min-w-0 max-w-full">
+                    <span className="shrink-0">{ALL_PRIVACY_MODULES.find(m => m.id === activeTab)?.icon}</span>
+                    <span className="truncate">{ALL_PRIVACY_MODULES.find(m => m.id === activeTab)?.label || activeTab}</span>
                   </span>
                   <button
                     type="button"
                     onClick={() => setIsToolsMenuOpen(true)}
-                    className="text-[10px] font-bold text-emerald-400 hover:underline cursor-pointer ml-1"
+                    className="text-[10px] font-bold text-emerald-400 hover:underline cursor-pointer ml-1 shrink-0"
                   >
                     (All Menus)
                   </button>
@@ -982,7 +983,7 @@ export default function PrivacyBeacon({ state, onChange, logs, onClearLogs, acti
               </div>
 
               {/* Category Selection Tabs */}
-              <div className="grid grid-cols-4 gap-2 bg-slate-950 p-1 rounded-xl border border-slate-800">
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 bg-slate-950 p-1 rounded-xl border border-slate-800">
                 {[
                   { id: "compliance", label: "Safe & Legal Rules", icon: "🎬" },
                   { id: "rules", label: "When to Block", icon: "⚖️" },
@@ -1005,14 +1006,14 @@ export default function PrivacyBeacon({ state, onChange, logs, onClearLogs, acti
                         };
                         setActiveTab(firstTabMap[cat.id] as any);
                       }}
-                      className={`flex items-center justify-center gap-2 py-2 rounded-lg text-xs font-bold transition-all border cursor-pointer ${
+                      className={`min-h-[44px] flex items-center justify-center gap-1.5 sm:gap-2 px-2 py-2 rounded-lg text-[11px] sm:text-xs font-bold transition-all border cursor-pointer ${
                         isActive
                           ? "bg-slate-900 border-slate-700 text-white shadow-sm"
                           : "bg-transparent border-transparent text-slate-400 hover:text-white hover:bg-slate-900/50"
                       }`}
                     >
-                      <span className="text-sm select-none">{cat.icon}</span>
-                      <span className="hidden sm:inline">{cat.label}</span>
+                      <span className="text-sm select-none shrink-0">{cat.icon}</span>
+                      <span className="truncate">{cat.label}</span>
                     </button>
                   );
                 })}
@@ -1030,7 +1031,7 @@ export default function PrivacyBeacon({ state, onChange, logs, onClearLogs, acti
                       QUICK CATEGORIES
                     </span>
                   </div>
-                  <div className="grid grid-cols-5 gap-1.5">
+                  <div className="flex overflow-x-auto sm:grid sm:grid-cols-5 gap-1.5 pb-1 sm:pb-0">
                     {[
                       { id: "all", label: "All Controls", icon: <Layers className="w-3.5 h-3.5" />, desc: "9 items" },
                       { id: "signal", label: "Signal & WiFi", icon: <Radio className="w-3.5 h-3.5" />, desc: "3 items" },
@@ -1048,7 +1049,7 @@ export default function PrivacyBeacon({ state, onChange, logs, onClearLogs, acti
                             setDefenseSubCategory(sub.id as any);
                             playLocalSoundTest("tactical_click", 50);
                           }}
-                          className={`flex flex-col items-center justify-center p-2 rounded-lg border text-center transition-all cursor-pointer ${
+                          className={`shrink-0 min-w-[112px] sm:min-w-0 min-h-[44px] flex flex-col items-center justify-center p-2 rounded-lg border text-center transition-all cursor-pointer ${
                             isActive
                               ? "bg-emerald-500/10 border-emerald-500/40 text-emerald-400 shadow-[0_0_10px_rgba(16,185,129,0.1)]"
                               : "bg-slate-900/30 border-slate-850 text-slate-400 hover:text-slate-200 hover:bg-slate-900/60 hover:border-slate-800"
@@ -1121,14 +1122,14 @@ export default function PrivacyBeacon({ state, onChange, logs, onClearLogs, acti
           )}
           {/* Quick Context-Aware Helper Tip */}
           {showContextHelp && (
-            <div className="flex items-start justify-between gap-3.5 p-4 bg-emerald-950/10 border border-emerald-500/20 rounded-xl relative shadow-md shadow-emerald-950/5">
-              <div className="flex items-start gap-3">
+            <div className="flex items-start justify-between gap-3 p-3.5 sm:p-4 bg-emerald-950/10 border border-emerald-500/20 rounded-xl relative shadow-md shadow-emerald-950/5">
+              <div className="flex items-start gap-3 min-w-0 flex-1">
                 <div className="p-1.5 bg-emerald-500/10 text-emerald-400 rounded-lg shrink-0 mt-0.5">
                   <HelpCircle className="w-4 h-4 animate-pulse" />
                 </div>
-                <div className="space-y-0.5">
+                <div className="space-y-0.5 min-w-0 flex-1">
                   <span className="text-[10px] font-extrabold uppercase tracking-widest text-emerald-400 font-sans block">Smart Assistant Tip</span>
-                  <p className="text-xs text-slate-300 leading-relaxed pr-6">
+                  <p className="text-xs text-slate-300 leading-relaxed pr-1 sm:pr-6 break-words">
                                         {activeTab === 'targeted' && "Configure targeted sound cancellation, biometric audio watermarking, and next-gen companion wearables."}
                     {activeTab === 'audio_shield' && "Replicate visual shield rules in the acoustic domain: toggle watermarking, mic saturation, and vocal scrambling per profile or device."}
                     {activeTab === 'settings' && "Configure haptic pocket pulses, audible alarm chirps, and dynamic push notifications."}
