@@ -99,11 +99,11 @@ This learning project utilizes a modern, highly optimized full-stack developer a
 *   **Frontend Library**: React 19 with `React.lazy()` route/modal code splitting and isolated memoized timers (`LiveStatusClock`, `ShieldUptimeTimer`)
 *   **Styling**: Tailwind CSS v4 with `@custom-variant dark`, custom design tokens (`--color-slate-750`), and semantic `.theme-visibility` light-mode rules
 *   **Animations & State Transitions**: Framer Motion (`motion/react`) simulating physical hardware switches and alert ripples
-*   **PWA & Offline Support**: `vite-plugin-pwa` + Workbox (`sw.js`) precaching, Web App Manifest (`/manifest.webmanifest`), and `usePWAInstall` install flow
-*   **DSP & Crypto Engine**: Web Audio API synthesis + Web Crypto (`SubtleCrypto`) ECDSA P-256 digital signatures with live verification
+*   **PWA & Offline Support**: `vite-plugin-pwa` + Workbox (`sw.js`) initial precache trimmed to ~3.95 MiB (heavy PDF/chart/map chunks cached on demand via `CacheFirst`), Web App Manifest (`/manifest.webmanifest`), and `usePWAInstall` install flow
+*   **DSP & Crypto Engine**: Web Audio API synthesis + Web Crypto (`SubtleCrypto`) ECDSA P-256 digital signatures with live verification + 100% on-device vision redaction (zero external CDN ML downloads)
 *   **Optional AI Backend Proxy**: Express (`server.ts`) + `@google/genai` (`gemini-4-hydrogen`) server-side proxy with per-IP rate limiting and strict payload validation
 *   **Icons**: Exclusively imported from `lucide-react`
-*   **Build, Splitting & Automated Tests**: Vite & ESBuild with vendor/route code splitting, `tsx --test` automated TypeScript test suite (36 tests across 10 suites), and zero-latency preview refreshes
+*   **Build, Splitting & Automated Tests**: Vite & ESBuild with vendor/route code splitting, modularized React UI panels & hooks, `tsx --test` automated TypeScript & SSR UI test suite (42 tests across 11 suites), and zero-latency preview refreshes
 
 ---
 
@@ -150,7 +150,7 @@ We welcome open-source contributions, patent feedback, and physical hardware fla
    ```bash
    npm run dev
    ```
-4. **Run the automated cryptographic, wire-protocol & rules test suite (36 tests)**:
+4. **Run the automated cryptographic, wire-protocol, rules & SSR UI test suite (42 tests)**:
    ```bash
    npm test
    ```

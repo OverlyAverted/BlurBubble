@@ -68,12 +68,32 @@ export default defineConfig(() => {
           ]
         },
         workbox: {
-          maximumFileSizeToCacheInBytes: 5 * 1024 * 1024,
+          maximumFileSizeToCacheInBytes: 2 * 1024 * 1024,
           globPatterns: ['**/*.{js,css,html,ico,png,svg,woff2}'],
+          globIgnores: [
+            '**/*jspdf*',
+            '**/*html2canvas*',
+            '**/*purify*',
+            '**/*vendor-charts*',
+            '**/*vendor-maps*'
+          ],
           runtimeCaching: [
             {
               urlPattern: ({ url }) => url.pathname.startsWith('/api/'),
               handler: 'NetworkOnly'
+            },
+            {
+              urlPattern: ({ url }) =>
+                url.pathname.startsWith('/assets/') &&
+                /(jspdf|html2canvas|purify|vendor-charts|vendor-maps)/.test(url.pathname),
+              handler: 'CacheFirst',
+              options: {
+                cacheName: 'lazy-heavy-assets',
+                expiration: {
+                  maxEntries: 20,
+                  maxAgeSeconds: 30 * 24 * 60 * 60
+                }
+              }
             }
           ]
         },

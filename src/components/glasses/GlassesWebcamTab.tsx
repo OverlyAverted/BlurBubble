@@ -1070,7 +1070,7 @@ export const GlassesWebcamInspector: React.FC<GlassesWebcamInspectorProps> = ({
           </button>
         </div>
         <p className="text-[10px] text-slate-500 leading-normal">
-          Loads <strong>TensorFlow.js BlazeFace</strong> neural inference in your browser to localize facial features.
+          Runs <strong>100% offline local vision</strong> (Shape Detection + integral chrominance/silhouette tracking) with zero external CDN downloads.
         </p>
         {edgeAiModelError && (
           <div className="text-[9px] font-mono text-rose-400 leading-tight bg-rose-950/20 p-1.5 rounded border border-rose-900/50">⚠️ {edgeAiModelError}</div>
@@ -1078,7 +1078,7 @@ export const GlassesWebcamInspector: React.FC<GlassesWebcamInspectorProps> = ({
         {edgeAiModel && useEdgeAiModel && (
           <div className="text-[9px] font-mono text-emerald-400 leading-tight flex items-center gap-1.5 bg-emerald-950/20 p-1.5 rounded border border-emerald-900/50">
             <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-ping" />
-            <span>ACTIVE: 132k Neural Params (0.4ms)</span>
+            <span>ACTIVE: 100% Offline Local Tracker</span>
           </div>
         )}
       </div>
