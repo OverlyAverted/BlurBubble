@@ -345,14 +345,15 @@ export default function AudioLab({ citizenState, addLog, isActive }: AudioLabPro
     setRecordingDuration(0);
 
     // Dynamic timer
+    let elapsed = 0;
     timerIntervalRef.current = setInterval(() => {
-      setRecordingDuration(prev => {
-        if (prev >= 10) {
-          stopRecording();
-          return 10;
-        }
-        return prev + 1;
-      });
+      elapsed += 1;
+      if (elapsed >= 10) {
+        setRecordingDuration(10);
+        stopRecording();
+      } else {
+        setRecordingDuration(elapsed);
+      }
     }, 1000);
 
     if (inputMode === 'mic' && typeof navigator !== 'undefined' && navigator.mediaDevices?.getUserMedia) {

@@ -178,7 +178,7 @@ export const QuickActionsAndToasts: React.FC<QuickActionsAndToastsProps> = ({
                 initial={{ opacity: 0, scale: 0.95, y: 15 }}
                 animate={{ opacity: 1, scale: 1, y: 0 }}
                 exit={{ opacity: 0, scale: 0.95, y: 15 }}
-                className="bg-slate-950/95 border border-slate-800/80 rounded-2xl p-4 shadow-2xl w-[min(18rem,calc(100vw-2rem))] backdrop-blur-xl flex flex-col gap-3 glow-emerald text-white"
+                className="bg-slate-950/95 border border-slate-800/80 rounded-2xl p-4 shadow-2xl w-[min(18rem,calc(100vw-2rem))] max-h-[calc(100dvh-7rem)] overflow-y-auto backdrop-blur-xl flex flex-col gap-3 glow-emerald text-white"
               >
                 <div className="border-b border-slate-900 pb-2 flex items-center justify-between">
                   <span className="text-[10px] font-extrabold uppercase tracking-widest text-emerald-400">Core Quick Actions</span>

@@ -159,7 +159,3 @@ class HapticManager {
 }
 
 export const haptics = new HapticManager();
-
-export function triggerHaptic(type: HapticType | number | number[] = 'light') {
-  haptics.trigger(type);
-}

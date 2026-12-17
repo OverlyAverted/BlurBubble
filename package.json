@@ -1,7 +1,8 @@
 {
-  "name": "react-example",
+  "name": "blurbubble",
   "private": true,
-  "version": "0.0.0",
+  "version": "2.4.0",
+  "description": "Offline-first bystander privacy shield, live face/body redactor, ECDSA P-256 verifiable passports, and RFC-9402 BLE/USB safe-zone beacons.",
   "type": "module",
   "scripts": {
     "dev": "tsx server.ts",

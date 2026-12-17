@@ -29,16 +29,17 @@ import {
   PrivacyModuleEntry,
 } from '../data/privacyBeaconMocks';
 import { BeaconOverviewTab } from './beacon/BeaconOverviewTab';
-import { BeaconSettingsTab } from './beacon/BeaconSettingsTab';
-import { BeaconSignalTab } from './beacon/BeaconSignalTab';
-import { BeaconHierarchyAndPerimeterTabs } from './beacon/BeaconHierarchyAndPerimeterTabs';
-import { BeaconLegalAndComplianceTabs } from './beacon/BeaconLegalAndComplianceTabs';
-import { BeaconConnectivityAndLockTabs } from './beacon/BeaconConnectivityAndLockTabs';
 import { PrivacyAuditSidebar } from './beacon/PrivacyAuditSidebar';
-import { PrivacyToolsDirectoryModal } from './beacon/PrivacyToolsDirectoryModal';
-import { BeaconAudioTabs } from './beacon/BeaconAudioTabs';
-import { BeaconIdentityAndScrubTabs } from './beacon/BeaconIdentityAndScrubTabs';
+import type { AudioTakedownItem } from './beacon/BeaconAudioTabs';
 
+const BeaconSettingsTab = lazy(() => import('./beacon/BeaconSettingsTab').then(m => ({ default: m.BeaconSettingsTab })));
+const BeaconSignalTab = lazy(() => import('./beacon/BeaconSignalTab').then(m => ({ default: m.BeaconSignalTab })));
+const BeaconHierarchyAndPerimeterTabs = lazy(() => import('./beacon/BeaconHierarchyAndPerimeterTabs').then(m => ({ default: m.BeaconHierarchyAndPerimeterTabs })));
+const BeaconLegalAndComplianceTabs = lazy(() => import('./beacon/BeaconLegalAndComplianceTabs').then(m => ({ default: m.BeaconLegalAndComplianceTabs })));
+const BeaconConnectivityAndLockTabs = lazy(() => import('./beacon/BeaconConnectivityAndLockTabs').then(m => ({ default: m.BeaconConnectivityAndLockTabs })));
+const PrivacyToolsDirectoryModal = lazy(() => import('./beacon/PrivacyToolsDirectoryModal').then(m => ({ default: m.PrivacyToolsDirectoryModal })));
+const BeaconAudioTabs = lazy(() => import('./beacon/BeaconAudioTabs').then(m => ({ default: m.BeaconAudioTabs })));
+const BeaconIdentityAndScrubTabs = lazy(() => import('./beacon/BeaconIdentityAndScrubTabs').then(m => ({ default: m.BeaconIdentityAndScrubTabs })));
 const GoogleMapsPrivacyRadar = lazy(() => import('./GoogleMapsPrivacyRadar'));
 const AppleMapsPrivacyRadar = lazy(() => import('./AppleMapsPrivacyRadar'));
 import { signStructuredAuditDocument } from '../lib/identityKeyStore';
@@ -1194,6 +1195,7 @@ export default function PrivacyBeacon({ state, onChange, logs, onClearLogs, acti
             />
           )}
 
+          <Suspense fallback={<div className="h-64 rounded-xl bg-slate-900/60 border border-slate-800 animate-pulse" />}>
           {(activeTab === 'targeted' || activeTab === 'audio_shield' || activeTab === 'audio_scrub' || activeTab === 'audio_map') && (
             <BeaconAudioTabs
               activeTab={activeTab}
@@ -1249,18 +1251,14 @@ export default function PrivacyBeacon({ state, onChange, logs, onClearLogs, acti
           {/* Tab: Google Maps Privacy Radar */}
           {(activeTab as string) === 'google_maps_radar' && (
             <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} className="space-y-6">
-              <Suspense fallback={<div className="h-80 rounded-xl bg-slate-900/60 border border-slate-800 animate-pulse" />}>
-                <GoogleMapsPrivacyRadar citizenState={state} onChange={onChange} addLog={onAddLog} onTriggerAlert={onTriggerAlert} />
-              </Suspense>
+              <GoogleMapsPrivacyRadar citizenState={state} onChange={onChange} addLog={onAddLog} onTriggerAlert={onTriggerAlert} />
             </motion.div>
           )}
 
           {/* Tab: Apple Maps Privacy Shield */}
           {(activeTab as string) === 'apple_maps_radar' && (
             <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} className="space-y-6">
-              <Suspense fallback={<div className="h-80 rounded-xl bg-slate-900/60 border border-slate-800 animate-pulse" />}>
-                <AppleMapsPrivacyRadar citizenState={state} onChange={onChange} addLog={onAddLog} onTriggerAlert={onTriggerAlert} />
-              </Suspense>
+              <AppleMapsPrivacyRadar citizenState={state} onChange={onChange} addLog={onAddLog} onTriggerAlert={onTriggerAlert} />
             </motion.div>
           )}
 
@@ -1280,8 +1278,6 @@ export default function PrivacyBeacon({ state, onChange, logs, onClearLogs, acti
               playLocalSoundTest={playLocalSoundTest}
             />
           )}
-
-
 
           {(activeTab === 'perimeter' || activeTab === 'hierarchy') && (
             <BeaconHierarchyAndPerimeterTabs
@@ -1315,8 +1311,7 @@ export default function PrivacyBeacon({ state, onChange, logs, onClearLogs, acti
               playLocalSoundTest={playLocalSoundTest}
             />
           )}
-
-
+          </Suspense>
 
         </div>
       </div>
@@ -1429,17 +1424,21 @@ export default function PrivacyBeacon({ state, onChange, logs, onClearLogs, acti
       </AnimatePresence>
 
       {/* Full Tools & Features Directory Modal */}
-      <PrivacyToolsDirectoryModal
-        isOpen={isToolsMenuOpen}
-        onClose={() => setIsToolsMenuOpen(false)}
-        modules={state.showSimulatorLab ? ALL_PRIVACY_MODULES : ALL_PRIVACY_MODULES.filter((m) => m.tier === 'real')}
-        activeTab={activeTab}
-        onSelectTab={(tabId) => {
-          setActiveTab(tabId as any);
-          if (externalOnTabChange) externalOnTabChange(tabId as any);
-          playLocalSoundTest('tactical_click', 50);
-        }}
-      />
+      {isToolsMenuOpen && (
+        <Suspense fallback={null}>
+          <PrivacyToolsDirectoryModal
+            isOpen={isToolsMenuOpen}
+            onClose={() => setIsToolsMenuOpen(false)}
+            modules={state.showSimulatorLab ? ALL_PRIVACY_MODULES : ALL_PRIVACY_MODULES.filter((m) => m.tier === 'real')}
+            activeTab={activeTab}
+            onSelectTab={(tabId) => {
+              setActiveTab(tabId as any);
+              if (externalOnTabChange) externalOnTabChange(tabId as any);
+              playLocalSoundTest('tactical_click', 50);
+            }}
+          />
+        </Suspense>
+      )}
 
     </div>
   );

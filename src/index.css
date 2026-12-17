@@ -122,8 +122,10 @@ input:focus, select:focus, textarea:focus {
 .theme-visibility nav.mobile-bottom-nav,
 .theme-visibility header .bg-slate-950,
 .theme-visibility .bg-slate-950\/80,
+.theme-visibility .bg-slate-950\/85,
 .theme-visibility .bg-slate-950\/90,
 .theme-visibility .bg-slate-950\/95,
+.theme-visibility .bg-slate-950\/98,
 .theme-visibility .bg-slate-950\/60 {
   background-color: #ffffff !important;
   border-color: #e4e4e7 !important;
@@ -135,7 +137,9 @@ input:focus, select:focus, textarea:focus {
 }
 
 /* Camouflage toolbar background override */
-.theme-visibility .bg-slate-900\/60 {
+.theme-visibility .bg-slate-900\/60,
+.theme-visibility .bg-slate-900\/70,
+.theme-visibility .bg-slate-900\/90 {
   background-color: #f4f4f5 !important;
   border-color: #e4e4e7 !important;
 }
@@ -146,6 +150,7 @@ input:focus, select:focus, textarea:focus {
 .theme-visibility .bg-slate-900\/80,
 .theme-visibility .bg-slate-900\/20,
 .theme-visibility .bg-slate-950,
+.theme-visibility .bg-slate-950\/50,
 .theme-visibility .bg-slate-950\/40,
 .theme-visibility .bg-slate-950\/20,
 .theme-visibility .bg-slate-950\/70 {
@@ -237,8 +242,13 @@ input:focus, select:focus, textarea:focus {
   color: #065f46 !important;
   border-color: #a7f3d0 !important;
 }
-.theme-visibility .text-emerald-400 {
+.theme-visibility .text-emerald-400,
+.theme-visibility .text-emerald-300 {
   color: #047857 !important;
+}
+.theme-visibility .text-cyan-400,
+.theme-visibility .text-cyan-300 {
+  color: #0e7490 !important;
 }
 .theme-visibility .bg-emerald-500\/10 {
   background-color: #ecfdf5 !important;
@@ -260,7 +270,8 @@ input:focus, select:focus, textarea:focus {
   color: #1e40af !important;
   border-color: #bfdbfe !important;
 }
-.theme-visibility .text-blue-400 {
+.theme-visibility .text-blue-400,
+.theme-visibility .text-blue-300 {
   color: #1d4ed8 !important;
 }
 
@@ -281,7 +292,10 @@ input:focus, select:focus, textarea:focus {
   color: #991b1b !important;
   border-color: #fca5a5 !important;
 }
-.theme-visibility .text-red-400 {
+.theme-visibility .text-red-400,
+.theme-visibility .text-red-300,
+.theme-visibility .text-rose-400,
+.theme-visibility .text-rose-300 {
   color: #b91c1c !important;
 }
 
@@ -291,7 +305,9 @@ input:focus, select:focus, textarea:focus {
   color: #92400e !important;
   border-color: #fde68a !important;
 }
-.theme-visibility .text-amber-400 {
+.theme-visibility .text-amber-400,
+.theme-visibility .text-amber-300,
+.theme-visibility .text-amber-200 {
   color: #b45309 !important;
 }
 
@@ -322,7 +338,8 @@ input:focus, select:focus, textarea:focus {
 
 /* Glasses viewfinder HUD canvas styling overrides for contrast */
 .theme-visibility .bg-slate-950\/90,
-.theme-visibility .bg-slate-950\/95 {
+.theme-visibility .bg-slate-950\/95,
+.theme-visibility .bg-slate-950\/98 {
   background-color: #ffffff !important;
   color: #18181b !important;
   box-shadow: 0 10px 25px -5px rgba(0,0,0,0.1), 0 8px 10px -6px rgba(0,0,0,0.1) !important;

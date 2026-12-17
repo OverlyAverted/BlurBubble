@@ -1,4 +1,4 @@
-import React, { useState, lazy, Suspense } from 'react';
+import React, { useState, useEffect, useRef, lazy, Suspense } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import {
   Shield,
@@ -32,7 +32,7 @@ import {
   Camera,
 } from 'lucide-react';
 import { CitizenState, PrivacyLevel, RegisteredEntity } from '../types';
-import EncryptedBackupPanel from './EncryptedBackupPanel';
+const EncryptedBackupPanel = lazy(() => import('./EncryptedBackupPanel'));
 const PrivacyPassportModal = lazy(() => import('./PrivacyPassportModal'));
 
 interface SimpleCitizenShieldProps {
@@ -195,6 +195,28 @@ export default function SimpleCitizenShield({
   const [activeDropdown, setActiveDropdown] = useState<
     'none' | 'preset' | 'masking' | 'radius' | 'devices' | 'widgets' | 'actions'
   >('none');
+  const topControlsRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (activeDropdown === 'none') return;
+    const handlePointerDown = (event: MouseEvent | TouchEvent) => {
+      const target = event.target as Node | null;
+      if (topControlsRef.current && target && !topControlsRef.current.contains(target)) {
+        setActiveDropdown('none');
+      }
+    };
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setActiveDropdown('none');
+    };
+    document.addEventListener('mousedown', handlePointerDown);
+    document.addEventListener('touchstart', handlePointerDown);
+    document.addEventListener('keydown', handleKeyDown);
+    return () => {
+      document.removeEventListener('mousedown', handlePointerDown);
+      document.removeEventListener('touchstart', handlePointerDown);
+      document.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [activeDropdown]);
 
   const [showQuickStart, setShowQuickStart] = useState<boolean>(() => {
     try {
@@ -529,7 +551,7 @@ export default function SimpleCitizenShield({
           )}
         </div>
 
-        <div className="flex flex-wrap items-center justify-between lg:justify-end gap-2 w-full lg:w-auto px-0.5">
+        <div ref={topControlsRef} className="flex flex-wrap items-center justify-between lg:justify-end gap-2 w-full lg:w-auto px-0.5">
           {/* Widgets Visibility Dropdown */}
           <div className="relative">
             <button
@@ -551,7 +573,7 @@ export default function SimpleCitizenShield({
             </button>
 
             {activeDropdown === 'widgets' && (
-              <div className="absolute left-0 sm:left-auto sm:right-0 mt-2 w-72 max-w-[calc(100vw-2rem)] bg-slate-950/98 border border-slate-800 rounded-2xl shadow-2xl z-40 p-3 space-y-2.5 backdrop-blur-xl">
+              <div className="absolute left-0 lg:left-auto lg:right-0 mt-2 w-72 max-w-[calc(100vw-2rem)] max-h-[min(420px,calc(100dvh-10rem))] overflow-y-auto bg-slate-950 border border-slate-700/90 rounded-2xl shadow-[0_24px_50px_rgba(0,0,0,0.85)] z-50 p-3 space-y-2.5">
                 <div className="flex items-center justify-between border-b border-slate-900 pb-2">
                   <span className="text-[10px] font-mono font-extrabold uppercase tracking-wider text-slate-400">
                     Home Screen Widgets
@@ -692,7 +714,7 @@ export default function SimpleCitizenShield({
             </button>
 
             {activeDropdown === 'actions' && (
-              <div className="absolute right-0 mt-2 w-64 max-w-[calc(100vw-2rem)] bg-slate-950/98 border border-slate-800 rounded-2xl shadow-2xl z-40 p-2 space-y-1 backdrop-blur-xl">
+              <div className="absolute right-0 mt-2 w-64 max-w-[calc(100vw-2rem)] max-h-[min(420px,calc(100dvh-10rem))] overflow-y-auto bg-slate-950 border border-slate-700/90 rounded-2xl shadow-[0_24px_50px_rgba(0,0,0,0.85)] z-50 p-2 space-y-1">
                 <div className="px-2.5 py-1.5 text-[10px] font-mono font-bold uppercase tracking-wider text-slate-400 border-b border-slate-900 flex items-center justify-between">
                   <span>Quick Tools &amp; Kits</span>
                   <button
@@ -1644,13 +1666,15 @@ export default function SimpleCitizenShield({
       )}
 
       {state.showSimpleBackup && (
-        <EncryptedBackupPanel
-          state={state}
-          onRestoreState={onChange}
-          onAddLog={onAddLog}
-          onFeedback={triggerFeedback}
-          onClose={() => closeWidget('showSimpleBackup', 'Encrypted Backup Vault')}
-        />
+        <Suspense fallback={<div className="h-32 rounded-2xl bg-slate-900/60 border border-slate-800 animate-pulse" />}>
+          <EncryptedBackupPanel
+            state={state}
+            onRestoreState={onChange}
+            onAddLog={onAddLog}
+            onFeedback={triggerFeedback}
+            onClose={() => closeWidget('showSimpleBackup', 'Encrypted Backup Vault')}
+          />
+        </Suspense>
       )}
 
       {state.showSimpleEmergency && (

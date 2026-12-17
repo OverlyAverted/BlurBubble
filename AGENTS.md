@@ -25,12 +25,18 @@ All historical master prompts, milestone parameters, and developmental registers
 
 ## 📁 Application Structure
 
-*   `/src/App.tsx`: Main dashboard and application shell containing lazy-loaded tab routing, hotkeys, and simulation engines.
+*   `/src/App.tsx`: Main dashboard and application shell containing lazy-loaded view routing, hotkeys, scheduling, and geofence monitoring.
+*   `/src/components/app/*`: Modular dashboard shell components (`AppNavigationHeader`, `ControlAndMetricsBars`, `StatusBarTelemetryHud`, `QuickActionsAndToasts`, `SecurityAndStatusModals`, `HelpCenterModal`).
+*   `/src/components/SimpleCitizenShield.tsx`: Streamlined Citizen Shield landing view with collapsible/closeable widget controls, lifestyle presets, quick setup, and Safe-Zone access.
+*   `/src/components/PrivacyBeacon.tsx` & `/src/components/beacon/*`: Tactical Pro Mode dashboard with eager `BeaconOverviewTab` and lazy-loaded secondary tabs/modals.
+*   `/src/components/GlassesHUD.tsx` & `/src/components/glasses/*`: Camera & Photo Privacy Redactor (`GlassesWebcamTab`, `PhotoPrivacyRedactor`) with real-time on-device face/body tracking (`liveVisionTracker.ts`) and lazy-loaded RF simulator tabs (`GlassesScannerTab`, `GlassesHeatmapTab`, `GlassesStreetTab`).
+*   `/src/components/TechSpecs.tsx` & `/src/components/techspecs/*`: Technical documentation, compliance SLA signer, and RFC-9402 labs split into 7 lazy-loaded modules with Journey Lens filtering.
+*   `/src/lib/*`: Client-side Web Crypto (`privacyCrypto.ts`, `identityKeyStore.ts`, `appLockCrypto.ts`, `w3cConsentDid.ts`), binary protocol (`rfc9402WireProtocol.ts`), vision tracking (`liveVisionTracker.ts`), safe-zone tools (`venueCompliance.ts`), and media export (`redactedMediaExport.ts`).
 *   `/src/components/LiveStatusClock.tsx` & `/src/components/ShieldUptimeTimer.tsx`: Isolated `React.memo` 1Hz clock/timer modules preventing full-app re-renders.
-*   `/src/data/privacyBeaconConfig.ts`: Static RF hierarchy details, help topics, and beacon feature registry extracted from `PrivacyBeacon.tsx`.
-*   `/src/types.ts`: Holds shared TypeScript types, interface contracts, and schema declarations.
-*   `/server.ts`: Express server hosting Vite middleware in dev and hardened `/api/*` Gemini AI proxy routes (`gemini-4-hydrogen`) with rate limiting and strict input validation.
-*   `/index.html` & `/public/manifest.webmanifest`: PWA entry point, SVG/PNG icons, and Workbox service worker integration (`vite-plugin-pwa`).
+*   `/src/data/privacyBeaconConfig.ts`: Static RF hierarchy details, help topics, and hardware firmware presets.
+*   `/src/types.ts`: Shared TypeScript types, interface contracts, and schema declarations.
+*   `/server.ts`: Express server hosting Vite middleware in dev and hardened `/api/*` Gemini AI proxy routes (`gemini-4-hydrogen`), `/api/health`, and `/api/venue/pilot-request` with `helmet` headers, rate limiting, and strict input validation.
+*   `/index.html`, `/vite.config.ts`, & `/public/manifest.webmanifest`: PWA entry point, SVG/PNG icons, shortcuts, and Workbox service worker integration (`vite-plugin-pwa`).
 *   `metadata.json`: Defines name, frame permissions, and major capabilities (`MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API`).
 
 ---
@@ -39,10 +45,10 @@ All historical master prompts, milestone parameters, and developmental registers
 
 1.  **Local-First Shield State + Server-Side AI Proxy**: Core shield toggles, BLE beacon lists, biometrics hashes, and compliance logs run 100% locally in the browser (`localStorage`). Optional AI endpoints live strictly on the server (`/server.ts`) using `process.env.GEMINI_API_KEY`—never expose API keys in client code, never fake missing-key responses, and always return structured HTTP JSON errors (`400`/`429`/`502`/`503`).
 2.  **Real Web Crypto Verification**: `PrivacyPassportModal` retains its active `{ publicKey, signedPayload }` artifact so cryptographic signature verification executes genuinely against the issued ECDSA P-256 payload.
-3.  **App Customization Options**: Customization menus, top bar toggles, and UI panel selections (including **Language Selection**) are cleanly nested inside the **Collapsible App Interface Options** panel under the "Choose What Boxes to Show" area. Keep this nested structure clean and unified.
-4.  **Real-Time Simulators**:
+3.  **App Customization & Simulator Lab Grouping**: Customization menus, top bar toggles, widget visibility controls, and **Language Selection** are cleanly nested inside the **Collapsible App Interface Options** panel under "Choose What Boxes to Show". Engineering and RF/hardware simulator tabs are grouped under a unified **Simulator Lab** toggle so the primary citizen dashboard remains uncluttered.
+4.  **Real-Time Simulators & On-Device Tools**:
     *   **Signal Shield**: Real-time signal radius simulator showing physical boundaries.
-    *   **Glasses Feed**: Interactive camera overlay showing mock face recognition and selective censorship (Pixelate, Emoji, Magic Removal).
+    *   **Glasses Feed & Photo Redactor**: On-device photo/webcam face & body motion-tracking redaction (`liveVisionTracker.ts`) with Pixelate, Blur, Emoji, Black Bar, and Magic Removal modes plus EXIF-stripped export.
     *   **Timeline / compliance audit**: Feed tracking active handshakes, signal deflections, and compliance handshakes.
     *   **Acoustic crawler**: Simulates automated platform-indexing scanning on decentralized and streaming indexes (Spotify, Apple Podcasts, SoundCloud, Public Audio DB, Streaming Index).
     *   **Vibration Engine (Alert Customizer)**: Direct integration with browser Vibration API (`navigator.vibrate`) using custom millisecond patterns, backed by an interactive animated haptic visualizer.

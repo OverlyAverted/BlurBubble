@@ -13,7 +13,7 @@ const translations: Record<Language, Record<string, string>> = {
     // App Header
     'app.title': 'BlurBubble',
     'app.subtitle': 'Stop Recording Me - Personal Privacy Shield for Smart Devices',
-    'app.version': 'Privacy Shield v1',
+    'app.version': 'Privacy Shield v2.4',
     'nav.home': 'HOME',
     'nav.screen': 'Screen',
     'nav.selectView': 'Select view...',
@@ -129,7 +129,7 @@ const translations: Record<Language, Record<string, string>> = {
     // App Header
     'app.title': 'BlurBubble',
     'app.subtitle': 'Arrêtez de m\'enregistrer - Bouclier de confidentialité personnel pour appareils intelligents',
-    'app.version': 'Bouclier de Confidentialité v1',
+    'app.version': 'Bouclier de Confidentialité v2.4',
     'nav.home': 'ACCUEIL',
     'nav.screen': 'Écran',
     'nav.selectView': 'Sélectionner la vue...',
@@ -245,7 +245,7 @@ const translations: Record<Language, Record<string, string>> = {
     // App Header
     'app.title': 'BlurBubble',
     'app.subtitle': 'Hören Sie auf, mich aufzunehmen - Persönlicher Datenschutzschild für intelligente Geräte',
-    'app.version': 'Datenschutzschild v1',
+    'app.version': 'Datenschutzschild v2.4',
     'nav.home': 'STARTSEITE',
     'nav.screen': 'Bildschirm',
     'nav.selectView': 'Ansicht auswählen...',

@@ -23,15 +23,17 @@ import {
   CompatibleQrHardware,
   SimulatedThreatBlip,
 } from '../data/glassesHudData';
-import { GlassesScannerViewport, GlassesScannerInspector, LinkedQrDevice } from './glasses/GlassesScannerTab';
-import { GlassesHeatmapViewport, GlassesHeatmapInspector } from './glasses/GlassesHeatmapTab';
-import {
-  GlassesStreetViewport,
-  GlassesStreetInspector,
-  GlassesSandboxDisplayToggles,
-  GlassesArchitectureBento,
-} from './glasses/GlassesStreetTab';
+import type { LinkedQrDevice } from './glasses/GlassesScannerTab';
 import { GlassesWebcamViewport, GlassesWebcamInspector } from './glasses/GlassesWebcamTab';
+
+const GlassesScannerViewport = lazy(() => import('./glasses/GlassesScannerTab').then(m => ({ default: m.GlassesScannerViewport })));
+const GlassesScannerInspector = lazy(() => import('./glasses/GlassesScannerTab').then(m => ({ default: m.GlassesScannerInspector })));
+const GlassesHeatmapViewport = lazy(() => import('./glasses/GlassesHeatmapTab').then(m => ({ default: m.GlassesHeatmapViewport })));
+const GlassesHeatmapInspector = lazy(() => import('./glasses/GlassesHeatmapTab').then(m => ({ default: m.GlassesHeatmapInspector })));
+const GlassesStreetViewport = lazy(() => import('./glasses/GlassesStreetTab').then(m => ({ default: m.GlassesStreetViewport })));
+const GlassesStreetInspector = lazy(() => import('./glasses/GlassesStreetTab').then(m => ({ default: m.GlassesStreetInspector })));
+const GlassesSandboxDisplayToggles = lazy(() => import('./glasses/GlassesStreetTab').then(m => ({ default: m.GlassesSandboxDisplayToggles })));
+const GlassesArchitectureBento = lazy(() => import('./glasses/GlassesStreetTab').then(m => ({ default: m.GlassesArchitectureBento })));
 
 const AudioLab = lazy(() => import('./AudioLab'));
 const AiPrivacyModuleCard = lazy(() => import('./AiPrivacyModuleCard').then(m => ({ default: m.AiPrivacyModuleCard })));
@@ -367,10 +369,15 @@ export default function GlassesHUD({ citizenState, onChange, addLog, logs = [], 
 
   // Network Scanner States
   const [scannedDevices, setScannedDevices] = useState<ScannedHardwareDevice[]>(INITIAL_SCANNED_DEVICES);
+  const scannedDevicesRef = useRef<ScannedHardwareDevice[]>(INITIAL_SCANNED_DEVICES);
   const [selectedScannerDevice, setSelectedScannerDevice] = useState<string | null>('dev-1');
   const [handshakeProgress, setHandshakeProgress] = useState<number | null>(null);
   const [handshakeLogs, setHandshakeLogs] = useState<string[]>([]);
   const [isScannerServiceRunning, setIsScannerServiceRunning] = useState(true);
+
+  useEffect(() => {
+    scannedDevicesRef.current = scannedDevices;
+  }, [scannedDevices]);
 
   // QR Code Scanner and Linker States
   const [scannerSubTab, setScannerSubTab] = useState<'radar' | 'qr'>('radar');
@@ -619,65 +626,60 @@ export default function GlassesHUD({ citizenState, onChange, addLog, logs = [], 
       // Pick a random model
       const model = deviceNames[Math.floor(Math.random() * deviceNames.length)];
 
-      setScannedDevices(prev => {
-        // Prevent adding duplicate active scanners
-        if (prev.some(d => d.name === model.name)) return prev;
+      // Prevent adding duplicate active scanners before issuing state updates or logs
+      if (scannedDevicesRef.current.some(d => d.name === model.name)) return;
 
-        // Generate dynamic device parameters
-        const macBytes = Array.from({ length: 6 }, () => 
-          Math.floor(Math.random() * 256).toString(16).toUpperCase().padStart(2, '0')
-        );
-        const mac = macBytes.join(':');
-        const signalStrength = -52 - Math.floor(Math.random() * 32); // -52 to -84 dBm
-        const channel = `BLE Ch ${37 + Math.floor(Math.random() * 3)}`;
-        const newId = `discovered-ble-${Math.random().toString(36).substring(2, 7)}`;
+      // Generate dynamic device parameters
+      const macBytes = Array.from({ length: 6 }, () => 
+        Math.floor(Math.random() * 256).toString(16).toUpperCase().padStart(2, '0')
+      );
+      const mac = macBytes.join(':');
+      const signalStrength = -52 - Math.floor(Math.random() * 32); // -52 to -84 dBm
+      const channel = `BLE Ch ${37 + Math.floor(Math.random() * 3)}`;
+      const newId = `discovered-ble-${Math.random().toString(36).substring(2, 7)}`;
 
-        const newDev = {
-          id: newId,
-          name: model.name,
-          mac,
-          type: model.type,
-          signalStrength,
-          channel,
-          complianceStatus: 'unrestricted' as const,
-          complianceType: 'none' as const
-        };
+      const newDev: ScannedHardwareDevice = {
+        id: newId,
+        name: model.name,
+        mac,
+        type: model.type,
+        signalStrength,
+        channel,
+        complianceStatus: 'unrestricted',
+        complianceType: 'none'
+      };
 
-        // Notify user about newly identified nearby smart camera/glasses
-        const distance = parseFloat((Math.abs(signalStrength + 30) * 0.12).toFixed(1));
-        
-        // Add alert
-        addLog({
-          deviceModel: `${model.name} (BLE Auto-Detected)`,
-          action: 'discovered',
-          shieldApplied: 'NONE',
-          distance,
-          rotatedId: 'BLE_DETECTION'
-        });
+      // Notify user about newly identified nearby smart camera/glasses
+      const distance = parseFloat((Math.abs(signalStrength + 30) * 0.12).toFixed(1));
 
-        // Add corresponding blip in simulatedThreats
-        const angle = Math.random() * Math.PI * 2;
-        const limitRange = citizenState.rangeMeters || 12;
-        const factor = (distance / limitRange) * 45;
-        const x = Math.round(Math.cos(angle) * factor);
-        const y = Math.round(Math.sin(angle) * factor);
-        const now = new Date();
-        const timeStr = now.toTimeString().split(' ')[0];
+      // Add corresponding blip in simulatedThreats
+      const angle = Math.random() * Math.PI * 2;
+      const limitRange = citizenState.rangeMeters || 12;
+      const factor = (distance / limitRange) * 45;
+      const x = Math.round(Math.cos(angle) * factor);
+      const y = Math.round(Math.sin(angle) * factor);
+      const now = new Date();
+      const timeStr = now.toTimeString().split(' ')[0];
 
-        const newThreat = {
-          id: `t-dis-${newId}`,
-          name: model.name,
-          type: model.type,
-          x,
-          y,
-          distance,
-          timestamp: timeStr,
-          status: 'discovered' as const
-        };
+      const newThreat: SimulatedThreatBlip = {
+        id: `t-dis-${newId}`,
+        name: model.name,
+        type: model.type,
+        x,
+        y,
+        distance,
+        timestamp: timeStr,
+        status: 'discovered'
+      };
 
-        setSimulatedThreats(oldThreats => [newThreat, ...oldThreats].slice(0, 15));
-
-        return [newDev, ...prev].slice(0, 12);
+      setScannedDevices(prev => prev.some(d => d.name === model.name) ? prev : [newDev, ...prev].slice(0, 12));
+      setSimulatedThreats(oldThreats => [newThreat, ...oldThreats].slice(0, 15));
+      addLog({
+        deviceModel: `${model.name} (BLE Auto-Detected)`,
+        action: 'discovered',
+        shieldApplied: 'NONE',
+        distance,
+        rotatedId: 'BLE_DETECTION'
       });
     }, 15000); // scans every 15 seconds
 
@@ -1882,47 +1884,45 @@ export default function GlassesHUD({ citizenState, onChange, addLog, logs = [], 
     // Prevent overriding if it's a child smart tag or the user Paul (crypto lock)
     if (id.startsWith('tag-') || id === 'citizen-alex') return;
 
-    setPedestrians((prev) =>
-      prev.map((p) => {
-        if (p.id !== id) return p;
-        const nextBroadcast = !p.isBroadcasting;
-        
-        if (nextBroadcast) {
-          addLog({
-            deviceModel: 'HUD Frame Speculator v2',
-            action: p.privacyLevel === 'none' ? 'discovered' : 'censored',
-            shieldApplied: p.privacyLevel.toUpperCase().replace('_', ' '),
-            distance: Math.abs(50 - p.posX) * 0.3 + 1,
-            rotatedId: Math.random().toString(36).substring(2, 10).toUpperCase(),
-          });
-        }
+    const targetPed = pedestrians.find((p) => p.id === id);
+    if (!targetPed) return;
+    const nextBroadcast = !targetPed.isBroadcasting;
 
-        return { ...p, isBroadcasting: nextBroadcast };
-      })
+    setPedestrians((prev) =>
+      prev.map((p) => (p.id === id ? { ...p, isBroadcasting: !p.isBroadcasting } : p))
     );
+
+    if (nextBroadcast) {
+      addLog({
+        deviceModel: 'HUD Frame Speculator v2',
+        action: targetPed.privacyLevel === 'none' ? 'discovered' : 'censored',
+        shieldApplied: targetPed.privacyLevel.toUpperCase().replace('_', ' '),
+        distance: Math.abs(50 - targetPed.posX) * 0.3 + 1,
+        rotatedId: Math.random().toString(36).substring(2, 10).toUpperCase(),
+      });
+    }
   };
 
   const changePedestrianShield = (id: string, level: PrivacyLevel) => {
     // Prevent overriding if it's a child smart tag or the user Paul (crypto lock)
     if (id.startsWith('tag-') || id === 'citizen-alex') return;
 
-    setPedestrians((prev) =>
-      prev.map((p) => {
-        if (p.id !== id) return p;
-        
-        if (p.isBroadcasting) {
-          addLog({
-            deviceModel: 'HUD Frame Speculator v2',
-            action: level === 'none' ? 'discovered' : 'censored',
-            shieldApplied: level.toUpperCase().replace('_', ' '),
-            distance: Math.abs(50 - p.posX) * 0.3 + 1,
-            rotatedId: Math.random().toString(36).substring(2, 10).toUpperCase(),
-          });
-        }
+    const targetPed = pedestrians.find((p) => p.id === id);
+    if (!targetPed) return;
 
-        return { ...p, privacyLevel: level };
-      })
+    setPedestrians((prev) =>
+      prev.map((p) => (p.id === id ? { ...p, privacyLevel: level } : p))
     );
+
+    if (targetPed.isBroadcasting) {
+      addLog({
+        deviceModel: 'HUD Frame Speculator v2',
+        action: level === 'none' ? 'discovered' : 'censored',
+        shieldApplied: level.toUpperCase().replace('_', ' '),
+        distance: Math.abs(50 - targetPed.posX) * 0.3 + 1,
+        rotatedId: Math.random().toString(36).substring(2, 10).toUpperCase(),
+      });
+    }
   };
 
   latestCaptureParamsRef.current = {
@@ -2579,64 +2579,70 @@ export default function GlassesHUD({ citizenState, onChange, addLog, logs = [], 
               redactedRecordSeconds={redactedRecordSeconds}
             />
           ) : activeTab === 'heatmap' ? (
-            <GlassesHeatmapViewport
-              citizenState={citizenState}
-              onChange={onChange}
-              addLog={addLog}
-            />
+            <Suspense fallback={<div className="h-80 rounded-xl bg-slate-900/60 border border-slate-800 animate-pulse" />}>
+              <GlassesHeatmapViewport
+                citizenState={citizenState}
+                onChange={onChange}
+                addLog={addLog}
+              />
+            </Suspense>
           ) : activeTab === 'scanner' ? (
-            <GlassesScannerViewport
-              scannerSubTab={scannerSubTab}
-              setScannerSubTab={setScannerSubTab}
-              scannedDevices={scannedDevices}
-              selectedScannerDevice={selectedScannerDevice}
-              setSelectedScannerDevice={setSelectedScannerDevice}
-              isScannerServiceRunning={isScannerServiceRunning}
-              setIsScannerServiceRunning={setIsScannerServiceRunning}
-              handleBroadcastShield={handleBroadcastShield}
-              setScannedDevices={setScannedDevices}
-              playHudSound={playHudSound}
-              isQrScanning={isQrScanning}
-              isRealCameraActive={isRealCameraActive}
-              setIsRealCameraActive={setIsRealCameraActive}
-              qrFacingMode={qrFacingMode}
-              setQrFacingMode={setQrFacingMode}
-              selectedQrCameraId={selectedQrCameraId}
-              setSelectedQrCameraId={setSelectedQrCameraId}
-              availableCameras={availableCameras}
-              qrVideoRef={qrVideoRef}
-              qrScanProgress={qrScanProgress}
-              qrScanMessage={qrScanMessage}
-              qrScanResult={qrScanResult}
-              setQrScanResult={setQrScanResult}
-              selectedQrHardwareId={selectedQrHardwareId}
-              setSelectedQrHardwareId={setSelectedQrHardwareId}
-              handleStartQrLink={handleStartQrLink}
-              compatibleHardwares={COMPATIBLE_HARDWARES}
-              linkedQrDevices={linkedQrDevices}
-            />
+            <Suspense fallback={<div className="h-80 rounded-xl bg-slate-900/60 border border-slate-800 animate-pulse" />}>
+              <GlassesScannerViewport
+                scannerSubTab={scannerSubTab}
+                setScannerSubTab={setScannerSubTab}
+                scannedDevices={scannedDevices}
+                selectedScannerDevice={selectedScannerDevice}
+                setSelectedScannerDevice={setSelectedScannerDevice}
+                isScannerServiceRunning={isScannerServiceRunning}
+                setIsScannerServiceRunning={setIsScannerServiceRunning}
+                handleBroadcastShield={handleBroadcastShield}
+                setScannedDevices={setScannedDevices}
+                playHudSound={playHudSound}
+                isQrScanning={isQrScanning}
+                isRealCameraActive={isRealCameraActive}
+                setIsRealCameraActive={setIsRealCameraActive}
+                qrFacingMode={qrFacingMode}
+                setQrFacingMode={setQrFacingMode}
+                selectedQrCameraId={selectedQrCameraId}
+                setSelectedQrCameraId={setSelectedQrCameraId}
+                availableCameras={availableCameras}
+                qrVideoRef={qrVideoRef}
+                qrScanProgress={qrScanProgress}
+                qrScanMessage={qrScanMessage}
+                qrScanResult={qrScanResult}
+                setQrScanResult={setQrScanResult}
+                selectedQrHardwareId={selectedQrHardwareId}
+                setSelectedQrHardwareId={setSelectedQrHardwareId}
+                handleStartQrLink={handleStartQrLink}
+                compatibleHardwares={COMPATIBLE_HARDWARES}
+                linkedQrDevices={linkedQrDevices}
+              />
+            </Suspense>
           ) : (
-            <GlassesStreetViewport
-              lidarModeActive={lidarModeActive}
-              rfInterference={rfInterference}
-              sandboxShowBackgroundGrid={sandboxShowBackgroundGrid}
-              sandboxShowSkyline={sandboxShowSkyline}
-              sandboxShowSidewalk={sandboxShowSidewalk}
-              sandboxShowGlow={sandboxShowGlow}
-              sandboxShowMesh={sandboxShowMesh}
-              sandboxShow3DBoundingCage={sandboxShow3DBoundingCage}
-              sandboxShowBlur={sandboxShowBlur}
-              sandboxShowTargetBrackets={sandboxShowTargetBrackets}
-              sandboxShowLabels={sandboxShowLabels}
-              sandboxAutoOscillateHead={sandboxAutoOscillateHead}
-              sandboxHeadYaw={sandboxHeadYaw}
-              sandboxHeadPitch={sandboxHeadPitch}
-              activePedestriansList={activePedestriansList}
-              selectedPedestrian={selectedPedestrian}
-              setSelectedPedestrian={setSelectedPedestrian}
-              citizenState={citizenState}
-              whitelistRegistry={whitelistRegistry}
-            />
+            <Suspense fallback={<div className="h-80 rounded-xl bg-slate-900/60 border border-slate-800 animate-pulse" />}>
+              <GlassesStreetViewport
+                lidarModeActive={lidarModeActive}
+                rfInterference={rfInterference}
+                sandboxShowBackgroundGrid={sandboxShowBackgroundGrid}
+                sandboxShowSkyline={sandboxShowSkyline}
+                sandboxShowSidewalk={sandboxShowSidewalk}
+                sandboxShowGlow={sandboxShowGlow}
+                sandboxShowMesh={sandboxShowMesh}
+                sandboxShow3DBoundingCage={sandboxShow3DBoundingCage}
+                sandboxShowBlur={sandboxShowBlur}
+                sandboxShowTargetBrackets={sandboxShowTargetBrackets}
+                sandboxShowLabels={sandboxShowLabels}
+                sandboxAutoOscillateHead={sandboxAutoOscillateHead}
+                sandboxHeadYaw={sandboxHeadYaw}
+                sandboxHeadPitch={sandboxHeadPitch}
+                activePedestriansList={activePedestriansList}
+                selectedPedestrian={selectedPedestrian}
+                setSelectedPedestrian={setSelectedPedestrian}
+                citizenState={citizenState}
+                whitelistRegistry={whitelistRegistry}
+              />
+            </Suspense>
           )}
         </div>
 
@@ -2661,44 +2667,50 @@ export default function GlassesHUD({ citizenState, onChange, addLog, logs = [], 
 
           <AnimatePresence mode="wait">
             {activeTab === 'scanner' ? (
-              <GlassesScannerInspector
-                scannedDevices={scannedDevices}
-                selectedScannerDevice={selectedScannerDevice}
-                handshakeProgress={handshakeProgress}
-                handshakeLogs={handshakeLogs}
-                setScannedDevices={setScannedDevices}
-                setHandshakeProgress={setHandshakeProgress}
-                setHandshakeLogs={setHandshakeLogs}
-                handleBroadcastShield={handleBroadcastShield}
-                triggerHandshakeSimulation={triggerHandshakeSimulation}
-              />
+              <Suspense fallback={<div className="h-48 rounded-xl bg-slate-900/60 border border-slate-800 animate-pulse" />}>
+                <GlassesScannerInspector
+                  scannedDevices={scannedDevices}
+                  selectedScannerDevice={selectedScannerDevice}
+                  handshakeProgress={handshakeProgress}
+                  handshakeLogs={handshakeLogs}
+                  setScannedDevices={setScannedDevices}
+                  setHandshakeProgress={setHandshakeProgress}
+                  setHandshakeLogs={setHandshakeLogs}
+                  handleBroadcastShield={handleBroadcastShield}
+                  triggerHandshakeSimulation={triggerHandshakeSimulation}
+                />
+              </Suspense>
             ) : activeTab === 'heatmap' ? (
-              <GlassesHeatmapInspector
-                logs={logs}
-                citizenState={citizenState}
-                simulatedThreats={simulatedThreats}
-              />
+              <Suspense fallback={<div className="h-48 rounded-xl bg-slate-900/60 border border-slate-800 animate-pulse" />}>
+                <GlassesHeatmapInspector
+                  logs={logs}
+                  citizenState={citizenState}
+                  simulatedThreats={simulatedThreats}
+                />
+              </Suspense>
             ) : activeTab === 'street' && selectedPedestrian ? (
               (() => {
                 const ped = activePedestriansList.find((p) => p.id === selectedPedestrian);
                 if (!ped) return null;
                 return (
-                  <GlassesStreetInspector
-                    ped={ped}
-                    glassClarityMode={glassClarityMode}
-                    setGlassClarityMode={setGlassClarityMode}
-                    togglePedestrianBroadcast={togglePedestrianBroadcast}
-                    changePedestrianShield={changePedestrianShield}
-                    sandboxAutoOscillateHead={sandboxAutoOscillateHead}
-                    setSandboxAutoOscillateHead={setSandboxAutoOscillateHead}
-                    sandboxShow3DBoundingCage={sandboxShow3DBoundingCage}
-                    setSandboxShow3DBoundingCage={setSandboxShow3DBoundingCage}
-                    sandboxHeadYaw={sandboxHeadYaw}
-                    setSandboxHeadYaw={setSandboxHeadYaw}
-                    sandboxHeadPitch={sandboxHeadPitch}
-                    setSandboxHeadPitch={setSandboxHeadPitch}
-                    playHudSound={playHudSound}
-                  />
+                  <Suspense fallback={<div className="h-48 rounded-xl bg-slate-900/60 border border-slate-800 animate-pulse" />}>
+                    <GlassesStreetInspector
+                      ped={ped}
+                      glassClarityMode={glassClarityMode}
+                      setGlassClarityMode={setGlassClarityMode}
+                      togglePedestrianBroadcast={togglePedestrianBroadcast}
+                      changePedestrianShield={changePedestrianShield}
+                      sandboxAutoOscillateHead={sandboxAutoOscillateHead}
+                      setSandboxAutoOscillateHead={setSandboxAutoOscillateHead}
+                      sandboxShow3DBoundingCage={sandboxShow3DBoundingCage}
+                      setSandboxShow3DBoundingCage={setSandboxShow3DBoundingCage}
+                      sandboxHeadYaw={sandboxHeadYaw}
+                      setSandboxHeadYaw={setSandboxHeadYaw}
+                      sandboxHeadPitch={sandboxHeadPitch}
+                      setSandboxHeadPitch={setSandboxHeadPitch}
+                      playHudSound={playHudSound}
+                    />
+                  </Suspense>
                 );
               })()
             ) : activeTab === 'webcam' ? (

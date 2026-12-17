@@ -10,6 +10,7 @@ export interface RedactedFrameOptions {
   trackingMode: 'face' | 'body';
   blurXPercent: number;
   blurYPercent: number;
+  trackedZones?: Array<{ x: number; y: number; wPct?: number; hPct?: number }>;
   anonymousId: string;
 }
 
@@ -128,9 +129,54 @@ export function drawRedactedCompositeFrame(
     return;
   }
 
-  const rx = trackingMode === 'body' ? Math.round(width * 0.14) : Math.round(width * 0.13);
-  const ry = trackingMode === 'body' ? Math.round(height * 0.30) : Math.round(height * 0.19);
   const effectiveMode: PrivacyLevel = emergencyActive ? 'strict_blur' : privacyLevel;
+  const zonesToRender =
+    opts.trackedZones && opts.trackedZones.length > 0
+      ? opts.trackedZones
+      : [{ x: blurXPercent, y: blurYPercent }];
+
+  for (const zone of zonesToRender) {
+    const zcx = Math.max(40, Math.min(width - 40, (zone.x / 100) * width));
+    const zcy = Math.max(40, Math.min(height - 40, (zone.y / 100) * height));
+    const rx = zone.wPct
+      ? Math.max(24, Math.round(((zone.wPct / 100) * width) / 2))
+      : trackingMode === 'body'
+        ? Math.round(width * 0.14)
+        : Math.round(width * 0.13);
+    const ry = zone.hPct
+      ? Math.max(24, Math.round(((zone.hPct / 100) * height) / 2))
+      : trackingMode === 'body'
+        ? Math.round(height * 0.30)
+        : Math.round(height * 0.19);
+    drawSingleZone(ctx, pixelBufferCanvas, width, height, zcx, zcy, rx, ry, effectiveMode, emergencyActive, trackingMode, anonymousId);
+  }
+
+  // Non-identifying privacy compliance tag (no EXIF, no user PII)
+  ctx.save();
+  ctx.fillStyle = 'rgba(2, 6, 23, 0.78)';
+  ctx.fillRect(12, height - 30, 212, 20);
+  ctx.fillStyle = '#34d399';
+  ctx.font = 'bold 10px monospace';
+  ctx.textAlign = 'left';
+  ctx.textBaseline = 'middle';
+  ctx.fillText('BLURBUBBLE // EXIF-STRIPPED', 20, height - 20);
+  ctx.restore();
+}
+
+function drawSingleZone(
+  ctx: CanvasRenderingContext2D,
+  pixelBufferCanvas: HTMLCanvasElement,
+  width: number,
+  height: number,
+  cx: number,
+  cy: number,
+  rx: number,
+  ry: number,
+  effectiveMode: PrivacyLevel,
+  emergencyActive: boolean | undefined,
+  trackingMode: 'face' | 'body',
+  anonymousId: string
+) {
 
   if (effectiveMode === 'black_bar') {
     ctx.save();
@@ -224,17 +270,6 @@ export function drawRedactedCompositeFrame(
     ctx.stroke();
     ctx.restore();
   }
-
-  // Non-identifying privacy compliance tag (no EXIF, no user PII)
-  ctx.save();
-  ctx.fillStyle = 'rgba(2, 6, 23, 0.78)';
-  ctx.fillRect(12, height - 30, 212, 20);
-  ctx.fillStyle = '#34d399';
-  ctx.font = 'bold 10px monospace';
-  ctx.textAlign = 'left';
-  ctx.textBaseline = 'middle';
-  ctx.fillText('BLURBUBBLE // EXIF-STRIPPED', 20, height - 20);
-  ctx.restore();
 }
 
 export interface RedactionZone {

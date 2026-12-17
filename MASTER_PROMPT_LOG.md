@@ -68,7 +68,7 @@ This registry catalogs the developmental history of the BlurBubble codebase, pre
 * **Core Capabilities Verified**:
   * **Syntactic Bracket Alignment**: Resolved syntax constraints around nested IIFEs within the GlassesHUD visual simulation core.
   * **Depth Heatmap Synchronization**: Validated the `showDepthHeatmap` state variables, connecting dynamic color-ramp generators with interactive canvas overlay matrices.
-  * **Complete Build Validation**: Verified 100% build success across all thirty-three thousand (33,000+) lines of React/TS codebase.
+  * **Complete Build Validation**: Verified 100% build success across the thirty-three thousand (33,000+) line v1 codebase prior to subsequent modularization and dead-code pruning.
 
 ---
 
@@ -342,6 +342,23 @@ TASK PROTOCOLS:
 
 ---
 
+## ⚡ Milestone 15: UX Streamlining, Motion-Tracking Face/Body Redaction, Viewport Hardening & Bundle Optimization
+
+- **Streamlined Citizen Dashboard, Closeable Widgets & `Simulator Lab` Grouping (`/src/App.tsx`, `/src/components/SimpleCitizenShield.tsx`, `/src/components/app/AppNavigationHeader.tsx`)**:
+  - Grouped engineering and RF/hardware simulation tabs behind a unified **Simulator Lab** toggle in the navigation header so everyday citizen workflows stay clean and accessible.
+  - Added dismissible/collapsible dashboard widget controls (`SimpleCitizenShield.tsx`) and consolidated legacy `AiAcousticClassifier` / `PrivacyThreatMap` / `AiVisionCensorship` experiments into cohesive modules (`AudioLab`, `GlassesHeatmapTab`, `PhotoPrivacyRedactor`).
+- **Real-Time Motion-Tracking Photo & Camera Face/Body Redaction (`/src/lib/liveVisionTracker.ts`, `/src/components/glasses/PhotoPrivacyRedactor.tsx`, `/src/components/glasses/GlassesWebcamTab.tsx`)**:
+  - Upgraded on-device optical privacy protection so blur/redaction targets actively follow moving faces and full bodies across both uploaded photos and live webcam feeds, combining optical centroid tracking, Chromium `FaceDetector`, and full-body silhouette fallback without external model weights.
+  - Fixed React state update timing inside `GlassesHUD.tsx` to eliminate cross-component `setState` during render.
+- **Desktop & Mobile Viewport Clamping (`/src/components/app/AppNavigationHeader.tsx`, `/src/components/RadarSweepOverlay.tsx`, `/src/components/app/StatusBarTelemetryHud.tsx`, `/src/components/SimpleCitizenShield.tsx`, `/src/components/TechSpecs.tsx`, `/src/components/app/QuickActionsAndToasts.tsx`)**:
+  - Clamped and aligned all desktop header dropdowns, HUD popovers, and quick-action panels cleanly inside viewport boundaries so menus never clip off PC or narrow screens.
+- **Code Splitting, Dead-Code Pruning & Documentation Sync (`/vite.config.ts`, `/src/components/PrivacyBeacon.tsx`, `/src/components/GlassesHUD.tsx`, `/package.json`, `/*.md`)**:
+  - Replaced object-map Rollup `manualChunks` in `/vite.config.ts` with path-based chunk splitting (`vendor-react`, `vendor-motion`, `vendor-icons`, `vendor-charts`, `vendor-maps`, `vendor-qr`) and synced `manifest.shortcuts` into `VitePWA`.
+  - Converted 8 secondary `PrivacyBeacon` tabs/modals, 3 secondary `GlassesHUD` simulator tabs, `EncryptedBackupPanel`, and `RadarSweepOverlay` to `React.lazy()` + `<Suspense>`, and pruned unused exports (`BEACON_FEATURE_GROUPS`, `triggerHaptic`).
+  - Synchronized version metadata (`2.4.0` / `v2.4`), compliance UUID references, FAQ disclosures, and roadmap documentation across `package.json`, `i18n.tsx`, `HelpCenterModal.tsx`, `README.md`, `AGENTS.md`, `COMPLIANCE.md`, `FREQUENTLY_ASKED_QUESTIONS.md`, and `LEARNING_PROJECT.md`.
+
+---
+
 ## 📋 5. Chronological Feature Usage & Verification Matrix
 
 | Step Order | Capability & Location | Practical How-To-Use |
@@ -351,7 +368,7 @@ TASK PROTOCOLS:
 | **3** | **PBKDF2 Lock PIN & WebAuthn Passkeys** (`/src/lib/appLockCrypto.ts`, `/src/App.tsx`, `/src/components/PrivacyBeacon.tsx`) | In Tactical Pro Mode security settings, enroll your device passkey (Touch ID / Face ID / Windows Hello) or define your personal Lock PIN (hashed via 100k-iteration PBKDF2-SHA256). Use **Factory Reset** to wipe all keys, hashes, and rules cleanly. |
 | **4** | **Encrypted State Portability** (`/src/components/EncryptedBackupPanel.tsx`, `/src/lib/backupSchema.ts`) | Export an AES-256-GCM password-protected backup of your BlurBubble profile and restore it cleanly across browsers without any cloud account. |
 | **5** | **Optical Redaction HUD & Zero-EXIF Photo/Video Export** (`/src/components/GlassesHUD.tsx`, `/src/lib/redactedMediaExport.ts`) | Switch to **Smart Glasses HUD**, test real webcam or Virtual NPU mode with Blur / Pixelate / Emoji / Magic Removal / Black Bar filters, and click **Save Photo (No EXIF)** or **Record Redacted Video** to export pixels with camera metadata stripped. |
-| **6** | **Live Audio FFT Sampler & Acoustic Deflector** (`/src/components/AiAcousticClassifier.tsx`, `/src/components/AudioLab.tsx`) | Run a live 1.2s microphone spectrum check, calibrate voice-scrambling profiles, or adjust ultrasonic sweep controls. |
+| **6** | **Live Audio FFT Sampler & Acoustic Deflector** (`/src/components/AudioLab.tsx`) | Run a live 1.2s microphone spectrum check, calibrate voice-scrambling profiles, or adjust ultrasonic sweep controls. |
 | **7** | **Continuous Geofence Auto-Shield** (`/src/App.tsx`, `/src/utils/geofence.ts`, `/src/components/GoogleMapsPrivacyRadar.tsx`) | Enable GPS geofencing on the Privacy Radar tab to automatically escalate privacy strictness when entering defined perimeters via `watchPosition()` + Haversine checks. |
 | **8** | **Real Web Bluetooth GATT + Web Serial ESP32 Provisioning** (`/src/components/PrivacyBeacon.tsx`, `/src/components/WebSerialProvisioner.tsx`, `/src/data/esp32BeaconFirmware.ts`) | Pair nearby BLE peripherals (`navigator.bluetooth`), read standard Battery/Device Info characteristics, or flash RFC-9402 beacon configuration directly over USB to an ESP32/nRF52 microcontroller at `115200` baud. |
 | **9** | **Signed Audit Exports & Server Outreach API** (`/src/components/PrivacyBeacon.tsx`, `/src/components/TechOutreachHub.tsx`, `/server.ts`) | Export detection & telemetry logs wrapped in verifiable ECDSA P-256 envelopes, or draft Gemini outreach pitches & dispatch live emails when `GEMINI_API_KEY` and `RESEND_API_KEY` + `OUTREACH_FROM_EMAIL` are configured. |
@@ -365,6 +382,7 @@ TASK PROTOCOLS:
 | **17** | **Public Deep-Link QR Verification (`?verify=...`)** (`/src/lib/qrDeepLink.ts`, `/src/components/PrivacyPassportModal.tsx`, `/src/App.tsx`) | Scan any Citizen Passport, Doorway Placard, or W3C Consent Pass QR code with a native phone camera (or click **Copy Verify Link**) to open BlurBubble directly into offline ECDSA signature verification. |
 | **18** | **Public Legal Routes, Live Launch Audit & Web Share** (`/public/privacy.html`, `/src/components/PublicLegalModal.tsx`, `/src/components/AppStoreLaunchModal.tsx`) | Open footer links (`#privacy`, `#terms`, `/privacy.html`) or the **Launch & PWA Readiness** modal to verify live HTTPS, API key status, install PWA shortcuts, or share the public link. |
 | **19** | **Capacitor Native Plugins & Multi-Board PlatformIO Kit** (`/production_assets/mobile/capacitor/*`, `/src/components/WebSerialProvisioner.tsx`) | Drop ready-made Swift/Kotlin BLE plugins plus `Info.plist`/`AndroidManifest` permissions into `cap:ios`/`cap:android`, or download `platformio.ini` to flash ESP32-C3 / nRF52840 beacons directly. |
+| **20** | **Motion-Tracking Photo/Camera Redactor & Simulator Lab Toggle** (`/src/lib/liveVisionTracker.ts`, `/src/components/glasses/PhotoPrivacyRedactor.tsx`, `/src/components/app/AppNavigationHeader.tsx`) | Upload photos or stream live camera video with face & full-body blur tracking that follows movement across frames, and toggle engineering RF tabs cleanly via **Simulator Lab**. |
 
 ---
 
@@ -413,6 +431,6 @@ These capabilities were analyzed during engineering reviews and **intentionally 
 
 Verified across `/src/`, `/server.ts`, `/tests/`, and `/public/`:
 * **Identity & Aesthetic**: Strictly preserves the `slate-950` / `emerald-400` tactical slate design system, `lucide-react` icon exclusivity, and Framer Motion (`motion/react`) responsiveness wrapped in `<MotionConfig reducedMotion="user">`.
-* **Architecture Purity**: Zero orphaned `.ts`/`.tsx` modules inside `/src/`, zero `window.alert`/`window.open` popups, zero hardcoded Lock PINs or mock passkey auto-unlocks, and zero unrequested server-side databases. Reference hardware/patent assets in `/production_assets/` and `/src/hardware_reference/` remain cleanly separated from the web runtime bundle.
+* **Architecture Purity & Verification**: Zero orphaned `.ts`/`.tsx` modules inside `/src/`, zero `window.alert`/`window.open` popups, zero hardcoded Lock PINs or mock passkey auto-unlocks, zero unrequested server-side databases, and **36 / 36** passing unit tests across 10 `/tests/*.test.ts` suites (`npm test`). Reference hardware/patent assets in `/production_assets/` and `/src/hardware_reference/` remain cleanly separated from the web runtime bundle.
 
 

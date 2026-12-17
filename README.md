@@ -103,7 +103,7 @@ This learning project utilizes a modern, highly optimized full-stack developer a
 *   **DSP & Crypto Engine**: Web Audio API synthesis + Web Crypto (`SubtleCrypto`) ECDSA P-256 digital signatures with live verification
 *   **Optional AI Backend Proxy**: Express (`server.ts`) + `@google/genai` (`gemini-4-hydrogen`) server-side proxy with per-IP rate limiting and strict payload validation
 *   **Icons**: Exclusively imported from `lucide-react`
-*   **Build & Compiling**: Vite & ESBuild for optimal tree-shaking, fast module bundling, and zero-latency preview refreshes
+*   **Build, Splitting & Automated Tests**: Vite & ESBuild with vendor/route code splitting, `tsx --test` automated TypeScript test suite (36 tests across 10 suites), and zero-latency preview refreshes
 
 ---
 
@@ -150,7 +150,7 @@ We welcome open-source contributions, patent feedback, and physical hardware fla
    ```bash
    npm run dev
    ```
-4. **Run the automated cryptographic & rules test suite**:
+4. **Run the automated cryptographic, wire-protocol & rules test suite (36 tests)**:
    ```bash
    npm test
    ```
@@ -163,9 +163,9 @@ We welcome open-source contributions, patent feedback, and physical hardware fla
 
 ## 🌟 Key Product Capabilities
 
-- **Dual-Experience Interface**:
-  - **🌱 Simple Citizen Mode**: An ultra-clean, minimalist interface designed for everyday users and families with a dismissible 10-second Quick Privacy Setup, big tactile buttons, friendly masking options, and clear range badges.
-  - **⚡ Tactical Pro Mode**: Advanced RF telemetry, D3 signal propagation maps, calibrated RSSI gauges, lazy Recharts power & signal history area charts, and raw cryptographic registers.
+- **Dual-Experience Interface & Simulator Lab Grouping**:
+  - **🌱 Simple Citizen Mode**: A clean, minimalist interface with closeable/collapsible dashboard widgets, a dismissible 10-second Quick Privacy Setup, big tactile shield controls, friendly masking options, and clear range badges.
+  - **⚡ Tactical Pro Mode & `Simulator Lab` Toggle**: Advanced RF telemetry, D3 signal propagation maps, calibrated RSSI gauges, lazy Recharts power & signal history charts, and engineering simulators cleanly grouped behind a `Simulator Lab` toggle.
 - **1-Click Privacy Lifestyle Profiles & Reactive Auto-Scheduling**:
   - 🚇 *Transit / Commute*: 6m radius, strict face blur, acoustic watermarking, high haptic alerts.
   - ☕ *Public Cafe & Work*: 10m radius, AI background magic removal, silent notifications.
@@ -173,16 +173,16 @@ We welcome open-source contributions, patent feedback, and physical hardware fla
   - 👻 *Ghost Stealth Cloak*: 40m radius, full ultrasonic microphone saturation, zero retention, rotating IDs.
   - 🏠 *Home Safe Zone*: 3m radius, battery saver, trusted beacon whitelist.
   - Reactive 30-second schedule evaluator automatically applies active `scheduleSlots` transitions while preserving manual overrides.
-- **RFC-9402 Scannable QR Privacy Passport & Offline Camera Verifier**:
-  - Persistent IndexedDB-stored Web Crypto ECDSA P-256 identity keypairs (`identityKeyStore.ts`) with manual rotation, ECDSA-signed audit log JSON exports, scannable QR code credentials, and a **Verify Any Passport** tab supporting live webcam QR scanning (`jsqr`) plus offline JSON verification (`verifySignedPassportEnvelope()`).
+- **RFC-9402 Scannable QR Privacy Passport, W3C Consent Passes & Offline Verifier**:
+  - Persistent IndexedDB-stored Web Crypto ECDSA P-256 identity keypairs (`identityKeyStore.ts`) with manual rotation, ECDSA-signed audit log & OEM SLA exports, scannable `?verify=...` deep-link QR credentials, W3C `did:blur` Consent Passes, and a **Verify Any Passport** tab supporting live webcam QR scanning (`jsqr`) plus offline verification (`verifySignedPassportEnvelope()`).
   - Hardened App Lock (`appLockCrypto.ts`) combining hardware WebAuthn `allowCredentials` assertions with 100k-round salted PBKDF2-SHA256 Lock PIN verification.
-- **Practical Daily Privacy Utility & Encrypted Portability**:
-  - EXIF-stripped redacted PNG snapshot and WebM redacted video export (`redactedMediaExport.ts`) inside `GlassesHUD.tsx`, baking blur, pixelation, black bar, emoji, or generative masks directly into downloaded media pixels.
+- **On-Device Photo/Camera Face & Body Redactor + Encrypted Portability**:
+  - Live motion-tracking face & full-body redaction (`liveVisionTracker.ts` + `PhotoPrivacyRedactor.tsx`) using optical centroid tracking, browser `FaceDetector`, and silhouette fallback—plus EXIF-stripped PNG and WebM export (`redactedMediaExport.ts`).
   - Continuous `navigator.geolocation.watchPosition()` background geofencing (`App.tsx`) synced with `GoogleMapsPrivacyRadar.tsx`, PBKDF2 + AES-256-GCM encrypted backup export/restore (`EncryptedBackupPanel.tsx`), and 100% offline SVG avatars (`offlineAvatars.ts`).
-  - Opt-in Web Bluetooth GATT service/battery/manufacturer inspection, **USB Web Serial** ESP32/nRF52 RFC-9402 firmware provisioner (`WebSerialProvisioner.tsx` + downloadable `.ino`), and Web Audio 1.2s live microphone FFT spectrum sampling.
-- **Installable Progressive Web App (PWA) & Hardened Server**:
-  - Full Web App Manifest (`/manifest.webmanifest`), SVG & rasterized PNG icons (`192x192`, `512x512`, maskable, and Apple touch icon), offline Workbox precaching, and interactive install prompts (`usePWAInstall`).
-  - Express backend (`server.ts`) protected with `helmet`, per-IP sliding-window rate limiting, `/api/health`, and optional Resend transactional email dispatch (`RESEND_API_KEY`).
+  - Safe-Zone & Commercial Launch Studio (`VenueComplianceStudio.tsx`) generating signed doorway QR placards and anchor coverage quotes, opt-in Web Bluetooth GATT inspection, **USB Web Serial** ESP32/nRF52 RFC-9402 firmware provisioning (`WebSerialProvisioner.tsx` + PlatformIO kit), and live RFC-9402 `0xFE69`/`0xFD70` wire packet & ZKM workbench (`ProtocolSiliconLab.tsx`).
+- **Installable Progressive Web App (PWA), Capacitor Native Bridge & Hardened Server**:
+  - Full Web App Manifest (`/manifest.webmanifest` + app shortcuts), SVG & rasterized PNG icons (`192x192`, `512x512`, maskable, and Apple touch icon), offline Workbox precaching, drop-in Capacitor iOS Swift / Android Kotlin BLE plugins, and interactive install prompts (`usePWAInstall`).
+  - Express backend (`server.ts`) protected with `helmet`, per-IP sliding-window rate limiting, `/api/health`, `/api/venue/pilot-request`, and optional Resend transactional email dispatch (`RESEND_API_KEY`).
 - **D3 Radial RSSI Signal Gauge & Lazy Recharts Telemetry**: Real-time Link Budget, Link Margin (dB), and Packet Delivery Ratio (PDR %), plus 6-hour power consumption and signal history area charts.
 - **Global Hotkey Navigation & Reduced Motion**: `Ctrl+K` for instant command palette search, `S` for shield toggle, `M` for audio mute, `1-4` for view tabs, `Esc` to dismiss, and `<MotionConfig reducedMotion="user">`.
 

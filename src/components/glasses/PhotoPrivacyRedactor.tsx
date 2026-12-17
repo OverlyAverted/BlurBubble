@@ -24,6 +24,12 @@ import {
   RedactionZone,
   renderMultiZoneRedactedImage,
 } from '../../lib/redactedMediaExport';
+import {
+  createTrackerInternalState,
+  LiveTrackMode,
+  TrackedCameraZone,
+  trackLiveVideoSubjects,
+} from '../../lib/liveVisionTracker';
 
 interface PhotoPrivacyRedactorProps {
   citizenState: CitizenState;
@@ -115,7 +121,11 @@ export const PhotoPrivacyRedactor: React.FC<PhotoPrivacyRedactorProps> = ({
   const [cameraActive, setCameraActive] = useState(false);
   const [facingMode, setFacingMode] = useState<'user' | 'environment'>('user');
   const [cameraError, setCameraError] = useState<string | null>(null);
-  const [camZone, setCamZone] = useState<{ x: number; y: number }>({ x: 50, y: 42 });
+  const [trackMode, setTrackMode] = useState<LiveTrackMode>('face');
+  const [trackedZones, setTrackedZones] = useState<TrackedCameraZone[]>([
+    { id: 'track-0', x: 50, y: 42, wPct: 22, hPct: 34, source: 'cluster_motion' },
+  ]);
+  const [isDraggingCamZone, setIsDraggingCamZone] = useState(false);
   const [isRecordingClip, setIsRecordingClip] = useState(false);
   const [recordSeconds, setRecordSeconds] = useState(0);
   const [exportStatus, setExportStatus] = useState<string | null>(null);
@@ -124,21 +134,24 @@ export const PhotoPrivacyRedactor: React.FC<PhotoPrivacyRedactorProps> = ({
   const loadedImageRef = useRef<HTMLImageElement | null>(null);
   const previewCanvasRef = useRef<HTMLCanvasElement | null>(null);
   const pixelBufferRef = useRef<HTMLCanvasElement | null>(null);
+  const trackSampleCanvasRef = useRef<HTMLCanvasElement | null>(null);
+  const trackerStateRef = useRef(createTrackerInternalState());
   const videoRef = useRef<HTMLVideoElement | null>(null);
+  const camStageRef = useRef<HTMLDivElement | null>(null);
   const streamRef = useRef<MediaStream | null>(null);
   const mediaRecorderRef = useRef<MediaRecorder | null>(null);
   const recordRafRef = useRef<number | null>(null);
   const recordTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const camExportParamsRef = useRef({
-    x: 50,
-    y: 42,
+    zones: trackedZones,
+    trackMode: 'face' as LiveTrackMode,
     mode: maskMode,
     mirrored: true,
   });
 
   camExportParamsRef.current = {
-    x: camZone.x,
-    y: camZone.y,
+    zones: trackedZones,
+    trackMode,
     mode: maskMode,
     mirrored: facingMode === 'user',
   };
@@ -171,39 +184,56 @@ export const PhotoPrivacyRedactor: React.FC<PhotoPrivacyRedactorProps> = ({
     });
   }, [sourceMode, photoUrl, zones, maskMode, blurStrength, selectedZoneId, includeStamp]);
 
-  // Auto-detect faces on live camera when supported
+  // Real-time multi-layer Face + Full Body tracker (FaceDetector API + Chrominance/Motion cluster fallback)
   useEffect(() => {
-    if (sourceMode !== 'camera' || !cameraActive) return;
+    if (sourceMode !== 'camera' || !cameraActive || trackMode === 'manual') return;
     let cancelled = false;
+    let rafId = 0;
+    let lastTick = 0;
+    let busy = false;
+
     const FaceDetectorCtor = (window as any).FaceDetector;
-    const detector = FaceDetectorCtor ? new FaceDetectorCtor({ fastMode: true, maxDetectedFaces: 3 }) : null;
+    const detector = FaceDetectorCtor ? new FaceDetectorCtor({ fastMode: true, maxDetectedFaces: 4 }) : null;
+    if (!trackSampleCanvasRef.current) {
+      trackSampleCanvasRef.current = document.createElement('canvas');
+    }
+    const sampleCanvas = trackSampleCanvasRef.current;
 
-    const timer = window.setInterval(async () => {
-      if (cancelled || !detector || !videoRef.current || videoRef.current.readyState < 2) return;
-      try {
-        const faces = await detector.detect(videoRef.current);
-        if (!cancelled && faces && faces.length > 0) {
-          const box = faces[0].boundingBox;
-          const vw = videoRef.current.videoWidth || 640;
-          const vh = videoRef.current.videoHeight || 480;
-          let xPct = ((box.x + box.width / 2) / vw) * 100;
-          const yPct = ((box.y + box.height / 2) / vh) * 100;
-          if (facingMode === 'user') xPct = 100 - xPct;
-          setCamZone({
-            x: Math.max(12, Math.min(88, xPct)),
-            y: Math.max(12, Math.min(88, yPct)),
-          });
-        }
-      } catch {
-        // Silent fallback to manual drag position
-      }
-    }, 180);
+    const tick = (now: number) => {
+      if (cancelled) return;
+      rafId = requestAnimationFrame(tick);
+      if (busy || now - lastTick < 40) return; // ~25 fps smooth tracking without CPU overload
+      lastTick = now;
 
+      const video = videoRef.current;
+      if (!video || video.readyState < 2) return;
+
+      busy = true;
+      const stageRect = camStageRef.current?.getBoundingClientRect();
+      const viewportAspect = stageRect && stageRect.height > 0 ? stageRect.width / stageRect.height : 16 / 9;
+
+      void trackLiveVideoSubjects(video, sampleCanvas, trackerStateRef.current, {
+        mode: trackMode === 'body' ? 'body' : 'face',
+        isMirrored: facingMode === 'user',
+        viewportAspect,
+        faceDetector: detector,
+      })
+        .then((zonesOut) => {
+          if (!cancelled && zonesOut.length > 0) {
+            setTrackedZones(zonesOut);
+          }
+        })
+        .finally(() => {
+          busy = false;
+        });
+    };
+
+    rafId = requestAnimationFrame(tick);
     return () => {
       cancelled = true;
-      window.clearInterval(timer);
+      cancelAnimationFrame(rafId);
     };
-  }, [sourceMode, cameraActive, facingMode]);
+  }, [sourceMode, cameraActive, facingMode, trackMode]);
 
   const stopLiveCamera = () => {
     if (mediaRecorderRef.current && mediaRecorderRef.current.state !== 'inactive') {
@@ -229,6 +259,8 @@ export const PhotoPrivacyRedactor: React.FC<PhotoPrivacyRedactorProps> = ({
 
   const startLiveCamera = async (nextFacing: 'user' | 'environment' = facingMode) => {
     stopLiveCamera();
+    trackerStateRef.current.prevLuma = null;
+    trackerStateRef.current.missedFrames = 0;
     setCameraError(null);
     setSourceMode('camera');
     try {
@@ -410,6 +442,7 @@ export const PhotoPrivacyRedactor: React.FC<PhotoPrivacyRedactorProps> = ({
         exportCanvas.height = videoRef.current?.videoHeight || 540;
         const ctx = exportCanvas.getContext('2d');
         if (!ctx) return;
+        const primary = trackedZones[0] || { x: 50, y: 42 };
         drawRedactedCompositeFrame(ctx, videoRef.current, getPixelBuffer(), {
           width: exportCanvas.width,
           height: exportCanvas.height,
@@ -417,9 +450,10 @@ export const PhotoPrivacyRedactor: React.FC<PhotoPrivacyRedactorProps> = ({
           shouldRedact: true,
           privacyLevel: maskMode,
           emergencyActive: false,
-          trackingMode: 'face',
-          blurXPercent: camZone.x,
-          blurYPercent: camZone.y,
+          trackingMode: trackMode === 'body' ? 'body' : 'face',
+          blurXPercent: primary.x,
+          blurYPercent: primary.y,
+          trackedZones,
           anonymousId: citizenState.anonymousId,
         });
       }
@@ -436,7 +470,7 @@ export const PhotoPrivacyRedactor: React.FC<PhotoPrivacyRedactorProps> = ({
       }
 
       triggerBlobDownload(blob, filename);
-      setExportStatus(`Saved ${filename} (${zones.length || 1} redacted zone${zones.length > 1 ? 's' : ''}, EXIF stripped).`);
+      setExportStatus(`Saved ${filename} (${zones.length || trackedZones.length || 1} redacted zone${(sourceMode === 'photo' ? zones.length : trackedZones.length) > 1 ? 's' : ''}, EXIF stripped).`);
       addLog({
         deviceModel: sourceMode === 'photo' ? 'ZERO_EXIF_PHOTO_REDACTOR' : 'LIVE_CAMERA_REDACTOR',
         action: 'censored',
@@ -465,6 +499,7 @@ export const PhotoPrivacyRedactor: React.FC<PhotoPrivacyRedactorProps> = ({
 
     const drawLoop = () => {
       const p = camExportParamsRef.current;
+      const primary = p.zones[0] || { x: 50, y: 42 };
       drawRedactedCompositeFrame(ctx, videoRef.current, getPixelBuffer(), {
         width: canvas.width,
         height: canvas.height,
@@ -472,9 +507,10 @@ export const PhotoPrivacyRedactor: React.FC<PhotoPrivacyRedactorProps> = ({
         shouldRedact: true,
         privacyLevel: p.mode,
         emergencyActive: false,
-        trackingMode: 'face',
-        blurXPercent: p.x,
-        blurYPercent: p.y,
+        trackingMode: p.trackMode === 'body' ? 'body' : 'face',
+        blurXPercent: primary.x,
+        blurYPercent: primary.y,
+        trackedZones: p.zones,
         anonymousId: citizenState.anonymousId,
       });
       recordRafRef.current = requestAnimationFrame(drawLoop);
@@ -707,7 +743,22 @@ export const PhotoPrivacyRedactor: React.FC<PhotoPrivacyRedactorProps> = ({
             )
           ) : (
             <div className="p-3 sm:p-4 space-y-3">
-              <div className="relative aspect-video bg-black rounded-xl border border-slate-800 overflow-hidden">
+              <div
+                ref={camStageRef}
+                onPointerMove={(e) => {
+                  if (!isDraggingCamZone || !camStageRef.current) return;
+                  const rect = camStageRef.current.getBoundingClientRect();
+                  const x = Math.max(10, Math.min(90, ((e.clientX - rect.left) / rect.width) * 100));
+                  const y = Math.max(10, Math.min(90, ((e.clientY - rect.top) / rect.height) * 100));
+                  setTrackedZones((prev) => {
+                    const first = prev[0] || { id: 'track-0', x: 50, y: 42, wPct: 22, hPct: 34, source: 'manual' as const };
+                    return [{ ...first, x, y, source: 'manual' }];
+                  });
+                }}
+                onPointerUp={() => setIsDraggingCamZone(false)}
+                onPointerCancel={() => setIsDraggingCamZone(false)}
+                className="relative aspect-video bg-black rounded-xl border border-slate-800 overflow-hidden touch-none"
+              >
                 <video
                   ref={videoRef}
                   playsInline
@@ -715,42 +766,53 @@ export const PhotoPrivacyRedactor: React.FC<PhotoPrivacyRedactorProps> = ({
                   className={`w-full h-full object-cover ${facingMode === 'user' ? 'scale-x-[-1]' : ''}`}
                 />
                 {cameraActive ? (
-                  <div
-                    onPointerDown={(e) => {
-                      const rect = e.currentTarget.parentElement?.getBoundingClientRect();
-                      if (!rect) return;
-                      const x = Math.max(10, Math.min(90, ((e.clientX - rect.left) / rect.width) * 100));
-                      const y = Math.max(10, Math.min(90, ((e.clientY - rect.top) / rect.height) * 100));
-                      setCamZone({ x, y });
-                    }}
-                    style={{
-                      left: `${camZone.x}%`,
-                      top: `${camZone.y}%`,
-                      transform: 'translate(-50%, -50%)',
-                    }}
-                    className="absolute w-28 h-36 rounded-full border-2 border-emerald-400/80 backdrop-blur-xl bg-slate-950/25 flex items-center justify-center cursor-move shadow-[0_0_24px_rgba(52,211,153,0.3)]"
-                  >
-                    {maskMode === 'emoji' && <span className="text-4xl select-none">🛡️</span>}
-                    {maskMode === 'black_bar' && (
-                      <div className="w-full h-9 bg-black border border-slate-700 flex items-center justify-center text-[10px] font-mono text-rose-400 font-bold">
-                        REDACTED
-                      </div>
-                    )}
-                    {maskMode === 'pixelate' && (
-                      <div
-                        className="w-full h-full rounded-full opacity-90"
-                        style={{
-                          backgroundImage: 'radial-gradient(rgba(255,255,255,0.35) 2px, transparent 0)',
-                          backgroundSize: '8px 8px',
-                        }}
-                      />
-                    )}
-                  </div>
+                  trackedZones.map((zone) => (
+                    <div
+                      key={zone.id}
+                      onPointerDown={(e) => {
+                        e.stopPropagation();
+                        setTrackMode('manual');
+                        setIsDraggingCamZone(true);
+                        if (camStageRef.current) {
+                          const rect = camStageRef.current.getBoundingClientRect();
+                          const x = Math.max(10, Math.min(90, ((e.clientX - rect.left) / rect.width) * 100));
+                          const y = Math.max(10, Math.min(90, ((e.clientY - rect.top) / rect.height) * 100));
+                          setTrackedZones([{ ...zone, x, y, source: 'manual' }]);
+                        }
+                      }}
+                      style={{
+                        left: `${zone.x}%`,
+                        top: `${zone.y}%`,
+                        width: `${zone.wPct}%`,
+                        height: `${zone.hPct}%`,
+                        transform: 'translate(-50%, -50%)',
+                      }}
+                      className={`absolute border-2 border-emerald-400/85 backdrop-blur-xl bg-slate-950/25 flex items-center justify-center cursor-move shadow-[0_0_24px_rgba(52,211,153,0.3)] transition-[left,top,width,height] duration-75 ${
+                        trackMode === 'body' ? 'rounded-[2.5rem]' : 'rounded-full'
+                      }`}
+                    >
+                      {maskMode === 'emoji' && <span className="text-4xl select-none">🛡️</span>}
+                      {maskMode === 'black_bar' && (
+                        <div className="w-full h-9 bg-black border border-slate-700 flex items-center justify-center text-[10px] font-mono text-rose-400 font-bold">
+                          REDACTED
+                        </div>
+                      )}
+                      {maskMode === 'pixelate' && (
+                        <div
+                          className="w-full h-full rounded-[inherit] opacity-90"
+                          style={{
+                            backgroundImage: 'radial-gradient(rgba(255,255,255,0.35) 2px, transparent 0)',
+                            backgroundSize: '8px 8px',
+                          }}
+                        />
+                      )}
+                    </div>
+                  ))
                 ) : (
                   <div className="absolute inset-0 flex flex-col items-center justify-center p-6 text-center gap-3 bg-slate-950/90">
                     <Camera className="w-8 h-8 text-slate-500" />
                     <p className="text-xs text-slate-400 max-w-sm">
-                      {cameraError || 'Camera stream paused. Tap Start Camera to test live face blurring.'}
+                      {cameraError || 'Camera stream paused. Tap Start Camera to test live face & body tracking.'}
                     </p>
                     <button
                       type="button"
@@ -763,22 +825,34 @@ export const PhotoPrivacyRedactor: React.FC<PhotoPrivacyRedactorProps> = ({
                 )}
 
                 {cameraActive && (
-                  <div className="absolute top-3 left-3 flex items-center gap-1.5 bg-slate-950/85 border border-slate-800 rounded-xl p-1">
-                    {(['user', 'environment'] as const).map((mode) => (
-                      <button
-                        key={mode}
-                        type="button"
-                        onClick={() => {
-                          setFacingMode(mode);
-                          void startLiveCamera(mode);
-                        }}
-                        className={`px-3 py-1.5 rounded-lg text-[11px] font-mono font-bold cursor-pointer ${
-                          facingMode === mode ? 'bg-emerald-500 text-slate-950' : 'text-slate-400 hover:text-white'
-                        }`}
-                      >
-                        {mode === 'user' ? 'Front' : 'Back'}
-                      </button>
-                    ))}
+                  <div className="absolute top-3 left-3 right-3 flex flex-wrap items-center justify-between gap-2 pointer-events-none">
+                    <div className="flex items-center gap-1.5 bg-slate-950/85 border border-slate-800 rounded-xl p-1 pointer-events-auto">
+                      {(['user', 'environment'] as const).map((mode) => (
+                        <button
+                          key={mode}
+                          type="button"
+                          onClick={() => {
+                            setFacingMode(mode);
+                            void startLiveCamera(mode);
+                          }}
+                          className={`px-3 py-1.5 rounded-lg text-[11px] font-mono font-bold cursor-pointer ${
+                            facingMode === mode ? 'bg-emerald-500 text-slate-950' : 'text-slate-400 hover:text-white'
+                          }`}
+                        >
+                          {mode === 'user' ? 'Front' : 'Back'}
+                        </button>
+                      ))}
+                    </div>
+
+                    <div className="px-2.5 py-1 rounded-xl bg-slate-950/85 border border-emerald-500/35 text-[11px] font-mono font-bold text-emerald-300">
+                      {trackMode === 'manual'
+                        ? 'Manual Lock'
+                        : trackMode === 'body'
+                          ? 'Full-Body Tracking'
+                          : trackedZones.length > 1
+                            ? `Tracking ${trackedZones.length} Faces`
+                            : 'Face Auto-Tracking'}
+                    </div>
                   </div>
                 )}
               </div>
@@ -815,6 +889,56 @@ export const PhotoPrivacyRedactor: React.FC<PhotoPrivacyRedactorProps> = ({
               ))}
             </div>
           </div>
+
+          {/* Live Camera Tracking Target (Face / Full Body / Manual) */}
+          {sourceMode === 'camera' && (
+            <div className="space-y-2.5 pt-2 border-t border-slate-800">
+              <span className="text-[11px] font-mono font-bold uppercase tracking-wider text-slate-400 block">
+                Follow Mode
+              </span>
+              <div className="grid grid-cols-3 gap-1.5">
+                {[
+                  { id: 'face' as const, label: 'Face Track' },
+                  { id: 'body' as const, label: 'Full Body' },
+                  { id: 'manual' as const, label: 'Manual' },
+                ].map((opt) => (
+                  <button
+                    key={opt.id}
+                    id={`btn-camera-track-${opt.id}`}
+                    type="button"
+                    onClick={() => {
+                      setTrackMode(opt.id);
+                      if (opt.id !== 'manual') {
+                        trackerStateRef.current.missedFrames = 0;
+                        setTrackedZones((prev) => {
+                          const first = prev[0] || { id: 'track-0', x: 50, y: 42, wPct: 22, hPct: 34, source: 'cluster_motion' as const };
+                          return [
+                            {
+                              ...first,
+                              wPct: opt.id === 'body' ? 28 : 22,
+                              hPct: opt.id === 'body' ? 62 : 34,
+                            },
+                          ];
+                        });
+                      }
+                    }}
+                    className={`min-h-[42px] px-2 py-2 rounded-xl text-xs font-bold border transition cursor-pointer ${
+                      trackMode === opt.id
+                        ? 'bg-emerald-500/20 border-emerald-400 text-emerald-300'
+                        : 'bg-slate-950 border-slate-800 text-slate-300 hover:border-slate-700'
+                    }`}
+                  >
+                    {opt.label}
+                  </button>
+                ))}
+              </div>
+              <p className="text-[11px] text-slate-400 leading-snug">
+                {trackMode === 'manual'
+                  ? 'Drag the blur zone anywhere on the video. Tap Face Track or Full Body to resume following.'
+                  : 'Automatically follows movement on-device. Drag the blur zone anytime to lock a spot.'}
+              </p>
+            </div>
+          )}
 
           {/* Blur Strength + Stamp */}
           {sourceMode === 'photo' && (

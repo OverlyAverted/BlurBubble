@@ -24,7 +24,7 @@ import {
 import { CitizenState, DetectionLog } from '../../types';
 import { LiveStatusClock } from '../LiveStatusClock';
 import { ShieldUptimeTimer } from '../ShieldUptimeTimer';
-import RadarSweepOverlay from '../RadarSweepOverlay';
+const RadarSweepOverlay = React.lazy(() => import('../RadarSweepOverlay'));
 import { RfLinkBudgetResult, ObstructionPreset } from '../../lib/rfLinkBudget';
 import { playAlertSound } from '../../lib/audioAlerts';
 
@@ -104,7 +104,7 @@ export const StatusBarTelemetryHud: React.FC<StatusBarTelemetryHudProps> = ({
   } = linkBudget;
 
   return (
-    <div className="bg-slate-950/95 border-b border-slate-900/60 text-slate-400 text-xs pt-[max(0.5rem,env(safe-area-inset-top))] pb-2 px-2.5 sm:px-4 font-mono select-none flex items-center justify-between gap-1.5 sm:gap-2 backdrop-blur-md max-w-full overflow-x-clip">
+    <div className="relative z-[60] w-full max-w-full bg-slate-950/95 border-b border-slate-900/60 text-slate-400 text-xs pt-[max(0.5rem,env(safe-area-inset-top))] pb-2 px-2.5 sm:px-4 font-mono select-none flex items-center justify-between gap-1.5 sm:gap-2 backdrop-blur-md">
       <div className="flex items-center gap-1.5 sm:gap-3 min-w-0">
         <LiveStatusClock />
         <span className="text-slate-700 select-none text-[9px] hidden sm:inline">•</span>
@@ -359,7 +359,7 @@ export const StatusBarTelemetryHud: React.FC<StatusBarTelemetryHudProps> = ({
                   e.preventDefault();
                   e.stopPropagation();
                 }}
-                className="absolute right-0 top-full mt-2 w-[min(20rem,calc(100vw-1.5rem))] max-h-[80dvh] overflow-y-auto bg-slate-950/98 border border-emerald-500/40 rounded-2xl shadow-[0_0_30px_rgba(16,185,129,0.25)] backdrop-blur-xl p-4 text-slate-200 z-[100] flex flex-col font-sans select-none"
+                className="absolute right-0 top-full mt-2 w-[min(20rem,calc(100vw-1.5rem))] max-h-[calc(100dvh-4.5rem)] overflow-y-auto bg-slate-950 border border-emerald-500/40 rounded-2xl shadow-[0_16px_45px_rgba(0,0,0,0.85),0_0_30px_rgba(16,185,129,0.25)] p-4 text-slate-200 z-[100] flex flex-col font-sans select-none"
               >
                 <div className="flex items-center justify-between border-b border-slate-800 pb-2.5 mb-3">
                   <div className="flex items-center gap-2">
@@ -592,7 +592,7 @@ export const StatusBarTelemetryHud: React.FC<StatusBarTelemetryHudProps> = ({
                   touchAction: 'manipulation'
                 }}
                 id="statusbar-bubble-indicator-tooltip"
-                className="absolute right-0 top-full mt-2 w-[min(22rem,calc(100vw-1.5rem))] sm:w-96 max-w-[calc(100vw-1.5rem)] max-h-[85dvh] overflow-y-auto bg-slate-950/98 border border-slate-800/90 rounded-2xl shadow-[0_16px_45px_rgba(0,0,0,0.85),0_0_24px_rgba(16,185,129,0.15)] backdrop-blur-xl p-4 text-slate-200 z-[60] flex flex-col font-sans select-none scrollbar-thin scrollbar-thumb-slate-800 scrollbar-track-slate-950/60"
+                className="absolute right-0 top-full mt-2 w-[min(22rem,calc(100vw-1.5rem))] sm:w-96 max-w-[calc(100vw-1.5rem)] max-h-[calc(100dvh-4.5rem)] overflow-y-auto bg-slate-950 border border-slate-700/90 rounded-2xl shadow-[0_16px_45px_rgba(0,0,0,0.85),0_0_24px_rgba(16,185,129,0.15)] p-4 text-slate-200 z-[60] flex flex-col font-sans select-none scrollbar-thin scrollbar-thumb-slate-800 scrollbar-track-slate-950/60"
               >
                 <div className="flex items-center justify-between border-b border-slate-900 pb-2 mb-2.5">
                   <div className="flex items-center gap-1.5">
@@ -1239,24 +1239,26 @@ export const StatusBarTelemetryHud: React.FC<StatusBarTelemetryHudProps> = ({
 
           <AnimatePresence>
             {showRadarSweep && (
-              <RadarSweepOverlay
-                isBroadcasting={citizenState.isBroadcasting}
-                rangeMeters={citizenState.rangeMeters}
-                onToggleBroadcast={() => {
-                  const updated = !citizenState.isBroadcasting;
-                  setCitizenState(prev => ({ ...prev, isBroadcasting: updated }));
-                  addLog({
-                    deviceModel: 'WEARABLE_SHIELD',
-                    action: updated ? 'censored' : 'ignored',
-                    shieldApplied: updated ? 'SHIELD BROADCAST ACTIVE' : 'SHIELD BROADCAST SILENT',
-                    distance: 0,
-                    rotatedId: 'BROADCAST_SIG_MANUAL'
-                  });
-                }}
-                onChangeRange={(newRange) => setCitizenState(prev => ({ ...prev, rangeMeters: newRange }))}
-                onClose={() => setShowRadarSweep(false)}
-                addLog={addLog}
-              />
+              <React.Suspense fallback={null}>
+                <RadarSweepOverlay
+                  isBroadcasting={citizenState.isBroadcasting}
+                  rangeMeters={citizenState.rangeMeters}
+                  onToggleBroadcast={() => {
+                    const updated = !citizenState.isBroadcasting;
+                    setCitizenState(prev => ({ ...prev, isBroadcasting: updated }));
+                    addLog({
+                      deviceModel: 'WEARABLE_SHIELD',
+                      action: updated ? 'censored' : 'ignored',
+                      shieldApplied: updated ? 'SHIELD BROADCAST ACTIVE' : 'SHIELD BROADCAST SILENT',
+                      distance: 0,
+                      rotatedId: 'BROADCAST_SIG_MANUAL'
+                    });
+                  }}
+                  onChangeRange={(newRange) => setCitizenState(prev => ({ ...prev, rangeMeters: newRange }))}
+                  onClose={() => setShowRadarSweep(false)}
+                  addLog={addLog}
+                />
+              </React.Suspense>
             )}
           </AnimatePresence>
         </div>

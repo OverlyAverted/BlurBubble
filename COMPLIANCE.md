@@ -1,7 +1,7 @@
 # 🔬 BlurBubble Technical Compliance & Regulatory Standards
 **Document Reference: BB-COMP-2026-v2**
 
-This document establishes the technical, wireless, biometric, and safety standards followed by the BlurBubble protocol and dashboard dashboard.
+This document establishes the technical, wireless, biometric, and safety standards followed by the BlurBubble protocol and dashboard.
 
 ---
 
@@ -12,7 +12,7 @@ To prevent radio interference and guarantee legal operation across global jurisd
 ### 1.1 Frequency & Modulation Guidelines
 *   **Operating Band**: 2400.0 MHz to 2483.5 MHz (Industrial, Scientific, and Medical [ISM] Band).
 *   **Modulation**: Gaussian Frequency Shift Keying (GFSK) with Frequency Hopping Spread Spectrum (FHSS) across 40 dedicated channels (Bluetooth Low Energy physical layer mapping).
-*   **Advertised Services**: UUID `0xFD23` (Reserved Opt-Out Compliance Identifier) broadcasting custom localized privacy headers.
+*   **Advertised Services**: Primary UUID `0xFE69` (Compact 12-byte RFC-9402 Opt-Out Service) and Manufacturer Payload `0xFD70` / `0x04BB` (28-byte Extended Hardware AD Frame, superseding legacy `0xFD23` draft test IDs) broadcasting rotating privacy headers.
 
 ### 1.2 Transmit Power & Range Calibration (EIRP Limits)
 The hardware controller restricts maximum RF power output to prevent spatial radio pollution:

@@ -129,7 +129,7 @@ export const HelpCenterModal: React.FC<HelpCenterModalProps> = ({
                     Interactive User Guide
                   </span>
                   <span className="text-[10px] uppercase font-bold tracking-widest text-emerald-400 bg-emerald-500/10 border border-emerald-500/20 px-2.5 py-0.5 rounded-full font-mono">
-                    v1.2 Active
+                    v2.4 Active
                   </span>
                 </div>
                 <h3 className="text-base font-bold flex items-center gap-2">

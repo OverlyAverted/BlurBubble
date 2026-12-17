@@ -51,6 +51,20 @@ export default defineConfig(() => {
               type: 'image/png',
               purpose: 'maskable'
             }
+          ],
+          shortcuts: [
+            {
+              name: 'Safe-Zone Kit',
+              short_name: 'Safe Zone',
+              description: 'Configure venue protection & doorway QR placards',
+              url: '/?tab=safe_zone'
+            },
+            {
+              name: 'Privacy Policy',
+              short_name: 'Privacy',
+              description: 'Read BlurBubble zero-PII privacy policy',
+              url: '/privacy.html'
+            }
           ]
         },
         workbox: {
@@ -79,12 +93,26 @@ export default defineConfig(() => {
     build: {
       rollupOptions: {
         output: {
-          manualChunks: {
-            'vendor-react': ['react', 'react-dom'],
-            'vendor-motion': ['motion'],
-            'vendor-icons': ['lucide-react'],
-            'vendor-charts': ['recharts', 'd3'],
-            'vendor-maps': ['@vis.gl/react-google-maps'],
+          manualChunks(id) {
+            if (!id.includes('node_modules')) return;
+            if (/[\\/]node_modules[\\/](react|react-dom|scheduler)[\\/]/.test(id)) {
+              return 'vendor-react';
+            }
+            if (/[\\/]node_modules[\\/](motion|framer-motion)[\\/]/.test(id)) {
+              return 'vendor-motion';
+            }
+            if (/[\\/]node_modules[\\/]lucide-react[\\/]/.test(id)) {
+              return 'vendor-icons';
+            }
+            if (/[\\/]node_modules[\\/](recharts|d3|d3-[^\\/]+|victory-vendor)[\\/]/.test(id)) {
+              return 'vendor-charts';
+            }
+            if (/[\\/]node_modules[\\/]@vis\.gl[\\/]react-google-maps[\\/]/.test(id)) {
+              return 'vendor-maps';
+            }
+            if (/[\\/]node_modules[\\/](qrcode|jsqr)[\\/]/.test(id)) {
+              return 'vendor-qr';
+            }
           },
         },
       },

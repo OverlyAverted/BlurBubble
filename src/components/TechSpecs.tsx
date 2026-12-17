@@ -236,7 +236,7 @@ export default function TechSpecs({
           )}
         </div>
 
-        <div className="flex items-center gap-1.5 overflow-x-auto scrollbar-none pt-1 border-t border-slate-900">
+        <div className="flex items-center gap-1.5 overflow-x-auto sm:overflow-visible sm:flex-wrap scrollbar-none pt-1 border-t border-slate-900">
           {visibleTabs.map((item) => {
             const Icon = item.icon;
             const isActive = specsTab === item.id;

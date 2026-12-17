@@ -7,12 +7,12 @@ Welcome to the BlurBubble Help Center. Below, we answer common questions about s
 ## 🔒 Privacy & General Protection
 
 ### 1. Does the BlurBubble app or tag track my physical location?
-**No. Absolutely not.**  
-Unlike traditional GPS tracking apps, BlurBubble does not collect, log, or transmit your physical coordinates. Your phone or wearable tag acts solely as a **passive broadcaster**—it simply announces your "do not record me" preference to the immediate surrounding area (about 25 meters). All custom profiles, settings, and historical logs are stored strictly inside your phone’s private storage (`localStorage`) and never leave your device.
+**No. Your location never leaves your device.**  
+Unlike cloud tracking apps, BlurBubble never collects, logs, or transmits your coordinates to external servers. Your wearable tag acts as a **passive opt-out broadcaster** for the surrounding area, and all profiles, settings, and logs stay locally in browser storage (`localStorage` and IndexedDB). If you explicitly opt into **GPS Geofencing** (`watchPosition`) to auto-toggle protection at Safe Zones, coordinates are evaluated strictly on-device in memory.
 
 ### 2. Can strangers or stalkers track me using my BlurBubble signal?
 **No. We use rotating security shields.**  
-To prevent anyone from tracing your movements, BlurBubble rotates your beacon's digital identifier every 30 seconds. To an outside observer, your tag looks like a brand-new, anonymous device every time it changes, keeping you secure from tracking or profiling.
+To prevent anyone from tracing your movements, the RFC-9402 wire protocol derives rolling HMAC-SHA256 ephemeral epoch tokens (**every 300 seconds** for standard citizen profiles and **every 90 seconds** for child/school HOTT protection tags, with rapid preview rotation in the dashboard). To an outside observer, your tag looks like a brand-new, anonymous device each epoch.
 
 ### 3. How does BlurBubble protect my children at school?
 **Through automated School Geofences.**  
@@ -70,8 +70,8 @@ On compliant hardware, the dynamic blur is applied directly inside the camera's 
 ## ⚖️ Open Source & Project Status
 
 ### 9. Is BlurBubble a real commercial product?
-**It is currently an Open Beta Sandbox and learning project.**  
-This repository is an educational space designed to demonstrate and visualize the future of spatial privacy protocols (aligning with draft standards like RFC-9402). While the simulators, cryptographic designs, and web crawlers in the interface are fully functional mockups, the project is a work-in-progress to help developers, schools, and companies understand how spatial opt-out networks can be built.
+**It combines working on-device privacy tools with an Open Beta RFC-9402 ecosystem simulator.**  
+Immediately on your device today, BlurBubble delivers real working local photo & webcam face/body redaction with zero-EXIF PNG/WebM export, signed ECDSA P-256 Privacy Passports & W3C Consent Passes with offline QR verification, printable Safe-Zone doorway signage, AES-256-GCM encrypted backups, PBKDF2/WebAuthn App Lock, and USB Web Serial ESP32 beacon flashing. Because no app can unilaterally override locked third-party camera hardware until manufacturers adopt RFC-9402, the smart-glasses street walk, acoustic crawlers, and RF heatmaps operate as interactive sandboxes demonstrating how compliant hardware ecosystems work.
 
 ### 10. Can I modify the code or build my own version?
 **Yes! The project is licensed under the GNU GPLv3.**  

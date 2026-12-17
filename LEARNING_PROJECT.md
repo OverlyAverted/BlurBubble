@@ -17,8 +17,8 @@ The main goal of this repository is to build hands-on experience with:
 
 ## 🔒 Security Audit & Safe Publication Check
 If you are nervous about making this repository public, rest assured that this project is **100% safe to publish on GitHub**:
-- **NO API Keys or Secrets Exposed**: This application is a fully offline, serverless, client-side simulation. There are no hardcoded Google, Meta, Apple, or custom API tokens or passwords anywhere in the codebase.
-- **NO Sensitive User Data**: All profiles, face hashes, linked smart tags, and compliance logs are stored exclusively in your local browser (`localStorage`). No personal location details, network settings, or photos are ever transmitted to any external server.
+- **NO API Keys or Secrets Exposed**: Core shield, redactor, passport, and simulation workflows run locally in the browser with no required backend. Optional Gemini AI analysis and venue outreach endpoints in `server.ts` run strictly server-side using runtime environment variables (`GEMINI_API_KEY`, `RESEND_API_KEY`)—never committed to source code or exposed in client bundles.
+- **NO Sensitive User Data**: All profiles, face hashes, linked smart tags, and compliance logs are stored exclusively in your local browser (`localStorage` and IndexedDB). No personal location details, network settings, or photos are ever transmitted by default.
 - **Comprehensive `.gitignore` Configured**: Our repository includes an industry-grade `.gitignore` file that automatically excludes IDE settings (`.vscode`, `.idea`), local environments (`.env`, `.env.local`), and build outputs (`dist/`, `node_modules/`), preventing accidental leakages of personal developer keys.
 
 ---
@@ -79,9 +79,9 @@ BlurBubble's open-source protocol is designed to operate seamlessly across exist
 
 ## 🚀 Future Roadmap & Scope for Advancement
 As my development skills mature, I plan to:
-1. **Refactor and modularize** the existing code to improve maintainability and performance.
+1. **Refactor and modularize** the existing code to improve maintainability and performance (ongoing modularization across `src/components/app/`, `beacon/`, `glasses/`, and `techspecs/`).
 2. **Add rigorous error handling** for camera media device failures and Web Audio contexts.
-3. **Write full unit test suites** (using Vitest) to verify Kalman filters, rotation algorithms, and state transitions.
+3. **Expand automated testing** — an automated 36-test TypeScript suite (`npm test` via `tsx --test`) already verifies ECDSA crypto, App Lock PBKDF2, AES-GCM backups, RFC-9402 binary/CRC frames, Safe-Zone links, and schedule rules; next phase is end-to-end browser testing.
 4. **Upgrade to WiFi-Compliant Beacons (Wi-Fi NAN / Neighbor Awareness Networking)** to support higher bandwidth broadcasts.
 5. **Formulate Speculative Future Tech**: Researching sub-terahertz micro-reflectors and active optical prism shielding to physicalize opt-out boundaries.
 

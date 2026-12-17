@@ -295,7 +295,7 @@ export default function App() {
   const [isCustomizerExpanded, setIsCustomizerExpanded] = useState(false);
   const [expandedGroups, setExpandedGroups] = useState<Record<string, boolean>>({
     beacon: true,
-    glasses: false,
+    glasses: true,
     tech: false,
     audit: false
   });
@@ -1069,7 +1069,7 @@ export default function App() {
                 </Suspense>
               </motion.div>
             ) : (
-              <motion.div key={activeView} initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -10 }} transition={{ duration: 0.2 }} className="w-full max-w-full overflow-x-hidden">
+              <motion.div key={activeView} initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -10 }} transition={{ duration: 0.2 }} className="w-full max-w-full overflow-x-clip">
                 <Suspense fallback={<div className="py-20 flex flex-col items-center justify-center gap-3 text-slate-400 font-mono text-xs"><div className="w-7 h-7 rounded-full border-2 border-emerald-500/30 border-t-emerald-400 animate-spin" /><span>Loading workspace...</span></div>}>
                   {activeView === 'citizen' && (
                     <>
