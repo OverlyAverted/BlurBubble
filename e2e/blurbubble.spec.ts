@@ -25,6 +25,10 @@ test.describe('BlurBubble End-to-End Critical User Flows', () => {
   test('opens Privacy Passport Verifier modal, verifies dialog role, and closes on Escape', async ({ page }) => {
     await page.goto('/');
     const passportBtn = page.getByRole('button', { name: /Privacy Passport/i }).first();
+    if (!(await passportBtn.isVisible())) {
+      await page.locator('#simple-actions-dropdown-btn').click();
+    }
+    await expect(passportBtn).toBeVisible();
     await passportBtn.click();
     const dialog = page.getByRole('dialog').first();
     await expect(dialog).toBeVisible();
@@ -35,16 +39,10 @@ test.describe('BlurBubble End-to-End Critical User Flows', () => {
 
   test('opens Safe-Zone Kit preset, generates ECDSA doorway placard, and opens Photo & Camera Redactor', async ({ page }) => {
     await page.goto('/');
-    const safeZoneBtn = page.getByRole('button', { name: /Safe Zone Kit/i }).first();
-    if (await safeZoneBtn.isVisible()) {
-      await safeZoneBtn.click();
-      await expect(page.getByText(/Safe-Zone & Commercial Launch Studio/i)).toBeVisible();
-      await page.locator('#sector-preset-school_youth').click();
-      await expect(page.locator('#input-venue-name')).not.toHaveValue('');
-    } else {
-      await page.getByRole('button', { name: /Safe Zone & Vault/i }).first().click();
-      await expect(page.getByText(/Safe-Zone|Doorway|Placard/i).first()).toBeVisible();
-    }
+    await page.getByRole('button', { name: /Safe Zone & Vault/i }).first().click();
+    await expect(page.getByText(/Safe-Zone|Doorway|Placard/i).first()).toBeVisible();
+    await page.locator('#sector-preset-school_youth').click();
+    await expect(page.locator('#input-venue-name')).not.toHaveValue('');
 
     // Navigate to Smart Glasses HUD / Photo & Camera Redactor
     const redactorBtn = page.getByRole('button', { name: /Photo & Camera|Preview Live Blur HUD|Glasses/i }).first();
