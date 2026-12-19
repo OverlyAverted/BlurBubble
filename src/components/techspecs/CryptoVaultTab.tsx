@@ -8,6 +8,7 @@ import {
   Shield,
   RefreshCw,
 } from 'lucide-react';
+import { OpfsVaultPanel } from './OpfsVaultPanel';
 
 const ProtocolSiliconLab = lazy(() =>
   import('../ProtocolSiliconLab').then((m) => ({ default: m.ProtocolSiliconLab })),
@@ -175,6 +176,8 @@ export function CryptoVaultTab({
           </div>
         )}
       </div>
+
+      <OpfsVaultPanel citizenState={citizenState} onAddLog={onAddLog} />
 
       <Suspense
         fallback={

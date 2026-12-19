@@ -382,18 +382,18 @@ export const BeaconAudioMapTab: React.FC<BeaconAudioMapTabProps> = ({
                 <div className="bg-slate-950/40 border border-slate-800 rounded-xl p-4 space-y-3">
                   <span className="text-xs font-bold text-white block">1. Select Acoustic Scenario</span>
                   <div className="grid grid-cols-2 gap-2">
-                    {[
+                    {([
                       { id: 'dining', label: '☕ Dining Room', key: 'dining' },
                       { id: 'classroom', label: '🏫 Lecture Hall', key: 'classroom' },
                       { id: 'city_square', label: '🏙️ Public Square', key: 'city_square' },
                       { id: 'cafe_inside', label: '🥤 Corner Cafe', key: 'cafe_inside' },
-                    ].map((item) => (
+                    ] as const).map((item) => (
                       <button
                         id={`acoustic-loc-btn-${item.id}`}
                         key={item.id}
                         type="button"
                         onClick={() => {
-                          setAcousticLocation(item.key as any);
+                          setAcousticLocation(item.key);
                           setSelectedAcousticThreat(null);
                           playLocalSoundTest('tactical_click', 50);
                           setAcousticLogs((prev) => [
@@ -421,18 +421,18 @@ export const BeaconAudioMapTab: React.FC<BeaconAudioMapTabProps> = ({
                   </div>
 
                   <div className="grid grid-cols-2 gap-2">
-                    {[
+                    {([
                       { id: 'none', label: '✅ No Barriers', desc: 'Optimal line of sight' },
                       { id: 'wind', label: '💨 High Wind', desc: 'Severe signal dissipation' },
                       { id: 'wall', label: '🧱 Concrete Pillar', desc: 'Symmetric shadow blocks' },
                       { id: 'ac_hum', label: '❄️ AC Comp Hum', desc: 'Acoustic background hum' },
-                    ].map((item) => (
+                    ] as const).map((item) => (
                       <button
                         id={`acoustic-interf-btn-${item.id}`}
                         key={item.id}
                         type="button"
                         onClick={() => {
-                          setAcousticInterference(item.id as any);
+                          setAcousticInterference(item.id);
                           setSelectedAcousticThreat(null);
                           playLocalSoundTest('sonar_chime', 60);
 

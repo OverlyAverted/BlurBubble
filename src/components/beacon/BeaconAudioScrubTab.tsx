@@ -3,6 +3,7 @@ import { motion } from 'motion/react';
 import { Mic, MicOff, RefreshCw, Search, Sparkles } from 'lucide-react';
 import { CitizenState } from '../../types';
 import { DEFAULT_AUDIO_INTEGRATIONS, SocialIntegrationItem } from '../../data/privacyBeaconMocks';
+import { sanitizeHttpUrl } from '../../lib/safeUrl';
 import type { AudioTakedownItem } from './BeaconAudioTabs';
 
 interface BeaconAudioScrubTabProps {
@@ -688,7 +689,7 @@ export const BeaconAudioScrubTab: React.FC<BeaconAudioScrubTabProps> = ({
                           {tk.platform.replace('_', ' ')} Match
                         </span>
                         <a
-                          href={tk.url}
+                          href={sanitizeHttpUrl(tk.url)}
                           target="_blank"
                           rel="noopener noreferrer"
                           className="text-white hover:text-blue-400 hover:underline block truncate font-mono text-[10px] max-w-[180px] sm:max-w-[320px]"

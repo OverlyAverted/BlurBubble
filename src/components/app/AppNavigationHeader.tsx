@@ -30,20 +30,27 @@ import {
   Zap,
   FlaskConical,
 } from 'lucide-react';
-import { CitizenState } from '../../types';
-import { VIEW_GROUPS, getFilteredViewGroups } from '../../data/appViewGroups';
+import { AppView, CitizenState, CitizenTabId, GlassesTabId, TechTabId } from '../../types';
+import {
+  getFilteredViewGroups,
+  isAppView,
+  isCitizenTab,
+  isGlassesTab,
+  isTechTab,
+  VIEW_GROUPS,
+} from '../../data/appViewGroups';
 import { useI18n, languageNames, Language } from '../../lib/i18n';
 import appLogo from '../../assets/images/app_logo.webp';
 
 export interface AppNavigationHeaderProps {
-  activeView: 'citizen' | 'glasses' | 'tech' | 'audit';
-  setActiveView: (v: 'citizen' | 'glasses' | 'tech' | 'audit') => void;
-  citizenTab: string;
-  setCitizenTab: (tab: any) => void;
-  glassesTab: string;
-  setGlassesTab: (tab: any) => void;
-  techTab: string;
-  setTechTab: (tab: any) => void;
+  activeView: AppView;
+  setActiveView: (v: AppView) => void;
+  citizenTab: CitizenTabId;
+  setCitizenTab: (tab: CitizenTabId) => void;
+  glassesTab: GlassesTabId;
+  setGlassesTab: (tab: GlassesTabId) => void;
+  techTab: TechTabId;
+  setTechTab: (tab: TechTabId) => void;
   citizenState: CitizenState;
   setCitizenState: React.Dispatch<React.SetStateAction<CitizenState>>;
   isViewSelectorOpen: boolean;
@@ -398,10 +405,12 @@ export const AppNavigationHeader: React.FC<AppNavigationHeaderProps> = ({
                                       type="button"
                                       onClick={() => {
                                         const [view, tab] = opt.value.split(':');
-                                        setActiveView(view as any);
-                                        if (view === 'citizen') setCitizenTab(tab as any);
-                                        else if (view === 'glasses') setGlassesTab(tab as any);
-                                        else if (view === 'tech') setTechTab(tab as any);
+                                        if (isAppView(view)) {
+                                          setActiveView(view);
+                                          if (view === 'citizen' && tab && isCitizenTab(tab)) setCitizenTab(tab);
+                                          else if (view === 'glasses' && tab && isGlassesTab(tab)) setGlassesTab(tab);
+                                          else if (view === 'tech' && tab && isTechTab(tab)) setTechTab(tab);
+                                        }
                                         setIsViewSelectorOpen(false);
                                       }}
                                       className={`w-full flex flex-col items-start gap-0.5 px-6 py-2 hover:bg-emerald-950/10 text-left transition border-l-2 ${

@@ -1,4 +1,3 @@
-import * as d3 from 'd3';
 import {
 Activity,
 ChevronDown,
@@ -10,8 +9,106 @@ RefreshCw,
 Sliders,
 Zap
 } from 'lucide-react';
-import React,{ useEffect,useMemo,useRef,useState } from 'react';
+import React,{ useEffect,useMemo,useState } from 'react';
 import { CitizenState } from '../types';
+
+const GAUGE_MIN_RSSI = -100;
+const GAUGE_MAX_RSSI = -30;
+const GAUGE_START_ANGLE = -0.75 * Math.PI;
+const GAUGE_END_ANGLE = 0.75 * Math.PI;
+const GAUGE_CX = 180;
+const GAUGE_CY = 165;
+const GAUGE_RADIUS = 130;
+const GAUGE_INNER_RADIUS = 100;
+const SPARK_WIDTH = 310;
+const SPARK_HEIGHT = 44;
+const SPARK_MARGIN = { top: 6, right: 6, bottom: 6, left: 6 };
+const SPARK_INNER_W = SPARK_WIDTH - SPARK_MARGIN.left - SPARK_MARGIN.right;
+const SPARK_INNER_H = SPARK_HEIGHT - SPARK_MARGIN.top - SPARK_MARGIN.bottom;
+const MAJOR_TICKS = [-100, -90, -80, -70, -60, -50, -40, -30];
+const MINOR_TICKS = [-95, -85, -75, -65, -55, -45, -35];
+
+function rssiToAngle(rssi: number): number {
+  const clamped = Math.max(GAUGE_MIN_RSSI, Math.min(GAUGE_MAX_RSSI, rssi));
+  const t = (clamped - GAUGE_MIN_RSSI) / (GAUGE_MAX_RSSI - GAUGE_MIN_RSSI);
+  return GAUGE_START_ANGLE + t * (GAUGE_END_ANGLE - GAUGE_START_ANGLE);
+}
+
+function polarFromTop(r: number, angleRad: number): { x: number; y: number } {
+  return { x: r * Math.sin(angleRad), y: -r * Math.cos(angleRad) };
+}
+
+function describeAnnularArc(
+  innerR: number,
+  outerR: number,
+  startAngle: number,
+  endAngle: number
+): string {
+  const sweep = endAngle - startAngle;
+  if (Math.abs(sweep) < 0.0005) return '';
+  const largeArc = Math.abs(sweep) > Math.PI ? 1 : 0;
+  const os = polarFromTop(outerR, startAngle);
+  const oe = polarFromTop(outerR, endAngle);
+  const ie = polarFromTop(innerR, endAngle);
+  const is = polarFromTop(innerR, startAngle);
+  return [
+    `M ${os.x.toFixed(2)} ${os.y.toFixed(2)}`,
+    `A ${outerR} ${outerR} 0 ${largeArc} 1 ${oe.x.toFixed(2)} ${oe.y.toFixed(2)}`,
+    `L ${ie.x.toFixed(2)} ${ie.y.toFixed(2)}`,
+    `A ${innerR} ${innerR} 0 ${largeArc} 0 ${is.x.toFixed(2)} ${is.y.toFixed(2)}`,
+    'Z',
+  ].join(' ');
+}
+
+function buildMonotoneCubicPath(pts: Array<{ x: number; y: number }>): string {
+  const n = pts.length;
+  if (n === 0) return '';
+  if (n === 1) return `M ${pts[0].x.toFixed(2)} ${pts[0].y.toFixed(2)}`;
+  const dxs: number[] = [];
+  const dys: number[] = [];
+  const slopes: number[] = [];
+  for (let i = 0; i < n - 1; i++) {
+    const dx = pts[i + 1].x - pts[i].x;
+    const dy = pts[i + 1].y - pts[i].y;
+    dxs.push(dx);
+    dys.push(dy);
+    slopes.push(dx !== 0 ? dy / dx : 0);
+  }
+  const tangents: number[] = [slopes[0]];
+  for (let i = 1; i < n - 1; i++) {
+    if (slopes[i - 1] * slopes[i] <= 0) {
+      tangents.push(0);
+    } else {
+      tangents.push((slopes[i - 1] + slopes[i]) / 2);
+    }
+  }
+  tangents.push(slopes[n - 2]);
+  for (let i = 0; i < n - 1; i++) {
+    if (Math.abs(slopes[i]) < 1e-6) {
+      tangents[i] = 0;
+      tangents[i + 1] = 0;
+    } else {
+      const a = tangents[i] / slopes[i];
+      const b = tangents[i + 1] / slopes[i];
+      const s = a * a + b * b;
+      if (s > 9) {
+        const tau = 3 / Math.sqrt(s);
+        tangents[i] = tau * a * slopes[i];
+        tangents[i + 1] = tau * b * slopes[i];
+      }
+    }
+  }
+  let d = `M ${pts[0].x.toFixed(2)} ${pts[0].y.toFixed(2)}`;
+  for (let i = 0; i < n - 1; i++) {
+    const dx = dxs[i] / 3;
+    const cp1x = pts[i].x + dx;
+    const cp1y = pts[i].y + tangents[i] * dx;
+    const cp2x = pts[i + 1].x - dx;
+    const cp2y = pts[i + 1].y - tangents[i + 1] * dx;
+    d += ` C ${cp1x.toFixed(2)} ${cp1y.toFixed(2)}, ${cp2x.toFixed(2)} ${cp2y.toFixed(2)}, ${pts[i + 1].x.toFixed(2)} ${pts[i + 1].y.toFixed(2)}`;
+  }
+  return d;
+}
 
 interface BeaconRssiGaugeProps {
   state: CitizenState;
@@ -99,8 +196,6 @@ function getRssiTier(rssi: number): RssiTier {
 }
 
 export const BeaconRssiGauge: React.FC<BeaconRssiGaugeProps> = ({ state, onAddLog }) => {
-  const svgRef = useRef<SVGSVGElement>(null);
-  const sparklineRef = useRef<SVGSVGElement>(null);
 
   // Entities from state
   const entities = useMemo(() => state.registeredEntities || [], [state.registeredEntities]);
@@ -203,303 +298,98 @@ export const BeaconRssiGauge: React.FC<BeaconRssiGaugeProps> = ({ state, onAddLo
     setCurrentRssi(updated);
   }, [baseRssi, calibrationOffset]);
 
-  // D3 Gauge Rendering
-  useEffect(() => {
-    if (!svgRef.current) return;
+  // Pure declarative SVG geometry for the gauge
+  const gaugeGeometry = useMemo(() => {
+    const activeEndAngle = rssiToAngle(currentRssi);
+    const backgroundArcPath = describeAnnularArc(
+      GAUGE_INNER_RADIUS,
+      GAUGE_RADIUS,
+      GAUGE_START_ANGLE,
+      GAUGE_END_ANGLE
+    );
+    const tierSegments = RSSI_TIERS.map((tier) => {
+      const segStart = Math.max(GAUGE_MIN_RSSI, tier.min);
+      const segEnd = Math.min(GAUGE_MAX_RSSI, tier.max);
+      if (segStart >= segEnd) return null;
+      return {
+        label: tier.label,
+        color: tier.color,
+        d: describeAnnularArc(
+          GAUGE_INNER_RADIUS + 2,
+          GAUGE_RADIUS - 2,
+          rssiToAngle(segStart),
+          rssiToAngle(segEnd)
+        ),
+      };
+    }).filter((seg): seg is { label: string; color: string; d: string } => seg !== null);
 
-    const svg = d3.select(svgRef.current);
-    svg.selectAll('*').remove();
+    const activeArcPath = describeAnnularArc(
+      GAUGE_INNER_RADIUS + 4,
+      GAUGE_RADIUS - 4,
+      GAUGE_START_ANGLE,
+      activeEndAngle
+    );
 
-    const width = 360;
-    const cx = width / 2;
-    const cy = 165;
-    const radius = 130;
-    const innerRadius = 100;
-
-    // Angle scale: -135 deg to +135 deg (-0.75 PI to +0.75 PI)
-    const minRssi = -100;
-    const maxRssi = -30;
-    const angleScale = d3.scaleLinear()
-      .domain([minRssi, maxRssi])
-      .range([-0.75 * Math.PI, 0.75 * Math.PI])
-      .clamp(true);
-
-    const mainGroup = svg.append('g')
-      .attr('transform', `translate(${cx}, ${cy})`);
-
-    // SVG Defs (Gradients & Filters)
-    const defs = svg.append('defs');
-
-    // Drop shadow glow filter
-    const filter = defs.append('filter')
-      .attr('id', 'gauge-glow')
-      .attr('x', '-30%')
-      .attr('y', '-30%')
-      .attr('width', '160%')
-      .attr('height', '160%');
-
-    filter.append('feGaussianBlur')
-      .attr('stdDeviation', '4')
-      .attr('result', 'coloredBlur');
-
-    const feMerge = filter.append('feMerge');
-    feMerge.append('feMergeNode').attr('in', 'coloredBlur');
-    feMerge.append('feMergeNode').attr('in', 'SourceGraphic');
-
-    // Multi-stop tactical rainbow gradient along arc
-    const arcGradient = defs.append('linearGradient')
-      .attr('id', 'rssi-arc-gradient')
-      .attr('x1', '0%')
-      .attr('y1', '100%')
-      .attr('x2', '100%')
-      .attr('y2', '0%');
-
-    arcGradient.append('stop').attr('offset', '0%').attr('stop-color', '#ef4444');
-    arcGradient.append('stop').attr('offset', '25%').attr('stop-color', '#f97316');
-    arcGradient.append('stop').attr('offset', '50%').attr('stop-color', '#eab308');
-    arcGradient.append('stop').attr('offset', '75%').attr('stop-color', '#06b6d4');
-    arcGradient.append('stop').attr('offset', '100%').attr('stop-color', '#10b981');
-
-    // 1. Background Arc Track (slate-850)
-    const backgroundArc = d3.arc<any>()
-      .innerRadius(innerRadius)
-      .outerRadius(radius)
-      .startAngle(-0.75 * Math.PI)
-      .endAngle(0.75 * Math.PI)
-      .cornerRadius(5);
-
-    mainGroup.append('path')
-      .attr('d', backgroundArc as any)
-      .attr('fill', '#0f172a')
-      .attr('stroke', '#1e293b')
-      .attr('stroke-width', 1.5)
-      .attr('opacity', 0.95);
-
-    // 2. Colored Zone Background Segment Highlights
-    RSSI_TIERS.forEach(tier => {
-      const segStart = Math.max(minRssi, tier.min);
-      const segEnd = Math.min(maxRssi, tier.max);
-      if (segStart >= segEnd) return;
-
-      const segArc = d3.arc<any>()
-        .innerRadius(innerRadius + 2)
-        .outerRadius(radius - 2)
-        .startAngle(angleScale(segStart))
-        .endAngle(angleScale(segEnd))
-        .cornerRadius(2);
-
-      mainGroup.append('path')
-        .attr('d', segArc as any)
-        .attr('fill', tier.color)
-        .attr('opacity', 0.14);
-    });
-
-    // 3. Active Filled Arc (sweeping up to current RSSI)
-    const activeEndAngle = angleScale(currentRssi);
-    const activeArc = d3.arc<any>()
-      .innerRadius(innerRadius + 4)
-      .outerRadius(radius - 4)
-      .startAngle(-0.75 * Math.PI)
-      .endAngle(activeEndAngle)
-      .cornerRadius(4);
-
-    mainGroup.append('path')
-      .attr('d', activeArc as any)
-      .attr('fill', 'url(#rssi-arc-gradient)')
-      .attr('filter', 'url(#gauge-glow)')
-      .attr('opacity', 0.88);
-
-    // 4. Tick Marks and Labels
-    const tickValues = [-100, -90, -80, -70, -60, -50, -40, -30];
-    tickValues.forEach(val => {
-      const angle = angleScale(val) - Math.PI / 2; // convert to standard trig angle
+    const majorTicks = MAJOR_TICKS.map((val) => {
+      const trigAngle = rssiToAngle(val) - Math.PI / 2;
       const tickTier = getRssiTier(val);
-
-      // Major tick lines
-      const x1 = Math.cos(angle) * (radius + 2);
-      const y1 = Math.sin(angle) * (radius + 2);
-      const x2 = Math.cos(angle) * (radius + 9);
-      const y2 = Math.sin(angle) * (radius + 9);
-
-      mainGroup.append('line')
-        .attr('x1', x1)
-        .attr('y1', y1)
-        .attr('x2', x2)
-        .attr('y2', y2)
-        .attr('stroke', val <= currentRssi ? tickTier.color : '#475569')
-        .attr('stroke-width', val % 20 === 0 ? 2 : 1.2)
-        .attr('opacity', val <= currentRssi ? 0.95 : 0.6);
-
-      // Label text
-      const lx = Math.cos(angle) * (radius + 21);
-      const ly = Math.sin(angle) * (radius + 21);
-
-      mainGroup.append('text')
-        .attr('x', lx)
-        .attr('y', ly + 3)
-        .attr('text-anchor', 'middle')
-        .attr('fill', val <= currentRssi ? '#cbd5e1' : '#64748b')
-        .attr('font-size', '9px')
-        .attr('font-family', 'ui-monospace, monospace')
-        .attr('font-weight', val <= currentRssi ? 'bold' : 'normal')
-        .text(`${val}`);
+      return {
+        val,
+        x1: Math.cos(trigAngle) * (GAUGE_RADIUS + 2),
+        y1: Math.sin(trigAngle) * (GAUGE_RADIUS + 2),
+        x2: Math.cos(trigAngle) * (GAUGE_RADIUS + 9),
+        y2: Math.sin(trigAngle) * (GAUGE_RADIUS + 9),
+        lx: Math.cos(trigAngle) * (GAUGE_RADIUS + 21),
+        ly: Math.sin(trigAngle) * (GAUGE_RADIUS + 21) + 3,
+        active: val <= currentRssi,
+        color: tickTier.color,
+        strokeWidth: val % 20 === 0 ? 2 : 1.2,
+      };
     });
 
-    // 5. Minor Sub-Ticks
-    for (let val = -95; val <= -35; val += 5) {
-      if (val % 10 === 0) continue;
-      const angle = angleScale(val) - Math.PI / 2;
-      const x1 = Math.cos(angle) * (radius + 2);
-      const y1 = Math.sin(angle) * (radius + 2);
-      const x2 = Math.cos(angle) * (radius + 6);
-      const y2 = Math.sin(angle) * (radius + 6);
+    const minorTicks = MINOR_TICKS.map((val) => {
+      const trigAngle = rssiToAngle(val) - Math.PI / 2;
+      return {
+        val,
+        x1: Math.cos(trigAngle) * (GAUGE_RADIUS + 2),
+        y1: Math.sin(trigAngle) * (GAUGE_RADIUS + 2),
+        x2: Math.cos(trigAngle) * (GAUGE_RADIUS + 6),
+        y2: Math.sin(trigAngle) * (GAUGE_RADIUS + 6),
+      };
+    });
 
-      mainGroup.append('line')
-        .attr('x1', x1)
-        .attr('y1', y1)
-        .attr('x2', x2)
-        .attr('y2', y2)
-        .attr('stroke', '#334155')
-        .attr('stroke-width', 1)
-        .attr('opacity', 0.5);
-    }
-
-    // 6. Center Hub Outer Rings
-    mainGroup.append('circle')
-      .attr('cx', 0)
-      .attr('cy', 0)
-      .attr('r', 24)
-      .attr('fill', '#020617')
-      .attr('stroke', '#1e293b')
-      .attr('stroke-width', 2);
-
-    mainGroup.append('circle')
-      .attr('cx', 0)
-      .attr('cy', 0)
-      .attr('r', 16)
-      .attr('fill', '#0f172a')
-      .attr('stroke', currentTier.color)
-      .attr('stroke-width', 1.5)
-      .attr('filter', 'url(#gauge-glow)');
-
-    mainGroup.append('circle')
-      .attr('cx', 0)
-      .attr('cy', 0)
-      .attr('r', 6)
-      .attr('fill', currentTier.color);
-
-    // 7. Tactical Needle Pointer
     const needleAngle = activeEndAngle - Math.PI / 2;
-    const needleLength = radius - 8;
+    const needleLength = GAUGE_RADIUS - 8;
     const tipX = Math.cos(needleAngle) * needleLength;
     const tipY = Math.sin(needleAngle) * needleLength;
-    const baseAngle1 = needleAngle + Math.PI / 2;
-    const baseAngle2 = needleAngle - Math.PI / 2;
     const baseWidth = 5;
-    const b1x = Math.cos(baseAngle1) * baseWidth;
-    const b1y = Math.sin(baseAngle1) * baseWidth;
-    const b2x = Math.cos(baseAngle2) * baseWidth;
-    const b2y = Math.sin(baseAngle2) * baseWidth;
+    const b1x = Math.cos(needleAngle + Math.PI / 2) * baseWidth;
+    const b1y = Math.sin(needleAngle + Math.PI / 2) * baseWidth;
+    const b2x = Math.cos(needleAngle - Math.PI / 2) * baseWidth;
+    const b2y = Math.sin(needleAngle - Math.PI / 2) * baseWidth;
+    const needlePoints = `${tipX.toFixed(2)},${tipY.toFixed(2)} ${b1x.toFixed(2)},${b1y.toFixed(2)} ${(-tipX * 0.15).toFixed(2)},${(-tipY * 0.15).toFixed(2)} ${b2x.toFixed(2)},${b2y.toFixed(2)}`;
 
-    // Needle path polygon
-    mainGroup.append('polygon')
-      .attr('points', `${tipX},${tipY} ${b1x},${b1y} ${-tipX * 0.15},${-tipY * 0.15} ${b2x},${b2y}`)
-      .attr('fill', currentTier.color)
-      .attr('stroke', '#ffffff')
-      .attr('stroke-width', 0.6)
-      .attr('filter', 'url(#gauge-glow)')
-      .attr('opacity', 0.95);
+    return { backgroundArcPath, tierSegments, activeArcPath, majorTicks, minorTicks, needlePoints };
+  }, [currentRssi]);
 
-  }, [currentRssi, currentTier]);
-
-  // D3 Real-Time Historical Sparkline Rendering
-  useEffect(() => {
-    if (!sparklineRef.current || rssiHistory.length < 2) return;
-
-    const svg = d3.select(sparklineRef.current);
-    svg.selectAll('*').remove();
-
-    const width = 310;
-    const height = 44;
-    const margin = { top: 6, right: 6, bottom: 6, left: 6 };
-    const innerW = width - margin.left - margin.right;
-    const innerH = height - margin.top - margin.bottom;
-
-    const g = svg.append('g')
-      .attr('transform', `translate(${margin.left}, ${margin.top})`);
-
-    const minVal = -100;
-    const maxVal = -30;
-
-    const xScale = d3.scaleLinear()
-      .domain([0, rssiHistory.length - 1])
-      .range([0, innerW]);
-
-    const yScale = d3.scaleLinear()
-      .domain([minVal, maxVal])
-      .range([innerH, 0])
-      .clamp(true);
-
-    // Area generator for soft gradient under line
-    const areaGen = d3.area<{ timestamp: number; value: number }>()
-      .x((_, i) => xScale(i))
-      .y0(innerH)
-      .y1(d => yScale(d.value))
-      .curve(d3.curveMonotoneX);
-
-    // Line generator
-    const lineGen = d3.line<{ timestamp: number; value: number }>()
-      .x((_, i) => xScale(i))
-      .y(d => yScale(d.value))
-      .curve(d3.curveMonotoneX);
-
-    // Sparkline gradient
-    const defs = svg.append('defs');
-    const grad = defs.append('linearGradient')
-      .attr('id', 'spark-fill-gradient')
-      .attr('x1', '0%')
-      .attr('y1', '0%')
-      .attr('x2', '0%')
-      .attr('y2', '100%');
-
-    grad.append('stop')
-      .attr('offset', '0%')
-      .attr('stop-color', currentTier.color)
-      .attr('stop-opacity', 0.35);
-
-    grad.append('stop')
-      .attr('offset', '100%')
-      .attr('stop-color', currentTier.color)
-      .attr('stop-opacity', 0.0);
-
-    // Draw Area
-    g.append('path')
-      .datum(rssiHistory)
-      .attr('d', areaGen as any)
-      .attr('fill', 'url(#spark-fill-gradient)');
-
-    // Draw Line
-    g.append('path')
-      .datum(rssiHistory)
-      .attr('d', lineGen as any)
-      .attr('fill', 'none')
-      .attr('stroke', currentTier.color)
-      .attr('stroke-width', 1.8)
-      .attr('stroke-linejoin', 'round')
-      .attr('stroke-linecap', 'round');
-
-    // Latest dot ping
-    const latestIndex = rssiHistory.length - 1;
-    const latestPt = rssiHistory[latestIndex];
-    g.append('circle')
-      .attr('cx', xScale(latestIndex))
-      .attr('cy', yScale(latestPt.value))
-      .attr('r', 3)
-      .attr('fill', '#ffffff')
-      .attr('stroke', currentTier.color)
-      .attr('stroke-width', 2);
-
-  }, [rssiHistory, currentTier]);
+  // Pure declarative SVG geometry for the 20-point historical sparkline
+  const sparklineGeometry = useMemo(() => {
+    if (rssiHistory.length < 2) {
+      return { linePath: '', areaPath: '', latest: null as { x: number; y: number } | null };
+    }
+    const maxIdx = rssiHistory.length - 1;
+    const pts = rssiHistory.map((sample, i) => {
+      const clamped = Math.max(GAUGE_MIN_RSSI, Math.min(GAUGE_MAX_RSSI, sample.value));
+      const x = (i / maxIdx) * SPARK_INNER_W;
+      const y = SPARK_INNER_H - ((clamped - GAUGE_MIN_RSSI) / (GAUGE_MAX_RSSI - GAUGE_MIN_RSSI)) * SPARK_INNER_H;
+      return { x, y };
+    });
+    const linePath = buildMonotoneCubicPath(pts);
+    const first = pts[0];
+    const last = pts[pts.length - 1];
+    const areaPath = `${linePath} L ${last.x.toFixed(2)} ${SPARK_INNER_H.toFixed(2)} L ${first.x.toFixed(2)} ${SPARK_INNER_H.toFixed(2)} Z`;
+    return { linePath, areaPath, latest: last };
+  }, [rssiHistory]);
 
   // Derived telemetry metrics
   const signalQualityPercent = useMemo(() => {
@@ -552,7 +442,7 @@ export const BeaconRssiGauge: React.FC<BeaconRssiGaugeProps> = ({ state, onAddLo
             </h4>
           </div>
           <p className="text-[10px] text-slate-400 leading-normal font-sans">
-            Real-time RF carrier signal quality, path loss decay, and BLE packet link margin visualized with D3.
+            Real-time RF carrier signal quality, path loss decay, and BLE packet link margin visualized with real-time SVG.
           </p>
         </div>
 
@@ -647,13 +537,108 @@ export const BeaconRssiGauge: React.FC<BeaconRssiGaugeProps> = ({ state, onAddLo
             </span>
           </div>
 
-          {/* D3 Rendered SVG Gauge */}
+          {/* Pure Declarative SVG Gauge */}
           <div className="w-full flex items-center justify-center mt-3">
-            <svg 
-              ref={svgRef} 
-              viewBox="0 0 360 210" 
+            <svg
+              viewBox="0 0 360 210"
               className="w-full max-w-[340px] h-auto overflow-visible select-none"
-            />
+              role="img"
+              aria-label={`Signal strength gauge reading ${currentRssi} dBm`}
+            >
+              <defs>
+                <filter id="gauge-glow" x="-30%" y="-30%" width="160%" height="160%">
+                  <feGaussianBlur stdDeviation="4" result="coloredBlur" />
+                  <feMerge>
+                    <feMergeNode in="coloredBlur" />
+                    <feMergeNode in="SourceGraphic" />
+                  </feMerge>
+                </filter>
+                <linearGradient id="rssi-arc-gradient" x1="0%" y1="100%" x2="100%" y2="0%">
+                  <stop offset="0%" stopColor="#ef4444" />
+                  <stop offset="25%" stopColor="#f97316" />
+                  <stop offset="50%" stopColor="#eab308" />
+                  <stop offset="75%" stopColor="#06b6d4" />
+                  <stop offset="100%" stopColor="#10b981" />
+                </linearGradient>
+              </defs>
+              <g transform={`translate(${GAUGE_CX}, ${GAUGE_CY})`}>
+                <path
+                  d={gaugeGeometry.backgroundArcPath}
+                  fill="#0f172a"
+                  stroke="#1e293b"
+                  strokeWidth={1.5}
+                  strokeLinejoin="round"
+                  opacity={0.95}
+                />
+                {gaugeGeometry.tierSegments.map((seg) => (
+                  <path key={seg.label} d={seg.d} fill={seg.color} opacity={0.14} />
+                ))}
+                {gaugeGeometry.activeArcPath && (
+                  <path
+                    d={gaugeGeometry.activeArcPath}
+                    fill="url(#rssi-arc-gradient)"
+                    filter="url(#gauge-glow)"
+                    strokeLinejoin="round"
+                    opacity={0.88}
+                  />
+                )}
+                {gaugeGeometry.majorTicks.map((t) => (
+                  <g key={t.val}>
+                    <line
+                      x1={t.x1}
+                      y1={t.y1}
+                      x2={t.x2}
+                      y2={t.y2}
+                      stroke={t.active ? t.color : '#475569'}
+                      strokeWidth={t.strokeWidth}
+                      opacity={t.active ? 0.95 : 0.6}
+                    />
+                    <text
+                      x={t.lx}
+                      y={t.ly}
+                      textAnchor="middle"
+                      fill={t.active ? '#cbd5e1' : '#64748b'}
+                      fontSize="9px"
+                      fontFamily="ui-monospace, monospace"
+                      fontWeight={t.active ? 'bold' : 'normal'}
+                    >
+                      {t.val}
+                    </text>
+                  </g>
+                ))}
+                {gaugeGeometry.minorTicks.map((t) => (
+                  <line
+                    key={t.val}
+                    x1={t.x1}
+                    y1={t.y1}
+                    x2={t.x2}
+                    y2={t.y2}
+                    stroke="#334155"
+                    strokeWidth={1}
+                    opacity={0.5}
+                  />
+                ))}
+                <circle cx={0} cy={0} r={24} fill="#020617" stroke="#1e293b" strokeWidth={2} />
+                <circle
+                  cx={0}
+                  cy={0}
+                  r={16}
+                  fill="#0f172a"
+                  stroke={currentTier.color}
+                  strokeWidth={1.5}
+                  filter="url(#gauge-glow)"
+                />
+                <circle cx={0} cy={0} r={6} fill={currentTier.color} />
+                <polygon
+                  points={gaugeGeometry.needlePoints}
+                  fill={currentTier.color}
+                  stroke="#ffffff"
+                  strokeWidth={0.6}
+                  filter="url(#gauge-glow)"
+                  opacity={0.95}
+                />
+              </g>
+            </svg>
           </div>
 
           {/* Central Digital HUD Readout */}
@@ -694,11 +679,44 @@ export const BeaconRssiGauge: React.FC<BeaconRssiGaugeProps> = ({ state, onAddLo
               </span>
             </div>
             <div className="w-full flex items-center justify-center">
-              <svg 
-                ref={sparklineRef} 
-                viewBox="0 0 310 44" 
+              <svg
+                viewBox={`0 0 ${SPARK_WIDTH} ${SPARK_HEIGHT}`}
                 className="w-full max-w-[310px] h-11 overflow-visible"
-              />
+                role="img"
+                aria-label="Recent 30-second RSSI trend sparkline"
+              >
+                <defs>
+                  <linearGradient id="spark-fill-gradient" x1="0%" y1="0%" x2="0%" y2="100%">
+                    <stop offset="0%" stopColor={currentTier.color} stopOpacity={0.35} />
+                    <stop offset="100%" stopColor={currentTier.color} stopOpacity={0} />
+                  </linearGradient>
+                </defs>
+                <g transform={`translate(${SPARK_MARGIN.left}, ${SPARK_MARGIN.top})`}>
+                  {sparklineGeometry.areaPath && (
+                    <path d={sparklineGeometry.areaPath} fill="url(#spark-fill-gradient)" />
+                  )}
+                  {sparklineGeometry.linePath && (
+                    <path
+                      d={sparklineGeometry.linePath}
+                      fill="none"
+                      stroke={currentTier.color}
+                      strokeWidth={1.8}
+                      strokeLinejoin="round"
+                      strokeLinecap="round"
+                    />
+                  )}
+                  {sparklineGeometry.latest && (
+                    <circle
+                      cx={sparklineGeometry.latest.x}
+                      cy={sparklineGeometry.latest.y}
+                      r={3}
+                      fill="#ffffff"
+                      stroke={currentTier.color}
+                      strokeWidth={2}
+                    />
+                  )}
+                </g>
+              </svg>
             </div>
           </div>
         </div>

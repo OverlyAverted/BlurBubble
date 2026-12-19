@@ -191,7 +191,7 @@ export const PhotoPrivacyRedactor: React.FC<PhotoPrivacyRedactorProps> = ({
     let lastTick = 0;
     let busy = false;
 
-    const FaceDetectorCtor = (window as any).FaceDetector;
+    const FaceDetectorCtor = window.FaceDetector;
     const detector = FaceDetectorCtor ? new FaceDetectorCtor({ fastMode: true, maxDetectedFaces: 4 }) : null;
     if (!trackSampleCanvasRef.current) {
       trackSampleCanvasRef.current = document.createElement('canvas');
@@ -276,8 +276,8 @@ export const PhotoPrivacyRedactor: React.FC<PhotoPrivacyRedactorProps> = ({
         await videoRef.current.play();
       }
       setCameraActive(true);
-    } catch (err: any) {
-      setCameraError(err?.message || 'Camera permission denied or unavailable.');
+    } catch (err: unknown) {
+      setCameraError(err instanceof Error ? err.message : 'Camera permission denied or unavailable.');
       setCameraActive(false);
     }
   };
@@ -290,24 +290,24 @@ export const PhotoPrivacyRedactor: React.FC<PhotoPrivacyRedactorProps> = ({
     let foundZones: RedactionZone[] = [];
 
     try {
-      const FaceDetectorCtor = (window as any).FaceDetector;
-      if (FaceDetectorCtor) {
-        const detector = new FaceDetectorCtor({ fastMode: true, maxDetectedFaces: 12 });
-        const detected = await detector.detect(img);
-        if (Array.isArray(detected) && detected.length > 0) {
-          foundZones = detected.map((face: any, idx: number) => {
-            const b = face.boundingBox;
-            return {
-              id: `face-${Date.now()}-${idx}`,
-              xPercent: ((b.x + b.width / 2) / w) * 100,
-              yPercent: ((b.y + b.height / 2) / h) * 100,
-              rxPercent: Math.max(5, ((b.width / 2) / w) * 100 * 1.25),
-              ryPercent: Math.max(6, ((b.height / 2) / h) * 100 * 1.3),
-              label: `Face ${idx + 1}`,
-            };
-          });
-          setDetectNote(`Auto-detected ${foundZones.length} face${foundZones.length > 1 ? 's' : ''}. Tap photo to add more.`);
-        }
+      const { detectFacesOfflineCrossBrowser } = await import('../../lib/offlineVisionEngine');
+      const detected = await detectFacesOfflineCrossBrowser(img, 12);
+      if (detected.length > 0) {
+        foundZones = detected.map((box, idx: number) => ({
+          id: `face-${Date.now()}-${idx}`,
+          xPercent: ((box.x + box.width / 2) / w) * 100,
+          yPercent: ((box.y + box.height / 2) / h) * 100,
+          rxPercent: Math.max(5, ((box.width / 2) / w) * 100 * 1.25),
+          ryPercent: Math.max(6, ((box.height / 2) / h) * 100 * 1.3),
+          label: `Face ${idx + 1}`,
+        }));
+        const engineLabel =
+          detected[0].engine === 'native_face_detector'
+            ? 'native FaceDetector'
+            : 'on-device offline multi-cluster detector';
+        setDetectNote(
+          `Auto-detected ${foundZones.length} face${foundZones.length > 1 ? 's' : ''} (${engineLabel}). Tap photo to add more.`
+        );
       }
     } catch {
       // Fall back below

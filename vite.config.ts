@@ -9,6 +9,13 @@ export default defineConfig(() => {
     plugins: [
       react(),
       tailwindcss(),
+      {
+        name: 'dedupe-pwa-manifest',
+        apply: 'build',
+        transformIndexHtml(html: string) {
+          return html.replace(/^\s*<link rel="manifest" href="\/manifest\.webmanifest"\s*\/>\s*\r?\n?/m, '');
+        },
+      },
       VitePWA({
         registerType: 'autoUpdate',
         manifestFilename: 'manifest.webmanifest',
@@ -124,7 +131,7 @@ export default defineConfig(() => {
             if (/[\\/]node_modules[\\/]lucide-react[\\/]/.test(id)) {
               return 'vendor-icons';
             }
-            if (/[\\/]node_modules[\\/](recharts|d3|d3-[^\\/]+|victory-vendor)[\\/]/.test(id)) {
+            if (/[\\/]node_modules[\\/](recharts|victory-vendor)[\\/]/.test(id)) {
               return 'vendor-charts';
             }
             if (/[\\/]node_modules[\\/]@vis\.gl[\\/]react-google-maps[\\/]/.test(id)) {

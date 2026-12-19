@@ -62,12 +62,15 @@ export default function WebSerialProvisioner({ state, onAddLog }: WebSerialProvi
 
     setIsProvisioning(true);
     setSerialStatus(null);
-    let port: any = null;
+    let port: WebSerialPortLike | null = null;
     let writer: WritableStreamDefaultWriter<Uint8Array> | null = null;
     let reader: ReadableStreamDefaultReader<Uint8Array> | null = null;
 
     try {
-      const serialApi = (navigator as any).serial;
+      const serialApi = navigator.serial;
+      if (!serialApi) {
+        throw new Error('Web Serial API is unavailable in this browser.');
+      }
       port = await serialApi.requestPort();
       await port.open({ baudRate: 115200 });
       appendSerialLog('USB Serial port opened @ 115200 baud.');
@@ -134,8 +137,8 @@ export default function WebSerialProvisioner({ state, onAddLog }: WebSerialProvi
         distance: 0,
         rotatedId: effectiveConfig.anonymousId,
       });
-    } catch (err: any) {
-      const msg = err?.message || 'USB serial provisioning cancelled or failed.';
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : 'USB serial provisioning cancelled or failed.';
       setSerialStatus(msg);
       appendSerialLog(`ERR: ${msg}`);
     } finally {
@@ -161,11 +164,14 @@ export default function WebSerialProvisioner({ state, onAddLog }: WebSerialProvi
 
     setIsSniffingRx(true);
     setSerialStatus(null);
-    let port: any = null;
+    let port: WebSerialPortLike | null = null;
     let reader: ReadableStreamDefaultReader<Uint8Array> | null = null;
 
     try {
-      const serialApi = (navigator as any).serial;
+      const serialApi = navigator.serial;
+      if (!serialApi) {
+        throw new Error('Web Serial API is unavailable in this browser.');
+      }
       port = await serialApi.requestPort();
       await port.open({ baudRate: 115200 });
       appendSerialLog('Listening for hardware RX telemetry & RFC-9402 hex frames (4s window)...');

@@ -184,7 +184,7 @@ export const TechOutreachHub: React.FC<{
     if (data) {
       setDispatchResult(data);
       setActiveTab('dispatch');
-      addLog({ deviceModel: 'SERVER_AUTOMATED_OUTREACH', action: 'dispatched' as any, shieldApplied: 'PITCH_DISPATCHED', distance: 0, rotatedId: data.cryptographicReceipt });
+      addLog({ deviceModel: 'SERVER_AUTOMATED_OUTREACH', action: 'dispatched', shieldApplied: 'PITCH_DISPATCHED', distance: 0, rotatedId: data.cryptographicReceipt });
     }
   };
 
@@ -399,7 +399,7 @@ export const TechOutreachHub: React.FC<{
             <button id="server-dispatch-pitch-btn" type="button" onClick={handleDispatch} disabled={busy !== null} className="px-4 py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-black text-xs uppercase flex items-center gap-2 cursor-pointer">
               <Send className="w-4 h-4" /> {busy === 'dispatch' ? 'Dispatching...' : 'Send Server Dispatch'}
             </button>
-            <a href={`mailto:${generatedPitch.targetEmailAddress}?subject=${encodeURIComponent(generatedPitch.emailSubject)}&body=${encodeURIComponent(generatedPitch.emailBody)}`} target="_blank" rel="noopener noreferrer" className="px-4 py-2.5 rounded-xl bg-slate-900 border border-slate-800 text-slate-300 font-bold text-xs flex items-center gap-2">
+            <a href={`mailto:${encodeURIComponent(generatedPitch.targetEmailAddress)}?subject=${encodeURIComponent(generatedPitch.emailSubject)}&body=${encodeURIComponent(generatedPitch.emailBody)}`} target="_blank" rel="noopener noreferrer" className="px-4 py-2.5 rounded-xl bg-slate-900 border border-slate-800 text-slate-300 font-bold text-xs flex items-center gap-2">
               <Mail className="w-3.5 h-3.5 text-blue-400" /> Open Mail Client
             </a>
           </div>

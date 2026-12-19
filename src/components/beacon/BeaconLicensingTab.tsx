@@ -329,7 +329,7 @@ export const BeaconLicensingTab: React.FC<BeaconLicensingTabProps> = ({
                     type="button"
                     onClick={() => {
                       const updated = state.hardwareLicenses?.map((l) =>
-                        l.id === lic.id ? { ...l, status: (l.status === 'active' ? 'revoked' : 'active') as any } : l
+                        l.id === lic.id ? { ...l, status: l.status === 'active' ? ('revoked' as const) : ('active' as const) } : l
                       );
                       onChange({ ...state, hardwareLicenses: updated });
                     }}
@@ -475,7 +475,7 @@ export const BeaconLicensingTab: React.FC<BeaconLicensingTabProps> = ({
           <label className="block text-[10px] text-slate-500 uppercase font-semibold mb-1">Certification Standard</label>
           <select
             value={newLicCertType}
-            onChange={(e) => setNewLicCertType(e.target.value as any)}
+            onChange={(e) => setNewLicCertType(e.target.value as HardwareLicense['certType'])}
             className="w-full bg-slate-900 border border-slate-800 rounded-lg px-3 py-1.5 text-xs text-white focus:outline-none focus:border-emerald-500/60"
           >
             <option value="FCC">FCC (USA Standards)</option>
@@ -553,16 +553,16 @@ export const BeaconLicensingTab: React.FC<BeaconLicensingTabProps> = ({
           <div className="space-y-1.5">
             <span className="text-[9px] text-slate-500 uppercase font-mono font-bold block">Select Jurisdiction</span>
             <div className="grid grid-cols-2 gap-2">
-              {[
+              {([
                 { id: 'US', label: 'US (FCC Part 15)' },
                 { id: 'EU', label: 'EU (CE RED Art. 3)' },
                 { id: 'CA', label: 'Canada (ISED RSS)' },
                 { id: 'JP', label: 'Japan (MIC Art. 2)' },
-              ].map((reg) => (
+              ] as const).map((reg) => (
                 <button
                   key={reg.id}
                   type="button"
-                  onClick={() => setComplianceRegion(reg.id as any)}
+                  onClick={() => setComplianceRegion(reg.id)}
                   disabled={complianceTesting}
                   className={`py-1.5 px-2 rounded-lg text-[10px] font-mono font-bold uppercase tracking-wider border transition whitespace-nowrap ${
                     complianceRegion === reg.id

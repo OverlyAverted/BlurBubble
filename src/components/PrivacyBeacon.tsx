@@ -1,7 +1,5 @@
 import {
 ArrowLeft,
-BellRing,
-CheckCircle2,
 EyeOff,
 Hash,
 HelpCircle,
@@ -16,9 +14,8 @@ Sparkles,
 User,
 Volume2,
 } from 'lucide-react';
-import { AnimatePresence,motion } from 'motion/react';
+import { motion } from 'motion/react';
 import React,{ lazy,Suspense,useEffect,useState } from 'react';
-import { HELP_TOPICS } from '../data/privacyBeaconConfig';
 import {
 DEFAULT_ALLOWED_LIST,
 DEFAULT_AUDIO_TAKEDOWNS,
@@ -28,8 +25,9 @@ DEFAULT_PERIMETER_SENSORS,
 DEFAULT_TAKEDOWNS,
 PrivacyModuleEntry,
 } from '../data/privacyBeaconMocks';
-import { signStructuredAuditDocument } from '../lib/identityKeyStore';
+import { exportAuditLogs } from '../lib/auditLogExport';
 import { CitizenState,DetectionLog,EscrowKeyHolder,PerimeterSensor,PrivacyLevel,WebTakedownRecord } from '../types';
+import { BeaconModals } from './beacon/BeaconModals';
 import { BeaconOverviewTab } from './beacon/BeaconOverviewTab';
 import { PrivacyAuditSidebar } from './beacon/PrivacyAuditSidebar';
 
@@ -44,13 +42,30 @@ const BeaconIdentityAndScrubTabs = lazy(() => import('./beacon/BeaconIdentityAnd
 const GoogleMapsPrivacyRadar = lazy(() => import('./GoogleMapsPrivacyRadar'));
 const AppleMapsPrivacyRadar = lazy(() => import('./AppleMapsPrivacyRadar'));
 
+export type BeaconTabId =
+  | 'overview' | 'settings' | 'signal' | 'tags' | 'faces' | 'scrub'
+  | 'perimeter' | 'retention' | 'escrow' | 'licensing' | 'legal'
+  | 'pairing' | 'wifi' | 'biometric' | 'hierarchy' | 'targeted'
+  | 'audio_shield' | 'audio_scrub' | 'audio_map' | 'experimental'
+  | 'google_maps_radar' | 'apple_maps_radar';
+
+type BeaconCategory = 'defense' | 'rules' | 'hardware' | 'compliance';
+type DefenseSubCategory = 'all' | 'signal' | 'acoustic' | 'identity' | 'system';
+
+const CATEGORY_FIRST_TAB: Record<BeaconCategory, BeaconTabId> = {
+  compliance: 'legal',
+  rules: 'perimeter',
+  defense: 'overview',
+  hardware: 'licensing',
+};
+
 interface PrivacyBeaconProps {
   state: CitizenState;
   onChange: (newState: CitizenState) => void;
   logs: DetectionLog[];
   onClearLogs: () => void;
-  activeTab?: 'overview' | 'signal' | 'tags' | 'faces' | 'scrub' | 'perimeter' | 'retention' | 'escrow' | 'licensing' | 'legal' | 'pairing' | 'wifi' | 'biometric' | 'hierarchy' | 'targeted' | 'audio_shield' | 'audio_scrub' | 'audio_map' | 'experimental';
-  onTabChange?: (tab: 'overview' | 'signal' | 'tags' | 'faces' | 'scrub' | 'perimeter' | 'retention' | 'escrow' | 'licensing' | 'legal' | 'pairing' | 'wifi' | 'biometric' | 'hierarchy' | 'targeted' | 'audio_shield' | 'audio_scrub' | 'audio_map' | 'experimental') => void;
+  activeTab?: BeaconTabId;
+  onTabChange?: (tab: BeaconTabId) => void;
   onAddLog?: (log: any) => void;
   onTriggerAlert?: (title: string, body: string, type: 'blocking' | 'child_blocking' | 'video_found' | 'video_deleted' | 'battery_warning') => void;
   alertsMuted?: boolean;
@@ -59,7 +74,7 @@ interface PrivacyBeaconProps {
 }
 
 export default function PrivacyBeacon({ state, onChange, logs, onClearLogs, activeTab: externalActiveTab, onTabChange: externalOnTabChange, onAddLog, onTriggerAlert, alertsMuted, onSetAlertsMuted, onOpenPassport }: PrivacyBeaconProps) {
-  const [internalActiveTab, setInternalActiveTab] = useState<'overview' | 'settings' | 'signal' | 'tags' | 'faces' | 'scrub' | 'perimeter' | 'retention' | 'escrow' | 'licensing' | 'legal' | 'pairing' | 'wifi' | 'biometric' | 'hierarchy' | 'targeted' | 'audio_shield' | 'audio_scrub' | 'audio_map' | 'experimental'>('overview');
+  const [internalActiveTab, setInternalActiveTab] = useState<BeaconTabId>('overview');
   const [showContextHelp, setShowContextHelp] = useState(false);
   const showSignalHistory = !!state.showSignalHistory;
   const showPrivacyImpactScore = !!state.showPrivacyImpactScore;
@@ -314,7 +329,7 @@ export default function PrivacyBeacon({ state, onChange, logs, onClearLogs, acti
       }
 
       if (activeMatch.privacyLevel && state.privacyLevel !== activeMatch.privacyLevel) {
-        updates.privacyLevel = activeMatch.privacyLevel as any;
+        updates.privacyLevel = activeMatch.privacyLevel;
         needsUpdate = true;
       }
 
@@ -471,196 +486,7 @@ export default function PrivacyBeacon({ state, onChange, logs, onClearLogs, acti
   }, [isHoldingWipe]);
 
   const handleExportLogs = async (format: 'csv' | 'pdf' | 'json') => {
-    if (!logs || logs.length === 0) return;
-
-    if (format === 'json') {
-      const signedEnvelope = await signStructuredAuditDocument({
-        title: "BLURBUBBLE PRIVACY COMPLIANCE HANDSHAKE LEDGER",
-        export_date: new Date().toISOString(),
-        regulatory_core: "v2.4 SECURE REGULATORY CORE",
-        user_metadata: {
-          primary_anonymous_id: state.anonymousId,
-          active_shield_broadcast: state.isBroadcasting ? "ACTIVE" : "STANDBY",
-          retention_period: state.dataRetentionPref
-        },
-        records: logs
-      });
-      const blob = new Blob([JSON.stringify(signedEnvelope, null, 2)], { type: 'application/json' });
-      const url = URL.createObjectURL(blob);
-      const link = document.createElement('a');
-      link.setAttribute('href', url);
-      link.setAttribute('download', `blurbubble_signed_ledger_${new Date().toISOString().slice(0, 10)}.json`);
-      link.style.visibility = 'hidden';
-      document.body.appendChild(link);
-      link.click();
-      document.body.removeChild(link);
-    } else if (format === 'csv') {
-      const headers = ['Timestamp', 'Device Model', 'Action/Event', 'Shield Enforced', 'Distance (m)', 'Temporal Beacon ID'];
-      const rows = logs.map(log => [
-        `"${log.timestamp.replace(/"/g, '""')}"`,
-        `"${log.deviceModel.replace(/"/g, '""')}"`,
-        `"${log.action.replace(/"/g, '""')}"`,
-        `"${log.shieldApplied.replace(/"/g, '""')}"`,
-        log.distance.toFixed(2),
-        `"${log.rotatedId}"`
-      ]);
-      const csvContent = [headers.join(','), ...rows.map(e => e.join(','))].join('\n');
-      const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
-      const url = URL.createObjectURL(blob);
-      const link = document.createElement('a');
-      link.setAttribute('href', url);
-      link.setAttribute('download', `blurbubble_privacy_audit_logs_${new Date().toISOString().slice(0, 10)}.csv`);
-      link.style.visibility = 'hidden';
-      document.body.appendChild(link);
-      link.click();
-      document.body.removeChild(link);
-    } else {
-      // PDF export using dynamically imported jsPDF
-      const { jsPDF } = await import('jspdf');
-      const doc = new jsPDF();
-      
-      // Document header with modern, clean styling matching BlurBubble branding
-      doc.setFillColor(15, 23, 42); // slate-900 background
-      doc.rect(0, 0, 210, 40, 'F');
-      
-      doc.setTextColor(255, 255, 255);
-      doc.setFont('helvetica', 'bold');
-      doc.setFontSize(22);
-      doc.text('BLURBUBBLE PRIVACY PROTECTION NETWORK', 15, 18);
-      
-      doc.setFont('helvetica', 'normal');
-      doc.setFontSize(9);
-      doc.setTextColor(16, 185, 129); // emerald-400
-      doc.text('SECURED DIGITAL COMPLIANCE AUDIT RECORD', 15, 26);
-      
-      doc.setTextColor(200, 200, 200);
-      doc.text(`Generated: ${new Date().toLocaleString()}`, 15, 33);
-      
-      // Let's add metadata block
-      doc.setTextColor(51, 65, 85); // slate-700
-      doc.setFont('helvetica', 'bold');
-      doc.setFontSize(11);
-      doc.text('AUDIT PARAMETERS & DEVICE STATUS:', 15, 50);
-      
-      doc.setFont('helvetica', 'normal');
-      doc.setFontSize(9);
-      doc.setTextColor(71, 85, 105); // slate-600
-      doc.text(`Broadcasting Shield: ${state.isBroadcasting ? 'ACTIVE' : 'MUTED'}`, 15, 57);
-      doc.text(`Primary Privacy Level: ${state.privacyLevel.toUpperCase()}`, 15, 63);
-      doc.text(`Temporal Anonymous Rotating ID: ${state.anonymousId}`, 15, 69);
-      doc.text(`Facial Recognition Opt-Out: ${state.facialRecognitionOptOut ? 'ENABLED' : 'DISABLED'}`, 110, 57);
-      doc.text(`Data Retention Preference: ${state.dataRetentionPref.toUpperCase()}`, 110, 63);
-      doc.text(`Protected Active Tags: ${state.registeredEntities.filter(e => e.isActive).length} devices`, 110, 69);
-      
-      // Divider line
-      doc.setDrawColor(226, 232, 240); // slate-200
-      doc.setLineWidth(0.5);
-      doc.line(15, 75, 195, 75);
-      
-      // Table Header
-      doc.setFont('helvetica', 'bold');
-      doc.setFontSize(10);
-      doc.setTextColor(15, 23, 42); // slate-900
-      doc.text('Timestamp', 15, 83);
-      doc.text('Intercepted Device Model', 45, 83);
-      doc.text('Action', 105, 83);
-      doc.text('Enforced Shield', 130, 83);
-      doc.text('Dist (m)', 175, 83);
-      
-      // Divider line below header
-      doc.line(15, 86, 195, 86);
-      
-      // Logs Table Content
-      let yPosition = 93;
-      doc.setFont('helvetica', 'normal');
-      doc.setFontSize(8.5);
-      
-      logs.forEach((log, idx) => {
-        // Alternating row background for beautiful readability
-        if (idx % 2 === 0) {
-          doc.setFillColor(248, 250, 252); // slate-50
-          doc.rect(14, yPosition - 5, 182, 7.5, 'F');
-        }
-        
-        doc.setTextColor(100, 116, 139); // slate-500
-        doc.text(log.timestamp, 15, yPosition);
-        
-        doc.setTextColor(15, 23, 42); // slate-900
-        doc.text(log.deviceModel, 45, yPosition);
-        
-        // Highlight action based on value
-        if (log.action === 'censored') {
-          doc.setTextColor(220, 38, 38); // red-600
-        } else if (log.action === 'discovered' || log.action === 'erased') {
-          doc.setTextColor(5, 150, 105); // emerald-600
-        } else {
-          doc.setTextColor(100, 116, 139);
-        }
-        doc.text(log.action.toUpperCase(), 105, yPosition);
-        
-        doc.setTextColor(71, 85, 105); // slate-600
-        doc.text(log.shieldApplied, 130, yPosition);
-        
-        doc.setTextColor(100, 116, 139);
-        doc.text(`${log.distance.toFixed(1)}m`, 175, yPosition);
-        
-        yPosition += 7.5;
-        
-        // Add new page if table overflows
-        if (yPosition > 275) {
-          doc.addPage();
-          yPosition = 20;
-          // Sub-page Header
-          doc.setFillColor(15, 23, 42);
-          doc.rect(0, 0, 210, 15, 'F');
-          doc.setTextColor(255, 255, 255);
-          doc.setFont('helvetica', 'bold');
-          doc.setFontSize(8);
-          doc.text('BLURBUBBLE PRIVACY PROTECTION NETWORK — COMPLIANCE AUDIT', 15, 10);
-          
-          doc.setFont('helvetica', 'normal');
-          doc.setFontSize(8.5);
-          yPosition = 25;
-        }
-      });
-      
-      // Footer / Legal Notice
-      if (yPosition > 255) {
-        doc.addPage();
-        yPosition = 30;
-      } else {
-        yPosition += 10;
-      }
-      
-      doc.setDrawColor(226, 232, 240);
-      doc.setLineWidth(0.5);
-      doc.line(15, yPosition, 195, yPosition);
-      
-      yPosition += 8;
-      doc.setFont('helvetica', 'bold');
-      doc.setFontSize(8);
-      doc.setTextColor(71, 85, 105);
-      doc.text('LEGAL COMPLIANCE ASSURANCE:', 15, yPosition);
-      
-      yPosition += 5;
-      doc.setFont('helvetica', 'oblique');
-      doc.setFontSize(7.5);
-      doc.setTextColor(100, 116, 139);
-      
-      const disclaimerLines = [
-        'This document is a certified local record of spatial and biometric opt-out broadcasts transmitted under proposed RFC-9402 protocols.',
-        'Nearby devices identifying this beacon are bound under public compliance frameworks to enforce automatic blurring or data erasure.',
-        'Failure of external hardware vendors to apply corresponding shielding constitutes an unauthorized tracking violation.'
-      ];
-      
-      disclaimerLines.forEach(line => {
-        doc.text(line, 15, yPosition);
-        yPosition += 4;
-      });
-      
-      // Save document
-      doc.save(`blurbubble_privacy_audit_report_${new Date().toISOString().slice(0, 10)}.pdf`);
-    }
+    await exportAuditLogs(format, logs, state);
   };
 
   const privacyOptions: { value: PrivacyLevel; label: string; desc: string; icon: React.ReactNode; colorClass: string }[] = [
@@ -742,142 +568,6 @@ export default function PrivacyBeacon({ state, onChange, logs, onClearLogs, acti
 
   return (
     <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 relative">
-      {/* Coercion Defense System Wipe Overlay */}
-      <AnimatePresence>
-        {coercionWipeActive && (
-          <motion.div
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            className="fixed inset-0 bg-slate-950/98 backdrop-blur-md z-50 flex flex-col items-center justify-center p-6 text-center select-none"
-          >
-            <div className="max-w-md space-y-6">
-              <div className="relative flex h-16 w-16 mx-auto items-center justify-center bg-red-500/10 border-2 border-red-500 rounded-full animate-pulse shadow-[0_0_20px_rgba(239,68,68,0.5)]">
-                <ShieldAlert className="w-8 h-8 text-red-500" />
-              </div>
-              <div className="space-y-2">
-                <h3 className="text-lg font-black tracking-widest text-red-500 uppercase font-mono">COERCION DEFENSE PROTOCOL ACTIVE</h3>
-                <p className="text-xs text-slate-400 font-mono leading-relaxed">
-                  Zero-delay panic gesture recognized. Local storage sanitization algorithm executed at level zero.
-                </p>
-              </div>
-
-              {/* Progress visualizer */}
-              <div className="w-64 bg-slate-900 border border-slate-800 rounded-full h-2.5 mx-auto overflow-hidden relative">
-                <div className="bg-red-500 h-full animate-pulse" style={{ width: '100%' }}></div>
-              </div>
-
-              <div className="bg-slate-900/50 border border-slate-850 p-4 rounded-xl text-left font-mono text-[9px] text-red-400/80 space-y-1 max-h-40 overflow-y-auto leading-normal">
-                <p>&gt; [SYS_PANIC] G-Force shake or manual override detected...</p>
-                <p className="text-white">&gt; [OK] Wiping private key material from RAM...</p>
-                <p className="text-white">&gt; [OK] Nullifying all face hashes (state.registeredFaces)...</p>
-                <p className="text-white">&gt; [OK] Sanitizing SSID automation rules...</p>
-                <p className="text-white">&gt; [OK] Overwriting 100% of audit logs with cryptographic garbage...</p>
-                <p className="text-white">&gt; [OK] Unbonding nearby Bluetooth beacons...</p>
-                <p className="text-red-500 font-bold">&gt; [SECURE] DEVICE RETURNING TO ABSOLUTE STEALTH STATE ZERO.</p>
-              </div>
-            </div>
-          </motion.div>
-        )}
-
-        {activeHelpAlert && (
-          <motion.div
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            className="fixed inset-0 bg-slate-950/85 backdrop-blur-md z-[100] flex items-center justify-center p-4"
-          >
-            <motion.div
-              initial={{ scale: 0.9, y: 20 }}
-              animate={{ scale: 1, y: 0 }}
-              exit={{ scale: 0.9, y: 20 }}
-              className="w-full max-w-md bg-slate-900 border-2 border-amber-500 rounded-2xl p-6 shadow-[0_0_50px_rgba(245,158,11,0.35)] relative overflow-hidden"
-            >
-              {/* Pulsing Visual Glow overlay inside the alert */}
-              <div className="absolute inset-0 bg-gradient-to-b from-amber-500/10 via-transparent to-red-500/10 animate-pulse pointer-events-none" />
-              
-              <div className="flex flex-col items-center text-center space-y-5">
-                {/* Visual Glow Alarm light */}
-                <div className="relative flex h-16 w-16 items-center justify-center bg-amber-500/10 border border-amber-500/30 rounded-full animate-bounce">
-                  <BellRing className="w-8 h-8 text-amber-400 animate-pulse" />
-                  <span className="absolute inset-0 rounded-full border border-amber-500 animate-ping opacity-60" />
-                </div>
-                
-                <div className="space-y-2">
-                  <span className="text-[10px] uppercase font-black tracking-widest text-amber-400 bg-amber-500/10 border border-amber-500/20 px-3 py-1 rounded-full inline-block">
-                    🚨 SOS Beacon Triggered
-                  </span>
-                  <h3 className="text-xl font-extrabold text-white">Active Assistance Request</h3>
-                  <p className="text-xs text-slate-400 leading-relaxed max-w-sm">
-                    A physical alert button was pressed on one of your family tags. Your son needs help!
-                  </p>
-                </div>
-
-                {/* Device Signal Context */}
-                <div className="w-full bg-slate-950/60 p-4 rounded-xl border border-slate-800/80 text-left space-y-2 font-sans text-xs">
-                  <div className="flex justify-between items-center pb-2 border-b border-slate-900">
-                    <span className="text-slate-500 font-semibold uppercase text-[10px]">Active Beacon</span>
-                    <span className="text-amber-400 font-bold font-mono">In Range</span>
-                  </div>
-                  <div className="flex justify-between">
-                    <span className="text-slate-400">Tag Name:</span>
-                    <span className="font-bold text-white">{activeHelpAlert.tagName}</span>
-                  </div>
-                  <div className="flex justify-between">
-                    <span className="text-slate-400">Time Logged:</span>
-                    <span className="font-mono text-slate-300 font-bold">{activeHelpAlert.time}</span>
-                  </div>
-                  <div className="flex justify-between">
-                    <span className="text-slate-400">Alert Priority:</span>
-                    <span className="text-rose-400 font-bold uppercase animate-pulse">Critical High</span>
-                  </div>
-                  <div className="flex justify-between">
-                    <span className="text-slate-400">Action:</span>
-                    <span className="text-emerald-400 font-semibold font-mono">Broadcasting Max Obfuscation</span>
-                  </div>
-                </div>
-
-                <div className="flex flex-col gap-2 w-full">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      // Apply extreme privacy protection instantly
-                      onChange({
-                        ...state,
-                        privacyLevel: 'strict_blur',
-                        emergencyPrivacyActive: true,
-                        isBroadcasting: true
-                      });
-                      setActiveHelpAlert(null);
-                      // Log this emergency event
-                      window.dispatchEvent(new CustomEvent('trigger-test-alert', { 
-                        detail: { 
-                          title: "🛡️ MAXIMUM OBFUSCATION ENGAGED", 
-                          body: `Emergency response active! Applied forced strict blur to safeguard surrounding vicinity of ${activeHelpAlert.tagName}.`,
-                          type: 'child_blocking' 
-                        } 
-                      }));
-                    }}
-                    className="w-full bg-rose-600 hover:bg-rose-700 text-white font-black text-xs py-3 rounded-xl transition shadow-[0_0_20px_rgba(225,29,72,0.4)] flex items-center justify-center gap-2"
-                  >
-                    <ShieldAlert className="w-4 h-4" />
-                    Engage Maximum Privacy Shield
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={() => setActiveHelpAlert(null)}
-                    className="w-full bg-slate-800 hover:bg-slate-750 text-slate-200 border border-slate-700 font-bold text-xs py-2.5 rounded-xl transition"
-                  >
-                    Silence &amp; Dismiss Alarm
-                  </button>
-                </div>
-              </div>
-            </motion.div>
-          </motion.div>
-        )}
-      </AnimatePresence>
-
       {/* Control Panel */}
       <div className={`${(state.showAuditLogs || (state.privacyLevel === 'none' && state.isBroadcasting)) ? 'lg:col-span-7' : 'lg:col-span-12'} min-w-0 space-y-6`}>
         <div className="bg-slate-900/60 border border-slate-800 rounded-2xl p-3.5 sm:p-6 backdrop-blur-md relative overflow-hidden">
@@ -986,27 +676,21 @@ export default function PrivacyBeacon({ state, onChange, logs, onClearLogs, acti
 
               {/* Category Selection Tabs */}
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 bg-slate-950 p-1 rounded-xl border border-slate-800">
-                {[
-                  { id: "compliance", label: "Safe & Legal Rules", icon: "🎬" },
-                  { id: "rules", label: "When to Block", icon: "⚖️" },
-                  { id: "defense", label: "My Personal Shield", icon: "🛡️" },
-                  { id: "hardware", label: "My Connected Gear", icon: "🔌" }
-                ].map((cat) => {
+                {([
+                  { id: 'compliance' as BeaconCategory, label: 'Safe & Legal Rules', icon: '🎬' },
+                  { id: 'rules' as BeaconCategory, label: 'When to Block', icon: '⚖️' },
+                  { id: 'defense' as BeaconCategory, label: 'My Personal Shield', icon: '🛡️' },
+                  { id: 'hardware' as BeaconCategory, label: 'My Connected Gear', icon: '🔌' }
+                ]).map((cat) => {
                   const isActive = selectedCategory === cat.id;
                   return (
                     <button
                       key={cat.id}
                       type="button"
                       onClick={() => {
-                        setSelectedCategory(cat.id as any);
-                        setDefenseSubCategory("all");
-                        const firstTabMap: Record<string, string> = {
-                          compliance: "legal",
-                          rules: "perimeter",
-                          defense: "overview",
-                          hardware: "licensing"
-                        };
-                        setActiveTab(firstTabMap[cat.id] as any);
+                        setSelectedCategory(cat.id);
+                        setDefenseSubCategory('all');
+                        setActiveTab(CATEGORY_FIRST_TAB[cat.id]);
                       }}
                       className={`min-h-[44px] flex items-center justify-center gap-1.5 sm:gap-2 px-2 py-2 rounded-lg text-[11px] sm:text-xs font-bold transition-all border cursor-pointer ${
                         isActive
@@ -1034,13 +718,13 @@ export default function PrivacyBeacon({ state, onChange, logs, onClearLogs, acti
                     </span>
                   </div>
                   <div className="flex overflow-x-auto sm:grid sm:grid-cols-5 gap-1.5 pb-1 sm:pb-0">
-                    {[
-                      { id: "all", label: "All Controls", icon: <Layers className="w-3.5 h-3.5" />, desc: "9 items" },
-                      { id: "signal", label: "Signal & WiFi", icon: <Radio className="w-3.5 h-3.5" />, desc: "3 items" },
-                      { id: "acoustic", label: "Sound & Audio", icon: <Volume2 className="w-3.5 h-3.5" />, desc: "3 items" },
-                      { id: "identity", label: "Identity", icon: <User className="w-3.5 h-3.5" />, desc: "2 items" },
-                      { id: "system", label: "Settings", icon: <Settings2 className="w-3.5 h-3.5" />, desc: "1 item" }
-                    ].map((sub) => {
+                    {([
+                      { id: 'all' as DefenseSubCategory, label: 'All Controls', icon: <Layers className="w-3.5 h-3.5" />, desc: '9 items' },
+                      { id: 'signal' as DefenseSubCategory, label: 'Signal & WiFi', icon: <Radio className="w-3.5 h-3.5" />, desc: '3 items' },
+                      { id: 'acoustic' as DefenseSubCategory, label: 'Sound & Audio', icon: <Volume2 className="w-3.5 h-3.5" />, desc: '3 items' },
+                      { id: 'identity' as DefenseSubCategory, label: 'Identity', icon: <User className="w-3.5 h-3.5" />, desc: '2 items' },
+                      { id: 'system' as DefenseSubCategory, label: 'Settings', icon: <Settings2 className="w-3.5 h-3.5" />, desc: '1 item' }
+                    ]).map((sub) => {
                       const isActive = defenseSubCategory === sub.id;
                       return (
                         <button
@@ -1048,8 +732,8 @@ export default function PrivacyBeacon({ state, onChange, logs, onClearLogs, acti
                           id={`defense-subcat-${sub.id}-btn`}
                           type="button"
                           onClick={() => {
-                            setDefenseSubCategory(sub.id as any);
-                            playLocalSoundTest("tactical_click", 50);
+                            setDefenseSubCategory(sub.id);
+                            playLocalSoundTest('tactical_click', 50);
                           }}
                           className={`shrink-0 min-w-[112px] sm:min-w-0 min-h-[44px] flex flex-col items-center justify-center p-2 rounded-lg border text-center transition-all cursor-pointer ${
                             isActive
@@ -1089,7 +773,7 @@ export default function PrivacyBeacon({ state, onChange, logs, onClearLogs, acti
                       <button
                         key={item.id}
                         type="button"
-                        onClick={() => setActiveTab(item.id as any)}
+                        onClick={() => setActiveTab(item.id as BeaconTabId)}
                         className={`flex flex-col items-start p-3 rounded-xl border text-left transition-all cursor-pointer ${
                           isActive
                             ? "bg-emerald-950/20 border-emerald-500/50 text-white shadow-md shadow-emerald-950/10"
@@ -1178,8 +862,9 @@ export default function PrivacyBeacon({ state, onChange, logs, onClearLogs, acti
               onSetAlertsMuted={onSetAlertsMuted}
               onOpenPassport={onOpenPassport}
               onNavigateToTab={(tab) => {
-                if (externalOnTabChange) externalOnTabChange(tab as any);
-                else setInternalActiveTab(tab as any);
+                const targetTab = tab as BeaconTabId;
+                if (externalOnTabChange) externalOnTabChange(targetTab);
+                else setInternalActiveTab(targetTab);
               }}
               showWidgetCustomizer={showWidgetCustomizer}
               enabledWidgetIds={enabledWidgetIds}
@@ -1226,7 +911,7 @@ export default function PrivacyBeacon({ state, onChange, logs, onClearLogs, acti
               state={state}
               onChange={onChange}
               onAddLog={onAddLog}
-              setActiveTab={setActiveTab}
+              setActiveTab={(tab) => setActiveTab(tab as BeaconTabId)}
               setHelpTopic={setHelpTopic}
               handleCoercionPurge={handleCoercionPurge}
               isHoldingWipe={isHoldingWipe}
@@ -1325,102 +1010,16 @@ export default function PrivacyBeacon({ state, onChange, logs, onClearLogs, acti
         onExportLogs={handleExportLogs}
       />
 
-      {/* Interactive Information Overlay Modal (Universal User Guide) */}
-      <AnimatePresence>
-        {helpTopic && HELP_TOPICS[helpTopic] && (() => {
-          const topic = HELP_TOPICS[helpTopic];
-          return (
-            <motion.div
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              exit={{ opacity: 0 }}
-              className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/80 backdrop-blur-md"
-              onClick={() => setHelpTopic(null)}
-            >
-              <motion.div
-                initial={{ opacity: 0, scale: 0.95, y: 20 }}
-                animate={{ opacity: 1, scale: 1, y: 0 }}
-                exit={{ opacity: 0, scale: 0.95, y: 20 }}
-                transition={{ type: 'spring', damping: 25, stiffness: 350 }}
-                className="w-full max-w-lg bg-slate-900 border border-slate-800 rounded-2xl overflow-hidden shadow-2xl relative"
-                onClick={(e) => e.stopPropagation()}
-              >
-                {/* Modal Header */}
-                <div className="p-6 border-b border-slate-800 bg-slate-950/50 flex items-start justify-between gap-4">
-                  <div className="space-y-1">
-                    <span className="text-[10px] uppercase font-bold tracking-widest text-blue-400 bg-blue-500/10 border border-blue-500/20 px-2 py-0.5 rounded-full">
-                      {topic.category} Guide
-                    </span>
-                    <h3 className="text-sm font-bold text-white flex items-center gap-2 mt-1">
-                      <HelpCircle className="w-4 h-4 text-blue-400 animate-pulse" />
-                      {topic.title}
-                    </h3>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => setHelpTopic(null)}
-                    className="p-1.5 rounded-lg bg-slate-900 hover:bg-slate-850 border border-slate-800 text-slate-400 hover:text-white transition text-xs"
-                    title="Close help guide"
-                  >
-                    ✕
-                  </button>
-                </div>
-
-                {/* Modal Body */}
-                <div className="p-6 space-y-5 max-h-[60vh] overflow-y-auto">
-                  {/* Summary Section */}
-                  <div className="space-y-2">
-                    <h4 className="text-[10px] font-bold uppercase tracking-wider text-slate-500">Overview</h4>
-                    <p className="text-xs text-slate-300 leading-relaxed font-medium bg-slate-950/40 p-3.5 border border-slate-800/60 rounded-xl">
-                      {topic.summary}
-                    </p>
-                  </div>
-
-                  {/* Under the Hood Section */}
-                  <div className="space-y-2">
-                    <h4 className="text-[10px] font-bold uppercase tracking-wider text-slate-500">How It Works</h4>
-                    <p className="text-xs text-slate-400 leading-relaxed">
-                      {topic.whatItDoes}
-                    </p>
-                  </div>
-
-                  {/* How To Use Section */}
-                  <div className="space-y-2">
-                    <h4 className="text-[10px] font-bold uppercase tracking-wider text-slate-500">Operation &amp; Usage Instructions</h4>
-                    <p className="text-xs text-slate-400 leading-relaxed">
-                      {topic.howToUse}
-                    </p>
-                  </div>
-
-                  {/* Key Benefits */}
-                  <div className="space-y-3">
-                    <h4 className="text-[10px] font-bold uppercase tracking-wider text-slate-500">Key Privacy Protections</h4>
-                    <div className="space-y-2">
-                      {topic.benefits.map((benefit, index) => (
-                        <div key={index} className="flex items-start gap-2 text-xs text-slate-300">
-                          <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400 shrink-0 mt-0.5" />
-                          <span>{benefit}</span>
-                        </div>
-                      ))}
-                    </div>
-                  </div>
-                </div>
-
-                {/* Modal Footer */}
-                <div className="p-4 border-t border-slate-800 bg-slate-950/40 flex justify-end">
-                  <button
-                    type="button"
-                    onClick={() => setHelpTopic(null)}
-                    className="w-full sm:w-auto px-5 py-2 rounded-xl bg-blue-500 hover:bg-blue-600 text-slate-950 font-bold transition text-xs shadow-lg shadow-blue-500/10"
-                  >
-                    Acknowledge &amp; Close
-                  </button>
-                </div>
-              </motion.div>
-            </motion.div>
-          );
-        })()}
-      </AnimatePresence>
+      {/* Coercion, SOS & Universal Help Modals */}
+      <BeaconModals
+        state={state}
+        onChange={onChange}
+        coercionWipeActive={coercionWipeActive}
+        activeHelpAlert={activeHelpAlert}
+        setActiveHelpAlert={setActiveHelpAlert}
+        helpTopic={helpTopic}
+        setHelpTopic={setHelpTopic}
+      />
 
       {/* Full Tools & Features Directory Modal */}
       {isToolsMenuOpen && (
@@ -1431,8 +1030,9 @@ export default function PrivacyBeacon({ state, onChange, logs, onClearLogs, acti
             modules={state.showSimulatorLab ? ALL_PRIVACY_MODULES : ALL_PRIVACY_MODULES.filter((m) => m.tier === 'real')}
             activeTab={activeTab}
             onSelectTab={(tabId) => {
-              setActiveTab(tabId as any);
-              if (externalOnTabChange) externalOnTabChange(tabId as any);
+              const targetTab = tabId as BeaconTabId;
+              setActiveTab(targetTab);
+              if (externalOnTabChange) externalOnTabChange(targetTab);
               playLocalSoundTest('tactical_click', 50);
             }}
           />

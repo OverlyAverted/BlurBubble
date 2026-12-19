@@ -150,12 +150,12 @@ export default function AudioLab({ citizenState, addLog, isActive }: AudioLabPro
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const animationFrameRef = useRef<number | null>(null);
   const analyserRef = useRef<AnalyserNode | null>(null);
-  const timerIntervalRef = useRef<any>(null);
+  const timerIntervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
 
   // Initialize Audio Context and request permissions if mic mode is clicked
   const initAudio = async () => {
     if (!audioContextRef.current) {
-      const AudioCtx = window.AudioContext || (window as any).webkitAudioContext;
+      const AudioCtx = window.AudioContext || window.webkitAudioContext;
       if (AudioCtx) {
         audioContextRef.current = new AudioCtx();
         const analyser = audioContextRef.current.createAnalyser();

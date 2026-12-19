@@ -16,7 +16,7 @@ import {
   X,
   Zap,
 } from 'lucide-react';
-import { CitizenState } from '../../types';
+import { CitizenState, PrivacyLevel } from '../../types';
 
 const DAYS_OF_WEEK = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 
@@ -88,7 +88,7 @@ export const BeaconSignalScheduleSection: React.FC<BeaconSignalScheduleSectionPr
       broadcastEnabled: newSlotBroadcastEnabled,
       icon: newSlotIcon,
       isActive: true,
-      ...(newSlotPrivacyLevel !== 'default' ? { privacyLevel: newSlotPrivacyLevel as any } : {}),
+      ...(newSlotPrivacyLevel !== 'default' ? { privacyLevel: newSlotPrivacyLevel as PrivacyLevel } : {}),
     };
 
     onChange({

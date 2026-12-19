@@ -26,7 +26,8 @@ class VocalScramblerAudioEngine {
    */
   private initContext() {
     if (this.audioCtx) return;
-    const AudioContextClass = window.AudioContext || (window as any).webkitAudioContext;
+    const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+    if (!AudioContextClass) return;
     this.audioCtx = new AudioContextClass();
     this.masterGain = this.audioCtx.createGain();
     this.masterGain.connect(this.audioCtx.destination);

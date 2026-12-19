@@ -21,7 +21,8 @@ getObstructionPresetDb,
 inferObstructionPreset,
 ObstructionPreset,
 } from './lib/rfLinkBudget';
-import { CitizenState,DetectionLog } from './types';
+import { isCitizenTab, isGlassesTab, isTechTab } from './data/appViewGroups';
+import { AppView, CitizenState, CitizenTabId, DetectionLog, GlassesTabId, TechTabId } from './types';
 
 const NDAGatekeeper = lazy(() => import('./components/NDAGatekeeper'));
 const PrivacyBeacon = lazy(() => import('./components/PrivacyBeacon'));
@@ -61,10 +62,10 @@ export default function App() {
   };
 
   const [isSearchOpen, setIsSearchOpen] = useState(false);
-  const [activeView, setActiveView] = useState<'citizen' | 'glasses' | 'tech' | 'audit'>('citizen');
-  const [citizenTab, setCitizenTab] = useState<'overview' | 'settings' | 'signal' | 'tags' | 'faces' | 'scrub' | 'perimeter' | 'retention' | 'escrow' | 'licensing' | 'legal' | 'pairing' | 'wifi' | 'biometric' | 'hierarchy' | 'targeted' | 'audio_shield' | 'audio_scrub' | 'audio_map' | 'experimental'>('overview');
-  const [glassesTab, setGlassesTab] = useState<'webcam' | 'street' | 'scanner' | 'heatmap' | 'audio-lab'>('webcam');
-  const [techTab, setTechTab] = useState<'timeline' | 'sdk_code' | 'pitch' | 'hardware' | 'crypto' | 'oem' | 'portal' | 'safe_zone'>('safe_zone');
+  const [activeView, setActiveView] = useState<AppView>('citizen');
+  const [citizenTab, setCitizenTab] = useState<CitizenTabId>('overview');
+  const [glassesTab, setGlassesTab] = useState<GlassesTabId>('webcam');
+  const [techTab, setTechTab] = useState<TechTabId>('safe_zone');
   const [showHelpCenter, setShowHelpCenter] = useState<boolean>(false);
   const [guideCategory, setGuideCategory] = useState<'intro' | 'shield' | 'hud' | 'audit' | 'faq' | 'tour' | 'support'>('intro');
   const [showRadarSweep, setShowRadarSweep] = useState(false);
@@ -395,12 +396,12 @@ export default function App() {
     haptics.trigger(pattern);
   };
 
-  const handleLaunchApp = (view: 'citizen' | 'glasses' | 'tech' | 'audit', tab?: string) => {
+  const handleLaunchApp = (view: AppView, tab?: string) => {
     handleViewChangeWithHaptic(view);
     if (tab) {
-      if (view === 'citizen') setCitizenTab(tab as any);
-      else if (view === 'glasses') setGlassesTab(tab as any);
-      else if (view === 'tech') setTechTab(tab as any);
+      if (view === 'citizen' && isCitizenTab(tab)) setCitizenTab(tab);
+      else if (view === 'glasses' && isGlassesTab(tab)) setGlassesTab(tab);
+      else if (view === 'tech' && isTechTab(tab)) setTechTab(tab);
     }
     setCitizenState(prev => ({ ...prev, disguiseUiActive: false }));
   };
@@ -886,7 +887,15 @@ export default function App() {
                         <AiPrivacyModuleCard mode="threat" citizenState={citizenState} onChange={setCitizenState} addLog={addLog} />
                       )}
                       {citizenState.showAutomationHub && citizenTab === 'overview' && (
-                        <AutomatedShieldEngine citizenState={citizenState} onChange={setCitizenState} addLog={addLog} triggerAlert={(title, msg, type) => triggerAlert(title, msg, type as any)} />
+                        <AutomatedShieldEngine
+                          citizenState={citizenState}
+                          onChange={setCitizenState}
+                          addLog={addLog}
+                          triggerAlert={(title, msg, type) => {
+                            const mappedType = type === 'critical' ? 'battery_warning' : type === 'info' ? 'video_deleted' : 'blocking';
+                            triggerAlert(title, msg, mappedType);
+                          }}
+                        />
                       )}
                       {(citizenState.interfaceMode || 'simple') === 'simple' && citizenTab === 'overview' ? (
                         <div className="bg-slate-900/60 border border-slate-800 rounded-2xl p-3.5 sm:p-6 backdrop-blur-md">
@@ -899,7 +908,7 @@ export default function App() {
                             onSetAlertsMuted={setAlertsMuted}
                             onOpenPassport={() => setIsPassportOpen(true)}
                             onSwitchToProMode={() => setCitizenState(prev => ({ ...prev, interfaceMode: 'tactical' }))}
-                            onNavigateToTab={(tab) => setCitizenTab(tab as any)}
+                            onNavigateToTab={(tab) => { if (isCitizenTab(tab)) setCitizenTab(tab); }}
                             onOpenWebcam={() => {
                               setActiveView('glasses');
                               setGlassesTab('webcam');
@@ -916,8 +925,8 @@ export default function App() {
                           onChange={setCitizenState}
                           logs={logs}
                           onClearLogs={clearLogs}
-                          activeTab={citizenTab as any}
-                          onTabChange={setCitizenTab as any}
+                          activeTab={citizenTab}
+                          onTabChange={setCitizenTab}
                           onAddLog={addLog}
                           onTriggerAlert={triggerAlert}
                           alertsMuted={alertsMuted}

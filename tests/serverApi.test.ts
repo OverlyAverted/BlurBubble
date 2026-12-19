@@ -334,3 +334,36 @@ test('Production mode emits tailored CSP, Referrer-Policy, and Permissions-Polic
     else process.env.NODE_ENV = prevEnv;
   }
 });
+
+test('Standalone CSP mode emits per-request script nonce and frame-ancestors self', async () => {
+  const { injectCspNonce } = await import('../server/app');
+  const prevEnv = process.env.NODE_ENV;
+  const prevStandalone = process.env.STANDALONE_CSP;
+  process.env.NODE_ENV = 'production';
+  process.env.STANDALONE_CSP = 'true';
+  try {
+    await withServer({}, async (baseUrl) => {
+      const r1 = await fetch(`${baseUrl}/api/health`);
+      const r2 = await fetch(`${baseUrl}/api/health`);
+      const csp1 = r1.headers.get('content-security-policy') || '';
+      const csp2 = r2.headers.get('content-security-policy') || '';
+      assert.match(csp1, /frame-ancestors 'self'/);
+      assert.match(csp1, /script-src 'self' 'nonce-[A-Za-z0-9+/=]+'/);
+      const scriptSrc = csp1.split(';').find((d) => d.trim().startsWith('script-src')) || '';
+      assert.equal(scriptSrc.includes("'unsafe-inline'"), false);
+      assert.notEqual(csp1, csp2);
+    });
+
+    const sampleHtml = '<script type="application/ld+json">{}</script><script type="module" src="/a.js"></script>';
+    const injected = injectCspNonce(sampleHtml, 'TESTNONCE123==');
+    assert.equal(
+      injected,
+      '<script nonce="TESTNONCE123==" type="application/ld+json">{}</script><script type="module" src="/a.js"></script>'
+    );
+  } finally {
+    if (prevEnv === undefined) delete process.env.NODE_ENV;
+    else process.env.NODE_ENV = prevEnv;
+    if (prevStandalone === undefined) delete process.env.STANDALONE_CSP;
+    else process.env.STANDALONE_CSP = prevStandalone;
+  }
+});

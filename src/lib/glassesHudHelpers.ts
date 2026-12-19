@@ -3,7 +3,7 @@ import { PrivacyLevel } from '../types';
 
 export function playHudSound(type: 'beep' | 'success' | 'sweep' | 'shutdown' | 'alarm' | 'static') {
   try {
-    const AudioCtx = window.AudioContext || (window as any).webkitAudioContext;
+    const AudioCtx = window.AudioContext || window.webkitAudioContext;
     if (!AudioCtx) return;
     const ctx = new AudioCtx();
     const osc = ctx.createOscillator();

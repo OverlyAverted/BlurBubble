@@ -194,7 +194,10 @@ self.onmessage = async (e: MessageEvent) => {
   const duration = performance.now() - t0;
 
   // Post back with transferable buffer to eliminate copying latency completely!
-  (self as any).postMessage({
+  const workerSelf = self as unknown as {
+    postMessage(message: unknown, transfer: Transferable[]): void;
+  };
+  workerSelf.postMessage({
     id,
     pixels: dataArray.buffer,
     duration,

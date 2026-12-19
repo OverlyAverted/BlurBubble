@@ -13,24 +13,6 @@ export class ApiError extends Error {
   }
 }
 
-export function clampText(val: unknown, fallback: string, maxLen = 500): string {
-  if (typeof val !== "string") return fallback;
-  const trimmed = val.trim();
-  if (!trimmed) return fallback;
-  return trimmed.slice(0, maxLen);
-}
-
-/**
- * Strips CR/LF and ASCII control characters for safe use in single-line headers,
- * subjects, and summary fields.
- */
-export function clampSingleLine(val: unknown, fallback: string, maxLen = 200): string {
-  if (typeof val !== "string") return fallback;
-  const cleaned = val.replace(/[\r\n\0-\x1F\x7F]+/g, " ").replace(/\s{2,}/g, " ").trim();
-  if (!cleaned) return fallback;
-  return cleaned.slice(0, maxLen);
-}
-
 export function generateOpaqueId(prefix: string, byteLength = 4): string {
   const token = crypto.randomBytes(byteLength).toString("hex").toUpperCase();
   return `${prefix}-${Date.now().toString(36).toUpperCase()}-${token}`;
@@ -44,12 +26,6 @@ export function generateReceiptDigest(prefix: string, payload: string): string {
     .slice(0, 24)
     .toUpperCase();
   return `${prefix}-${digest}`;
-}
-
-export function clampNumber(val: unknown, fallback: number, min: number, max: number): number {
-  const num = typeof val === "number" ? val : Number(val);
-  if (!Number.isFinite(num)) return fallback;
-  return Math.min(max, Math.max(min, num));
 }
 
 export function isValidEmail(email: string): boolean {

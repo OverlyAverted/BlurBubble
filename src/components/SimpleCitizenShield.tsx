@@ -178,7 +178,7 @@ export default function SimpleCitizenShield({
 
   const handlePairBleBeacon = async () => {
     setBleNotice(null);
-    const nav = typeof navigator !== 'undefined' ? (navigator as any) : null;
+    const nav = typeof navigator !== 'undefined' ? navigator : null;
     if (!nav?.bluetooth?.requestDevice) {
       setBleNotice(
         'Web Bluetooth hardware scanning requires a Chromium desktop/Android secure context outside restricted iframes — keeping virtual RF beacon active.'

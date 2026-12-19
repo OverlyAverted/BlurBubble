@@ -14,7 +14,7 @@ Zap
 import { AnimatePresence,motion } from 'motion/react';
 import React,{ useEffect,useRef,useState } from 'react';
 import appLogo from '../../assets/images/app_logo.webp';
-import { CitizenState,DetectionLog } from '../../types';
+import { CitizenState, DetectionLog, PrivacyLevel } from '../../types';
 import SimpleCitizenShield from '../SimpleCitizenShield';
 import { BeaconOverviewWidgets } from './BeaconOverviewWidgets';
 
@@ -644,21 +644,21 @@ export function BeaconOverviewTab({
                           </button>
                         </div>
                         <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-2.5">
-                          {[
+                          {([
                             { id: 'strict_blur', label: 'Strict Blur', icon: '🛡️', desc: 'Gaussian facial & biometric blur' },
                             { id: 'magic_removal', label: 'Magic Removal', icon: '🪄', desc: 'AI content-aware inpainting erase' },
                             { id: 'pixelate', label: 'Pixelate', icon: '🔲', desc: 'Digital 8-bit mosaic censorship' },
                             { id: 'black_bar', label: 'Black Bar', icon: '⬛', desc: 'High-contrast eye censorship strip' },
                             { id: 'emoji', label: 'Emoji Mask', icon: '😊', desc: 'Dynamic friendly emoji replacement' },
                             { id: 'custom_avatar', label: 'Synthetic Avatar', icon: '🎭', desc: 'Procedural 3D avatar disguise' },
-                          ].map((lvl) => {
+                          ] as const satisfies ReadonlyArray<{ id: PrivacyLevel; label: string; icon: string; desc: string }>).map((lvl) => {
                             const isActive = (state.privacyLevel || 'strict_blur') === lvl.id;
                             return (
                               <button
                                 key={lvl.id}
                                 type="button"
                                 onClick={() => {
-                                  onChange({ ...state, privacyLevel: lvl.id as any });
+                                  onChange({ ...state, privacyLevel: lvl.id });
                                   playLocalSoundTest('tactical_click', 50);
                                   setActiveShieldDropdown('none');
                                 }}

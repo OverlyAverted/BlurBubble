@@ -1,9 +1,12 @@
 import express from "express";
 import { Type } from "@google/genai";
 import {
+  directorySubmitSchema,
+  generateFirmwareSchema,
+  parseWithSchema,
+} from "../lib/schemas";
+import {
   GEMINI_MODEL,
-  clampNumber,
-  clampText,
   generateOpaqueId,
   generateReceiptDigest,
   getGeminiClient,
@@ -78,8 +81,7 @@ Return JSON with an array "forumDiscussions" where each element has:
   router.post("/automation/directory-submit", async (req, res) => {
     try {
       const ai = getGeminiClient();
-      const body = req.body && typeof req.body === "object" ? req.body : {};
-      const platformName = clampText(body.platformName, "ProductHunt", 100);
+      const { platformName } = parseWithSchema(directorySubmitSchema, req.body);
 
       const prompt = `Generate a complete, submission-ready product listing package for BlurBubble on target directory: "${platformName}".
 
@@ -143,9 +145,7 @@ Return JSON with:
   router.post("/automation/generate-firmware", async (req, res) => {
     try {
       const ai = getGeminiClient();
-      const body = req.body && typeof req.body === "object" ? req.body : {};
-      const hardwareChip = clampText(body.hardwareChip, "ESP32", 80);
-      const beaconPowerDb = clampNumber(body.beaconPowerDb, 4, -20, 20);
+      const { hardwareChip, beaconPowerDb } = parseWithSchema(generateFirmwareSchema, req.body);
 
       const prompt = `You are BlurBubble's Embedded Hardware AI Engineer. Write production-grade C++ C code for microcontroller chip "${hardwareChip}" that configures a physical Bluetooth Low Energy (BLE) peripheral to broadcast RFC-9402 encrypted privacy opt-out beacons continuously at ${beaconPowerDb} dBm.
 

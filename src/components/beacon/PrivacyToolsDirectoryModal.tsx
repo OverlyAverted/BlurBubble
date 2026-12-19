@@ -114,18 +114,18 @@ export const PrivacyToolsDirectoryModal: React.FC<PrivacyToolsDirectoryModalProp
 
               {/* Tier Filter Row */}
               <div className="flex flex-wrap items-center gap-1.5">
-                {[
+                {([
                   { id: 'all', label: 'All Capability Tiers', count: modules.length, icon: LayoutGrid },
                   { id: 'real', label: 'Real On-Device Hardware & Crypto', count: realCount, icon: ShieldCheck },
                   { id: 'simulator', label: 'Protocol Simulators & Sandbox', count: simulatorCount, icon: FlaskConical },
-                ].map((tierOpt) => {
+                ] as const).map((tierOpt) => {
                   const active = menuTierFilter === tierOpt.id;
                   const IconComp = tierOpt.icon;
                   return (
                     <button
                       key={tierOpt.id}
                       type="button"
-                      onClick={() => setMenuTierFilter(tierOpt.id as any)}
+                      onClick={() => setMenuTierFilter(tierOpt.id)}
                       className={`px-3 py-1.5 rounded-xl text-[11px] font-bold transition-all border cursor-pointer flex items-center gap-1.5 ${
                         active
                           ? tierOpt.id === 'real'
@@ -146,19 +146,19 @@ export const PrivacyToolsDirectoryModal: React.FC<PrivacyToolsDirectoryModalProp
 
               {/* Category Filter Row */}
               <div className="flex flex-wrap items-center gap-1.5">
-                {[
+                {([
                   { id: 'all', label: 'All Categories', count: modules.length },
                   { id: 'defense', label: '🛡️ Personal Visual Shield', count: modules.filter((m) => m.category === 'defense').length },
                   { id: 'acoustic', label: '🎙️ Audio & Acoustic', count: modules.filter((m) => m.category === 'acoustic').length },
                   { id: 'rules', label: '⚖️ Rules & Geofence', count: modules.filter((m) => m.category === 'rules').length },
                   { id: 'hardware', label: '🔌 Hardware & Legal', count: modules.filter((m) => m.category === 'hardware').length },
-                ].map((cat) => {
+                ] as const).map((cat) => {
                   const isActive = menuActiveCategory === cat.id;
                   return (
                     <button
                       key={cat.id}
                       type="button"
-                      onClick={() => setMenuActiveCategory(cat.id as any)}
+                      onClick={() => setMenuActiveCategory(cat.id)}
                       className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all border cursor-pointer ${
                         isActive
                           ? 'bg-emerald-500/20 border-emerald-500 text-emerald-300 shadow-[0_0_10px_rgba(16,185,129,0.2)]'

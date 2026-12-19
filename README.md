@@ -79,7 +79,7 @@ BlurBubble is not an aggressive or anti-technology system. It is a **cooperative
 
 ## 🕹️ The Hardware Roadmap (Supported Edge Devices)
 
-BlurBubble is designed to run on off-the-shelf, open hardware and existing consumer chipsets. For an exhaustive breakdown of the integration models, see **[HARDWARE_ROADMAP.md](./HARDWARE_ROADMAP.md)**:
+BlurBubble is designed to run on off-the-shelf, open hardware and existing consumer chipsets. For an exhaustive breakdown of the integration models, see **[HARDWARE_ROADMAP.md](./docs/HARDWARE_ROADMAP.md)**:
 
 - **Transmitters (Your Beacons)**:
   - Smartwatches (Apple Watch, Garmin, WearOS)
@@ -169,7 +169,7 @@ We welcome open-source contributions, patent feedback, and physical hardware fla
 
 - **Dual-Experience Interface & Simulator Lab Grouping**:
   - **🌱 Simple Citizen Mode**: A clean, minimalist interface with closeable/collapsible dashboard widgets, a dismissible 10-second Quick Privacy Setup, big tactile shield controls, friendly masking options, and clear range badges.
-  - **⚡ Tactical Pro Mode & `Simulator Lab` Toggle**: Advanced RF telemetry, D3 signal propagation maps, calibrated RSSI gauges, lazy Recharts power & signal history charts, and engineering simulators cleanly grouped behind a `Simulator Lab` toggle.
+  - **⚡ Tactical Pro Mode & `Simulator Lab` Toggle**: Advanced RF telemetry, SVG signal propagation maps, calibrated RSSI gauges, lazy Recharts power & signal history charts, and engineering simulators cleanly grouped behind a `Simulator Lab` toggle.
 - **1-Click Privacy Lifestyle Profiles & Reactive Auto-Scheduling**:
   - 🚇 *Transit / Commute*: 6m radius, strict face blur, acoustic watermarking, high haptic alerts.
   - ☕ *Public Cafe & Work*: 10m radius, AI background magic removal, silent notifications.
@@ -187,13 +187,15 @@ We welcome open-source contributions, patent feedback, and physical hardware fla
 - **Installable Progressive Web App (PWA), Capacitor Native Bridge & Hardened Server**:
   - Full Web App Manifest (`/manifest.webmanifest` + app shortcuts), SVG & rasterized PNG icons (`192x192`, `512x512`, maskable, and Apple touch icon), offline Workbox precaching, drop-in Capacitor iOS Swift / Android Kotlin BLE plugins, and interactive install prompts (`usePWAInstall`).
   - Express backend (`server.ts`) protected with `helmet`, per-IP sliding-window rate limiting, `/api/health`, `/api/venue/pilot-request`, and optional Resend transactional email dispatch (`RESEND_API_KEY`).
-- **D3 Radial RSSI Signal Gauge & Lazy Recharts Telemetry**: Real-time Link Budget, Link Margin (dB), and Packet Delivery Ratio (PDR %), plus 6-hour power consumption and signal history area charts.
+- **SVG Radial RSSI Signal Gauge & Lazy Recharts Telemetry**: Real-time Link Budget, Link Margin (dB), and Packet Delivery Ratio (PDR %), plus 6-hour power consumption and signal history area charts.
 - **Global Hotkey Navigation & Reduced Motion**: `Ctrl+K` for instant command palette search, `S` for shield toggle, `M` for audio mute, `1-4` for view tabs, `Esc` to dismiss, and `<MotionConfig reducedMotion="user">`.
 
 To learn more about the legal frameworks, patented ideas, and core math behind this project, review our documentation suite:
-- 📑 **[LEARNING_PROJECT.md](./LEARNING_PROJECT.md)**: Educational sandbox overview.
-- 📑 **[HARDWARE_ROADMAP.md](./HARDWARE_ROADMAP.md)**: Physical smart-glasses, drones, and camera integration guides.
-- 📑 **[COMPLIANCE.md](./COMPLIANCE.md)**: RF emission limits, CE/FCC regulations, and child-safety protocols.
-- 📑 **[TECHNICAL_WHITE_PAPER.md](./TECHNICAL_WHITE_PAPER.md)**: In-depth technical architecture and cryptographic proofs.
+- 📑 **[docs/LEARNING_PROJECT.md](./docs/LEARNING_PROJECT.md)**: Educational sandbox overview.
+- 📑 **[docs/HARDWARE_ROADMAP.md](./docs/HARDWARE_ROADMAP.md)**: Physical smart-glasses, drones, and camera integration guides.
+- 📑 **[docs/COMPLIANCE.md](./docs/COMPLIANCE.md)**: RF emission limits, CE/FCC regulations, and child-safety protocols.
+- 📑 **[docs/TECHNICAL_WHITE_PAPER.md](./docs/TECHNICAL_WHITE_PAPER.md)**: In-depth technical architecture and cryptographic proofs.
+- 📑 **[docs/PATENT_SPECIFICATION.md](./docs/PATENT_SPECIFICATION.md)** & **[docs/USE_CASES.md](./docs/USE_CASES.md)**: Patent specification and real-world deployment scenarios.
+- 📑 **[docs/FREQUENTLY_ASKED_QUESTIONS.md](./docs/FREQUENTLY_ASKED_QUESTIONS.md)** & **[docs/ROADMAP_AND_BLINDSPOTS.md](./docs/ROADMAP_AND_BLINDSPOTS.md)**: FAQ, architecture roadmap, and open blindspots.
+- 📑 **[docs/OWNERSHIP_VESTING_DECLARATION.md](./docs/OWNERSHIP_VESTING_DECLARATION.md)** & **[docs/LICENSE.md](./docs/LICENSE.md)**: Sole inventorship, dual-licensing rights, and GPLv3 terms.
 - 📑 **[MASTER_PROMPT_LOG.md](./MASTER_PROMPT_LOG.md)**: Continuous development log, milestones, and design registers.
-- 📑 **[OWNERSHIP_VESTING_DECLARATION.md](./OWNERSHIP_VESTING_DECLARATION.md)**: Sole inventorship and dual-licensing rights under copyright owner Paul Gordon Stuart.

@@ -2,15 +2,16 @@ import express from "express";
 import { Type } from "@google/genai";
 import { sendResendEmail } from "../lib/resendClient";
 import {
-  ApiError,
+  generatePitchSchema,
+  parseWithSchema,
+  sendPresentationSchema,
+} from "../lib/schemas";
+import {
   GEMINI_MODEL,
-  clampSingleLine,
-  clampText,
   generateOpaqueId,
   generateReceiptDigest,
   getGeminiClient,
   handleRouteError,
-  isValidEmail,
   safeParseJson,
 } from "../lib/serverHelpers";
 
@@ -87,11 +88,10 @@ Return JSON with an array "competitionsAndTechTargets" where each element has:
   router.post("/outreach/generate-pitch", async (req, res) => {
     try {
       const ai = getGeminiClient();
-      const body = req.body && typeof req.body === "object" ? req.body : {};
-      const targetName = clampText(body.targetName, "Smart Wearable Tech Leader", 160);
-      const targetType = clampText(body.targetType, "tech_giant", 60);
-      const contactEmail = clampText(body.contactEmail, "executive-partnerships@techcompany.com", 254);
-      const senderName = clampText(body.senderName, "Lead Privacy Systems Engineer, BlurBubble Project", 160);
+      const { targetName, targetType, contactEmail, senderName } = parseWithSchema(
+        generatePitchSchema,
+        req.body
+      );
 
       const prompt = `Draft a high-impact executive pitch presentation package for BlurBubble (Stop Recording Me) targeted at ${targetName} (${targetType}).
 Sender: ${senderName}
@@ -152,18 +152,10 @@ Generate structured JSON with:
   // 8. Server-Side Simulated Pitch Dispatch / Live Resend Email API
   router.post("/outreach/send-presentation", async (req, res) => {
     try {
-      const body = req.body && typeof req.body === "object" ? req.body : {};
-      const recipientEmail = clampSingleLine(body.recipientEmail, "", 254);
-      const targetName = clampSingleLine(body.targetName, "Tech Executive / Competition Panel", 160);
-      const emailSubject = clampSingleLine(body.emailSubject, "", 250);
-      const emailBody = clampText(body.emailBody, "", 12000);
-
-      if (!recipientEmail || !emailSubject || !emailBody) {
-        throw new ApiError(400, "Recipient email, subject, and body are required.");
-      }
-      if (!isValidEmail(recipientEmail)) {
-        throw new ApiError(400, "Recipient email address format is invalid.");
-      }
+      const { recipientEmail, targetName, emailSubject, emailBody } = parseWithSchema(
+        sendPresentationSchema,
+        req.body
+      );
 
       const timestamp = new Date().toISOString();
       const dispatchId = generateOpaqueId("DISPATCH", 4);

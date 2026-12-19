@@ -30,7 +30,7 @@ export const BeaconRetentionTab: React.FC<BeaconRetentionTabProps> = ({
     </div>
 
     <div className="space-y-2.5">
-      {[
+      {([
         {
           value: 'zero_retention',
           label: 'Keep Absolutely No Records (Recommended)',
@@ -46,14 +46,14 @@ export const BeaconRetentionTab: React.FC<BeaconRetentionTabProps> = ({
           label: 'Anonymous General Statistics',
           desc: 'Allows aggregate area privacy metrics to measure how many shields are active in a venue.',
         },
-      ].map((pref) => {
+      ] as Array<{ value: CitizenState['dataRetentionPref']; label: string; desc: string }>).map((pref) => {
         const isActive = state.dataRetentionPref === pref.value;
         return (
           <button
             id={`retention-pref-${pref.value}`}
             key={pref.value}
             type="button"
-            onClick={() => onChange({ ...state, dataRetentionPref: pref.value as any })}
+            onClick={() => onChange({ ...state, dataRetentionPref: pref.value })}
             className={`w-full flex flex-col p-4 rounded-xl border text-left transition cursor-pointer ${
               isActive
                 ? 'border-emerald-500/60 bg-emerald-950/10 text-white'

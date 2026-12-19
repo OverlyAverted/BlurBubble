@@ -1,10 +1,15 @@
 import express from "express";
 import { Type } from "@google/genai";
 import {
+  analyzeAudioSchema,
+  assistantSchema,
+  complianceGeneratorSchema,
+  parseWithSchema,
+  threatAnalysisSchema,
+} from "../lib/schemas";
+import {
   ApiError,
   GEMINI_MODEL,
-  clampNumber,
-  clampText,
   getGeminiClient,
   handleRouteError,
   parseImageDataUrl,
@@ -16,11 +21,12 @@ export function registerGeminiRoutes(router: express.Router): void {
   router.post("/gemini/threat-analysis", async (req, res) => {
     try {
       const ai = getGeminiClient();
-      const body = req.body && typeof req.body === "object" ? req.body : {};
-      const rfEnv = body.rfEnvironment && typeof body.rfEnvironment === "object" ? body.rfEnvironment : {};
-      const devices = Array.isArray(body.detectedDevices) ? body.detectedDevices.slice(0, 20) : [];
-      const noiseLevel = clampNumber(body.noiseLevel, 45, 0, 140);
-      const currentShieldPower = clampNumber(body.currentShieldPower, 80, 0, 100);
+      const {
+        rfEnvironment: rfEnv,
+        detectedDevices: devices,
+        noiseLevel,
+        currentShieldPower,
+      } = parseWithSchema(threatAnalysisSchema, req.body);
 
       const prompt = `You are the BlurBubble AI Tactical Defense Core powered by Gemini. Analyze this privacy threat telemetry:
 - RF Environment: ${JSON.stringify(rfEnv).slice(0, 1000)}
@@ -146,13 +152,12 @@ Provide a structured JSON output with:
   router.post("/gemini/analyze-audio", async (req, res) => {
     try {
       const ai = getGeminiClient();
-      const body = req.body && typeof req.body === "object" ? req.body : {};
-      const decibelLevel = clampNumber(body.decibelLevel, 55, 0, 160);
-      const frequencyPeaks = Array.isArray(body.frequencyPeaks)
-        ? body.frequencyPeaks.slice(0, 32).map((n: unknown) => clampNumber(n, 1000, 1, 50_000))
-        : [1200, 2400, 4800, 18500];
-      const platformTarget = clampText(body.platformTarget, "Public Streaming / Audio DB", 200);
-      const sampleContext = clampText(body.sampleContext, "Wearable microphone ambient probe", 400);
+      const {
+        decibelLevel,
+        frequencyPeaks,
+        platformTarget,
+        sampleContext,
+      } = parseWithSchema(analyzeAudioSchema, req.body);
 
       const prompt = `You are BlurBubble Acoustic Defense AI powered by Gemini. Analyze the following telemetry:
 - Ambient Audio Level: ${decibelLevel} dB
@@ -205,12 +210,12 @@ Return JSON with:
   router.post("/gemini/compliance-generator", async (req, res) => {
     try {
       const ai = getGeminiClient();
-      const body = req.body && typeof req.body === "object" ? req.body : {};
-      const offenderName = clampText(body.offenderName, "Unconsented Smart Camera System", 200);
-      const violationType = clampText(body.violationType, "Unauthorized Biometric Facial Scan", 200);
-      const beaconId = clampText(body.beaconId, "BLURBUBBLE-RFC9402-BEACON-ALPHA", 120);
-      const jurisdiction = clampText(body.jurisdiction, "USA California CCPA / EU GDPR", 200);
-      const timestamp = clampText(body.timestamp, new Date().toISOString(), 80);
+      const parsedCompliance = parseWithSchema(complianceGeneratorSchema, req.body);
+      const offenderName = parsedCompliance.offenderName;
+      const violationType = parsedCompliance.violationType;
+      const beaconId = parsedCompliance.beaconId;
+      const jurisdiction = parsedCompliance.jurisdiction;
+      const timestamp = parsedCompliance.timestamp || new Date().toISOString();
 
       const prompt = `You are BlurBubble Privacy Legal AI Counsel powered by Gemini. Draft a formal Legal Cease-and-Desist Notice & Opt-Out demand letter under RFC-9402, CCPA, BIPA, GDPR, and EU AI Act for:
 - Offending System/Entity: ${offenderName}
@@ -263,14 +268,8 @@ Return structured JSON with:
   // 5. Gemini 4 AI Tactical Privacy Copilot Chat
   router.post("/gemini/assistant", async (req, res) => {
     try {
-      const body = req.body && typeof req.body === "object" ? req.body : {};
-      const message = clampText(body.message, "", 4000);
-      if (!message) {
-        throw new ApiError(400, "Message text is required.");
-      }
+      const { message, systemContext } = parseWithSchema(assistantSchema, req.body);
       const ai = getGeminiClient();
-      const systemContext =
-        body.systemContext && typeof body.systemContext === "object" ? body.systemContext : {};
 
       const response = await ai.models.generateContent({
         model: GEMINI_MODEL,

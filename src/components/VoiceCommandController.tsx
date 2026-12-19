@@ -171,7 +171,7 @@ export const VoiceCommandController: React.FC<VoiceCommandControllerProps> = ({
   const startListening = useCallback(() => {
     setErrorMessage(null);
 
-    const SpeechRecognitionConstructor = (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
+    const SpeechRecognitionConstructor = window.SpeechRecognition || window.webkitSpeechRecognition;
 
     if (!SpeechRecognitionConstructor) {
       setErrorMessage('Web Speech API is not supported in this browser. Please use Chrome, Edge, or Safari.');

@@ -123,7 +123,17 @@ const translations: Record<Language, Record<string, string>> = {
     'global.disabled': 'Disabled',
     'global.loading': 'Loading...',
     'global.active': 'Active',
-    'global.inactive': 'Inactive'
+    'global.inactive': 'Inactive',
+
+    // Vault, Offline Vision & Passkey Lock
+    'vault.title': 'Local Encrypted Archive Vault (OPFS)',
+    'vault.saveSnapshot': 'Save Encrypted Snapshot',
+    'vault.wipe': 'Wipe Vault',
+    'vault.empty': 'No encrypted archives stored yet.',
+    'vision.offlineEngine': 'On-device offline multi-cluster detector',
+    'vision.nativeEngine': 'Native FaceDetector',
+    'lock.enrollPasskey': 'Enroll Passkey',
+    'lock.passkeyBound': 'Hardware Passkey Enrolled'
   },
   fr: {
     // App Header
@@ -239,7 +249,17 @@ const translations: Record<Language, Record<string, string>> = {
     'global.disabled': 'Désactivé',
     'global.loading': 'Chargement...',
     'global.active': 'Actif',
-    'global.inactive': 'Inactif'
+    'global.inactive': 'Inactif',
+
+    // Coffre, Vision Hors Ligne & Verrou Clé d'Accès
+    'vault.title': 'Coffre d\'archives local chiffré (OPFS)',
+    'vault.saveSnapshot': 'Enregistrer un instantané chiffré',
+    'vault.wipe': 'Effacer le coffre',
+    'vault.empty': 'Aucune archive chiffrée enregistrée.',
+    'vision.offlineEngine': 'Détecteur multi-zones hors ligne local',
+    'vision.nativeEngine': 'FaceDetector natif',
+    'lock.enrollPasskey': 'Enregistrer une clé d\'accès',
+    'lock.passkeyBound': 'Clé matérielle enregistrée'
   },
   de: {
     // App Header
@@ -355,7 +375,17 @@ const translations: Record<Language, Record<string, string>> = {
     'global.disabled': 'Deaktiviert',
     'global.loading': 'Laden...',
     'global.active': 'Aktiv',
-    'global.inactive': 'Inaktiv'
+    'global.inactive': 'Inaktiv',
+
+    // Tresor, Offline-Erkennung & Passkey-Sperre
+    'vault.title': 'Lokaler verschlüsselter Archiv-Tresor (OPFS)',
+    'vault.saveSnapshot': 'Verschlüsselten Schnappschuss speichern',
+    'vault.wipe': 'Tresor leeren',
+    'vault.empty': 'Noch keine verschlüsselten Archive gespeichert.',
+    'vision.offlineEngine': 'Lokaler Offline-Mehrgesichts-Detektor',
+    'vision.nativeEngine': 'Nativer FaceDetector',
+    'lock.enrollPasskey': 'Passkey registrieren',
+    'lock.passkeyBound': 'Hardware-Passkey registriert'
   }
 };
 

@@ -95,8 +95,8 @@ export function useGlassesBlurWorker({
     const scheduleNextFrame = (callback: () => void) => {
       const video = videoRef.current;
       if (trackingFpsLimit === 'auto') {
-        if (!useVirtualWebcam && video && (video as any).requestVideoFrameCallback) {
-          return (video as any).requestVideoFrameCallback(callback);
+        if (!useVirtualWebcam && video?.requestVideoFrameCallback) {
+          return video.requestVideoFrameCallback(callback);
         }
         return requestAnimationFrame(callback);
       }
@@ -104,13 +104,13 @@ export function useGlassesBlurWorker({
       return setTimeout(callback, delay);
     };
 
-    const cancelScheduledFrame = (id: any) => {
+    const cancelScheduledFrame = (id: ReturnType<typeof setTimeout> | number) => {
       const video = videoRef.current;
       if (trackingFpsLimit === 'auto') {
-        if (!useVirtualWebcam && video && (video as any).cancelVideoFrameCallback) {
-          (video as any).cancelVideoFrameCallback(id);
+        if (!useVirtualWebcam && video?.cancelVideoFrameCallback) {
+          video.cancelVideoFrameCallback(Number(id));
         } else {
-          cancelAnimationFrame(id);
+          cancelAnimationFrame(Number(id));
         }
       } else {
         clearTimeout(id);

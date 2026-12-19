@@ -275,9 +275,9 @@ export function buildSearchItems(deps: SearchItemsDeps): SearchItem[] {
     {
       id: 'feature-tactical-mode',
       title: 'Tactical Pro Engineer Mode',
-      description: 'Full RF telemetry, D3 gauges, battery power charts, and hex registers',
+      description: 'Full RF telemetry, SVG gauges, battery power charts, and hex registers',
       category: 'Settings & Controls',
-      keywords: ['tactical', 'pro', 'engineer', 'advanced', 'telemetry', 'd3', 'rf'],
+      keywords: ['tactical', 'pro', 'engineer', 'advanced', 'telemetry', 'svg', 'rf'],
       icon: <Cpu className="w-4 h-4 text-cyan-400" />,
       badge: 'Pro Mode',
       onSelect: () => {

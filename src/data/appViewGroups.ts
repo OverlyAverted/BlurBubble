@@ -1,7 +1,47 @@
+import { AppView, CitizenTabId, GlassesTabId, TechTabId } from '../types';
+
 export type CapabilityTier = 'real' | 'simulator';
 
+export type ViewRoute =
+  | `citizen:${CitizenTabId}`
+  | `glasses:${GlassesTabId}`
+  | `tech:${TechTabId}`
+  | 'audit:main';
+
+export const CITIZEN_TAB_SET: ReadonlySet<string> = new Set<CitizenTabId>([
+  'overview', 'settings', 'signal', 'tags', 'faces', 'scrub',
+  'perimeter', 'retention', 'escrow', 'licensing', 'legal',
+  'pairing', 'wifi', 'biometric', 'hierarchy', 'targeted',
+  'audio_shield', 'audio_scrub', 'audio_map', 'experimental',
+  'google_maps_radar', 'apple_maps_radar',
+]);
+
+export const GLASSES_TAB_SET: ReadonlySet<string> = new Set<GlassesTabId>([
+  'webcam', 'street', 'scanner', 'heatmap', 'audio-lab',
+]);
+
+export const TECH_TAB_SET: ReadonlySet<string> = new Set<TechTabId>([
+  'timeline', 'sdk_code', 'pitch', 'hardware', 'crypto', 'oem', 'portal', 'safe_zone',
+]);
+
+export function isAppView(value: string): value is AppView {
+  return value === 'citizen' || value === 'glasses' || value === 'tech' || value === 'audit';
+}
+
+export function isCitizenTab(value: string): value is CitizenTabId {
+  return CITIZEN_TAB_SET.has(value);
+}
+
+export function isGlassesTab(value: string): value is GlassesTabId {
+  return GLASSES_TAB_SET.has(value);
+}
+
+export function isTechTab(value: string): value is TechTabId {
+  return TECH_TAB_SET.has(value);
+}
+
 export interface ViewOption {
-  value: string;
+  value: ViewRoute;
   label: string;
   icon: string;
   desc: string;

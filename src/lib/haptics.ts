@@ -71,7 +71,7 @@ class HapticManager {
   private playMicroAudioFeedback(type: HapticType | number | number[]) {
     try {
       if (typeof window === 'undefined') return;
-      const AudioCtx = window.AudioContext || (window as any).webkitAudioContext;
+      const AudioCtx = window.AudioContext || window.webkitAudioContext;
       if (!AudioCtx) return;
 
       if (!this.audioCtx) {

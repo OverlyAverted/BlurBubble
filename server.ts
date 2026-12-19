@@ -1,6 +1,7 @@
+import fs from "node:fs";
 import express from "express";
 import path from "path";
-import { createApiApp } from "./server/app";
+import { createApiApp, injectCspNonce } from "./server/app";
 
 async function startServer() {
   const app = createApiApp();
@@ -16,9 +17,15 @@ async function startServer() {
     app.use(vite.middlewares);
   } else {
     const distPath = path.join(process.cwd(), "dist");
-    app.use(express.static(distPath));
+    const indexPath = path.join(distPath, "index.html");
+    const cachedIndexHtml = fs.existsSync(indexPath) ? fs.readFileSync(indexPath, "utf8") : "";
+    app.use(express.static(distPath, { index: false }));
     app.get("*", (_req, res) => {
-      res.sendFile(path.join(distPath, "index.html"));
+      const nonce = typeof res.locals.cspNonce === "string" ? res.locals.cspNonce : "";
+      if (nonce && cachedIndexHtml) {
+        return res.type("html").send(injectCspNonce(cachedIndexHtml, nonce));
+      }
+      return res.sendFile(indexPath);
     });
   }
 

@@ -16,6 +16,7 @@ import {
 } from 'lucide-react';
 import { CitizenState, PrivacyLevel, RegisteredEntity, WifiTriggerRule } from '../../types';
 import { hashAppLockPin, isRealWebAuthnCredential } from '../../lib/appLockCrypto';
+import { registerPasskeyLock } from '../../lib/passkeyAuth';
 
 const WebSerialProvisioner = lazy(() => import('../WebSerialProvisioner'));
 
@@ -114,7 +115,7 @@ export const BeaconConnectivityAndLockTabs: React.FC<BeaconConnectivityAndLockTa
   };
 
   const startRealBleScan = async () => {
-    if (typeof navigator === 'undefined' || !(navigator as any).bluetooth) {
+    if (typeof navigator === 'undefined' || !navigator.bluetooth) {
       setRealBleError('Web Bluetooth API is not supported in this browser or context (requires Chromium + HTTPS).');
       setIsBleScanning(false);
       return;
@@ -129,7 +130,7 @@ export const BeaconConnectivityAndLockTabs: React.FC<BeaconConnectivityAndLockTa
 
     try {
       setBleProgress(45);
-      const device = await (navigator as any).bluetooth.requestDevice({
+      const device = await navigator.bluetooth.requestDevice({
         acceptAllDevices: true,
         optionalServices: ['battery_service', 'device_information', 0xfd70, 0xfe69, 0xfd23, '0000fd70-0000-1000-8000-00805f9b34fb'],
       });
@@ -403,7 +404,7 @@ export const BeaconConnectivityAndLockTabs: React.FC<BeaconConnectivityAndLockTa
                         <label className="block text-[10px] text-slate-500 uppercase font-semibold mb-1">Category</label>
                         <select
                           value={pairedDeviceType}
-                          onChange={(e) => setPairedDeviceType(e.target.value as any)}
+                          onChange={(e) => setPairedDeviceType(e.target.value as RegisteredEntity['type'])}
                           className="w-full bg-slate-900 border border-slate-800 rounded-lg px-3 py-1.5 text-xs text-white"
                         >
                           <option value="smart_tag">Smart Tag</option>
@@ -852,40 +853,23 @@ export const BeaconConnectivityAndLockTabs: React.FC<BeaconConnectivityAndLockTa
                 setIsRegisteringBiometric(true);
                 setBiometricStep(0);
                 try {
-                  if (!navigator.credentials || typeof navigator.credentials.create !== 'function') {
-                    throw new Error('WebAuthn API unavailable.');
-                  }
-                  const challenge = new Uint8Array(32);
-                  window.crypto.getRandomValues(challenge);
-                  const userId = new Uint8Array(16);
-                  window.crypto.getRandomValues(userId);
                   setBiometricStep(1);
-                  const credential = (await navigator.credentials.create({
-                    publicKey: {
-                      challenge,
-                      rp: { name: 'BlurBubble Shield Protocol', id: window.location.hostname || 'localhost' },
-                      user: { id: userId, name: `blur_${state.anonymousId.slice(0, 8)}`, displayName: 'BlurBubble Citizen' },
-                      pubKeyCredParams: [{ type: 'public-key', alg: -7 }, { type: 'public-key', alg: -257 }],
-                      authenticatorSelection: { userVerification: 'required', residentKey: 'preferred' },
-                      timeout: 15000,
-                    },
-                  })) as PublicKeyCredential | null;
-
-                  if (credential?.rawId) {
-                    const credIdBase64 = btoa(String.fromCharCode(...new Uint8Array(credential.rawId)));
-                    onChange({
-                      ...state,
-                      biometricRegistered: true,
-                      biometricRelyingParty: customPasskeyName.trim() || 'My Hardware Passkey',
-                      biometricEnrollmentDate: new Date().toLocaleString(),
-                      biometricCredentialId: credIdBase64,
-                    });
-                    setBiometricStep(3);
-                    setBiometricLogs((prev) => [`[SUCCESS] Hardware WebAuthn passkey bound.`, ...prev]);
-                  }
-                } catch (err: any) {
+                  const reg = await registerPasskeyLock(
+                    customPasskeyName.trim() || `blur_${state.anonymousId.slice(0, 8)}`
+                  );
+                  onChange({
+                    ...state,
+                    biometricRegistered: true,
+                    biometricRelyingParty: customPasskeyName.trim() || reg.relyingParty,
+                    biometricEnrollmentDate: new Date(reg.enrolledAt).toLocaleString(),
+                    biometricCredentialId: reg.credentialId,
+                  });
+                  setBiometricStep(3);
+                  setBiometricLogs((prev) => [`[SUCCESS] Hardware WebAuthn passkey bound.`, ...prev]);
+                } catch (err: unknown) {
                   setBiometricStep(-1);
-                  setBiometricLogs((prev) => [`[WARN] WebAuthn unavailable (${err?.message || 'Blocked'}).`, ...prev]);
+                  const msg = err instanceof Error ? err.message : 'Blocked';
+                  setBiometricLogs((prev) => [`[WARN] WebAuthn unavailable (${msg}).`, ...prev]);
                 } finally {
                   setIsRegisteringBiometric(false);
                 }

@@ -312,7 +312,7 @@ export function useGlassesScannerAndQr({
     const x = Math.round(Math.cos(angle) * factor);
     const y = Math.round(Math.sin(angle) * factor);
     const timeStr = new Date().toTimeString().split(' ')[0];
-    const status = citizenState.privacyLevel === 'none' ? 'discovered' : 'censored';
+    const status = citizenState.privacyLevel === 'none' ? ('discovered' as const) : ('censored' as const);
 
     const newThreat = {
       id: `threat-${Math.random().toString(36).substring(2, 7)}`,
@@ -322,7 +322,7 @@ export function useGlassesScannerAndQr({
       y,
       distance,
       timestamp: timeStr,
-      status: status as any,
+      status,
     };
 
     setSimulatedThreats((prev) => [newThreat, ...prev].slice(0, 15));

@@ -119,21 +119,21 @@ export default function ShieldContextMenuPopover({
           </span>
         </div>
         <div className="grid grid-cols-2 gap-1.5">
-          {[
+          {([
             { id: 'strict_blur', label: 'Frosted Blur', icon: '🛡️' },
             { id: 'pixelate', label: 'Pixelate', icon: '🟧' },
             { id: 'emoji', label: 'Emoji Mask', icon: '😀' },
             { id: 'magic_removal', label: 'Magic Eraser', icon: '✨' },
             { id: 'black_bar', label: 'Black Bar', icon: '⬛' },
             { id: 'none', label: 'Unmasked', icon: '🔓' },
-          ].map((mode) => {
+          ] as const).map((mode) => {
             const isActive = citizenState.privacyLevel === mode.id;
             return (
               <button
                 key={mode.id}
                 type="button"
                 onClick={() => {
-                  setCitizenState((prev) => ({ ...prev, privacyLevel: mode.id as any }));
+                  setCitizenState((prev) => ({ ...prev, privacyLevel: mode.id }));
                   playAlertSound('tactical_click', 50);
                 }}
                 className={`flex items-center gap-1.5 px-2 py-1.5 rounded-lg border text-[9px] font-mono transition cursor-pointer ${

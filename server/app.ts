@@ -1,3 +1,4 @@
+import crypto from "node:crypto";
 import express from "express";
 import helmet from "helmet";
 import { getResendConfig } from "./lib/resendClient";
@@ -11,6 +12,15 @@ export interface ApiAppOptions {
   rateLimiter?: RateLimiterOptions;
 }
 
+export function generateCspNonce(): string {
+  return crypto.randomBytes(16).toString("base64");
+}
+
+export function injectCspNonce(html: string, nonce: string): string {
+  // Attach CSP nonce to inline script tags without modifying external module scripts
+  return html.replace(/<script(?![^>]*\bsrc=)/gi, `<script nonce="${nonce}"`);
+}
+
 export function createApiApp(options: ApiAppOptions = {}): express.Express {
   const app = express();
 
@@ -18,13 +28,22 @@ export function createApiApp(options: ApiAppOptions = {}): express.Express {
   app.set("trust proxy", 1);
 
   const isProduction = process.env.NODE_ENV === "production";
+  const useStandaloneCsp = isProduction && process.env.STANDALONE_CSP === "true";
+
+  if (useStandaloneCsp) {
+    app.use((_req, res, next) => {
+      res.locals.cspNonce = generateCspNonce();
+      next();
+    });
+  }
+
   app.use(
     helmet({
-      frameguard: false,
+      frameguard: useStandaloneCsp ? { action: "sameorigin" } : false,
       crossOriginEmbedderPolicy: false,
-      crossOriginOpenerPolicy: false,
-      crossOriginResourcePolicy: false,
-      originAgentCluster: false,
+      crossOriginOpenerPolicy: useStandaloneCsp ? { policy: "same-origin" } : false,
+      crossOriginResourcePolicy: useStandaloneCsp ? { policy: "same-origin" } : false,
+      originAgentCluster: useStandaloneCsp,
       hsts: isProduction ? undefined : false,
       referrerPolicy: { policy: "strict-origin-when-cross-origin" },
       contentSecurityPolicy: isProduction
@@ -35,7 +54,14 @@ export function createApiApp(options: ApiAppOptions = {}): express.Express {
               baseUri: ["'self'"],
               objectSrc: ["'none'"],
               formAction: ["'self'"],
-              scriptSrc: ["'self'", "'unsafe-inline'", "https://maps.googleapis.com"],
+              ...(useStandaloneCsp ? { frameAncestors: ["'self'"] } : {}),
+              scriptSrc: useStandaloneCsp
+                ? [
+                    "'self'",
+                    (_req, res) => `'nonce-${String((res as express.Response).locals.cspNonce)}'`,
+                    "https://maps.googleapis.com",
+                  ]
+                : ["'self'", "'unsafe-inline'", "https://maps.googleapis.com"],
               styleSrc: ["'self'", "'unsafe-inline'"],
               imgSrc: [
                 "'self'",

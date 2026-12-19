@@ -1,5 +1,20 @@
 export type PrivacyLevel = 'strict_blur' | 'pixelate' | 'emoji' | 'black_bar' | 'magic_removal' | 'custom_avatar' | 'none';
 
+export type AppView = 'citizen' | 'glasses' | 'tech' | 'audit';
+
+export type CitizenTabId =
+  | 'overview' | 'settings' | 'signal' | 'tags' | 'faces' | 'scrub'
+  | 'perimeter' | 'retention' | 'escrow' | 'licensing' | 'legal'
+  | 'pairing' | 'wifi' | 'biometric' | 'hierarchy' | 'targeted'
+  | 'audio_shield' | 'audio_scrub' | 'audio_map' | 'experimental'
+  | 'google_maps_radar' | 'apple_maps_radar';
+
+export type GlassesTabId = 'webcam' | 'street' | 'scanner' | 'heatmap' | 'audio-lab';
+
+export type TechTabId = 'timeline' | 'sdk_code' | 'pitch' | 'hardware' | 'crypto' | 'oem' | 'portal' | 'safe_zone';
+
+export type AlertNotificationType = 'blocking' | 'child_blocking' | 'video_found' | 'video_deleted' | 'battery_warning';
+
 export interface RegisteredEntity {
   id: string;
   name: string;
@@ -256,7 +271,7 @@ export interface DetectionLog {
   id: string;
   timestamp: string;
   deviceModel: string;
-  action: 'censored' | 'discovered' | 'ignored' | 'erased';
+  action: 'censored' | 'discovered' | 'ignored' | 'erased' | 'dispatched' | 'muted' | 'broadcast_changed';
   shieldApplied: string;
   distance: number;
   rotatedId: string;

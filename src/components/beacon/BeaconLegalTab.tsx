@@ -147,7 +147,7 @@ export const BeaconLegalTab: React.FC<BeaconLegalTabProps> = ({
             <label className="block text-[10px] text-slate-500 uppercase font-semibold mb-1">Jurisdictional Law Standard</label>
             <select
               value={declarationJurisdiction}
-              onChange={(e) => setDeclarationJurisdiction(e.target.value as any)}
+              onChange={(e) => setDeclarationJurisdiction(e.target.value as 'USA' | 'EU' | 'CA' | 'JP' | 'Custom')}
               className="w-full bg-slate-900 border border-slate-800 rounded-lg px-3 py-1.5 text-xs text-white focus:outline-none focus:border-blue-500/60"
             >
               <option value="USA">United States (FCC Pt 15 / CCPA)</option>
@@ -162,7 +162,7 @@ export const BeaconLegalTab: React.FC<BeaconLegalTabProps> = ({
             <label className="block text-[10px] text-slate-500 uppercase font-semibold mb-1">Primary Shield Intent</label>
             <select
               value={declarationPurpose}
-              onChange={(e) => setDeclarationPurpose(e.target.value as any)}
+              onChange={(e) => setDeclarationPurpose(e.target.value as 'ai_optout' | 'anti_eavesdropping' | 'full_cloaking')}
               className="w-full bg-slate-900 border border-slate-800 rounded-lg px-3 py-1.5 text-xs text-white focus:outline-none focus:border-blue-500/60"
             >
               <option value="ai_optout">AI Face-Scanning &amp; Scraping Opt-Out</option>

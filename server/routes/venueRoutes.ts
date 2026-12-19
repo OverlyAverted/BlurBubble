@@ -1,43 +1,29 @@
 import express from "express";
 import { sendResendEmail } from "../lib/resendClient";
+import { parseWithSchema, venuePilotSchema } from "../lib/schemas";
 import {
-  ApiError,
-  clampNumber,
-  clampSingleLine,
-  clampText,
   generateOpaqueId,
   handleRouteError,
-  isValidEmail,
 } from "../lib/serverHelpers";
 
 export function registerVenueRoutes(router: express.Router): void {
   // Commercial Venue Pilot & Hardware Batch RFQ Funnel
   router.post("/venue/pilot-request", async (req, res) => {
     try {
-      const body = req.body && typeof req.body === "object" ? req.body : {};
-      const venueName = clampSingleLine(body.venueName, "", 140);
-      const sectorId = clampSingleLine(body.sectorId, "public_family", 64);
-      const contactName = clampSingleLine(body.contactName, "", 120);
-      const contactEmail = clampSingleLine(body.contactEmail, "", 160);
-      const licenseTrack = clampSingleLine(body.licenseTrack, "commercial_pack", 64);
-      const zoneSignerId = clampSingleLine(body.zoneSignerId, "LOCAL-ECDSA", 64);
-      const notes = clampText(body.notes, "", 1200);
-
-      const recommendedAnchors = clampNumber(body.recommendedAnchors, 1, 1, 1000);
-      const floorAreaSqm = clampNumber(body.floorAreaSqm, 120, 20, 250000);
-      const entryPoints = clampNumber(body.entryPoints, 1, 1, 100);
-      const rangeMeters = clampNumber(body.rangeMeters, 12, 5, 50);
-      const estimatedAnnualTotalUsd = clampNumber(body.estimatedAnnualTotalUsd, 0, 0, 5000000);
-
-      if (venueName.length < 2) {
-        throw new ApiError(400, "Venue or organization name is required (at least 2 characters).");
-      }
-      if (contactName.length < 2) {
-        throw new ApiError(400, "Primary contact name is required.");
-      }
-      if (!contactEmail || !isValidEmail(contactEmail)) {
-        throw new ApiError(400, "Valid contact email address is required.");
-      }
+      const {
+        venueName,
+        sectorId,
+        contactName,
+        contactEmail,
+        licenseTrack,
+        zoneSignerId,
+        notes,
+        recommendedAnchors,
+        floorAreaSqm,
+        entryPoints,
+        rangeMeters,
+        estimatedAnnualTotalUsd,
+      } = parseWithSchema(venuePilotSchema, req.body);
 
       const timestamp = new Date().toISOString();
       const pilotRefId = generateOpaqueId("PILOT", 3);

@@ -277,16 +277,16 @@ export function BeaconSettingsTab({
                 </div>
 
                 <div className="grid grid-cols-2 gap-2">
-                  {[
+                  {([
                     { value: 'sonar_chime', label: '🔊 Sonar Chime' },
                     { value: 'tactical_click', label: '🔊 Tactical Click' },
                     { value: 'silent_glow', label: '🔊 Silent Glow' },
-                  ].map((chime) => (
+                  ] as const).map((chime) => (
                     <button
                       key={chime.value}
                       type="button"
                       onClick={() => {
-                        const newSound = chime.value as any;
+                        const newSound = chime.value;
                         onChange({ ...state, notificationSound: newSound });
                         playLocalSoundTest(newSound, state.notificationSoundVolume || 80);
                       }}
