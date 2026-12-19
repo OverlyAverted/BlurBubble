@@ -17,7 +17,6 @@ class VocalScramblerAudioEngine {
   private modGain: GainNode | null = null;
 
   private currentMode: 'white_noise' | 'ultrasonic' | 'spectral_inversion' = 'white_noise';
-  private currentLevel: number = 65; // %
   private isActive: boolean = false;
 
   constructor() {}
@@ -70,7 +69,6 @@ class VocalScramblerAudioEngine {
    */
   public start(mode: 'white_noise' | 'ultrasonic' | 'spectral_inversion', level: number) {
     this.currentMode = mode;
-    this.currentLevel = level;
     this.isActive = true;
 
     try {
@@ -157,8 +155,6 @@ class VocalScramblerAudioEngine {
         this.osc1.start();
         this.osc2.start();
       }
-
-      console.log(`🔊 Web Audio Vocal Scrambler started successfully in [${mode}] mode.`);
     } catch (e) {
       console.error('Failed to run Web Audio Synthesis Engine:', e);
     }
@@ -214,8 +210,6 @@ class VocalScramblerAudioEngine {
       return;
     }
 
-    this.currentLevel = level;
-    
     if (!this.audioCtx) return;
 
     // Smoothly adjust master volume gain
@@ -241,7 +235,6 @@ class VocalScramblerAudioEngine {
   public stop() {
     this.isActive = false;
     this.stopNodes();
-    console.log('🔇 Web Audio Vocal Scrambler stopped.');
   }
 }
 

@@ -1,15 +1,15 @@
-import React, { useState, lazy, Suspense } from 'react';
 import {
-  Rocket,
-  Briefcase,
-  DollarSign,
-  Check,
-  Scale,
-  Bluetooth,
-  Shield,
-  Key,
-  Cpu,
+Bluetooth,
+Briefcase,
+Check,
+Cpu,
+DollarSign,
+Key,
+Rocket,
+Scale,
+Shield,
 } from 'lucide-react';
+import { lazy,Suspense,useState } from 'react';
 
 const TechOutreachHub = lazy(() => import('../TechOutreachHub').then((m) => ({ default: m.TechOutreachHub })));
 

@@ -1,38 +1,29 @@
-import React, { useState, useRef, useEffect } from 'react';
-import { motion } from 'motion/react';
+import React,{ useEffect,useRef,useState } from 'react';
 import { useI18n } from '../lib/i18n';
 
-import { 
-  FileText, 
-  Shield, 
-  ShieldCheck, 
-  Calendar, 
-  User, 
-  Printer, 
-  Download, 
-  Award, 
-  CheckCircle, 
-  Lock, 
-  Layers, 
-  History, 
-  Clock, 
-  RefreshCw,
-  Plus,
-  Trash2,
-  Sliders,
-  AlertCircle
+import {
+AlertCircle,
+Award,
+Download,
+FileText,
+Plus,
+Printer,
+Shield,
+Sliders,
+Trash2,
+User
 } from 'lucide-react';
-import { 
-  BarChart as RechartsBarChart, 
-  Bar, 
-  XAxis, 
-  YAxis, 
-  CartesianGrid, 
-  Tooltip, 
-  Legend, 
-  ResponsiveContainer 
+import {
+Bar,
+CartesianGrid,
+Legend,
+BarChart as RechartsBarChart,
+ResponsiveContainer,
+Tooltip,
+XAxis,
+YAxis
 } from 'recharts';
-import { CitizenState, DetectionLog } from '../types';
+import { CitizenState,DetectionLog } from '../types';
 import { AiPrivacyModuleCard } from './AiPrivacyModuleCard';
 
 interface ComplianceAuditProps {

@@ -22,6 +22,7 @@ import {
   RefreshCw,
 } from 'lucide-react';
 import { CitizenState } from '../../types';
+import { useModalBehavior } from '../../hooks/useModalBehavior';
 
 export interface SupportTicket {
   id: string;
@@ -103,6 +104,8 @@ export const HelpCenterModal: React.FC<HelpCenterModalProps> = ({
   addLog,
   triggerAlert,
 }) => {
+  useModalBehavior(showHelpCenter, () => setShowHelpCenter(false));
+
   return (
     <AnimatePresence>
       {showHelpCenter && (
@@ -114,6 +117,9 @@ export const HelpCenterModal: React.FC<HelpCenterModalProps> = ({
           onClick={() => setShowHelpCenter(false)}
         >
           <motion.div
+            role="dialog"
+            aria-modal="true"
+            aria-label="Interactive User Guide"
             initial={{ opacity: 0, scale: 0.95, y: 30 }}
             animate={{ opacity: 1, scale: 1, y: 0 }}
             exit={{ opacity: 0, scale: 0.95, y: 30 }}

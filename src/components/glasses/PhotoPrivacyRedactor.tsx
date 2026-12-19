@@ -1,35 +1,34 @@
-import React, { useEffect, useRef, useState } from 'react';
 import {
-  Camera,
-  CheckCircle2,
-  Download,
-  EyeOff,
-  ImagePlus,
-  Plus,
-  RefreshCw,
-  Share2,
-  ShieldCheck,
-  Sparkles,
-  Square,
-  Trash2,
-  Upload,
-  Video,
-  X,
+Camera,
+CheckCircle2,
+Download,
+ImagePlus,
+Plus,
+RefreshCw,
+Share2,
+ShieldCheck,
+Sparkles,
+Square,
+Trash2,
+Upload,
+Video,
+X
 } from 'lucide-react';
-import type { CitizenState, DetectionLog, PrivacyLevel } from '../../types';
+import React,{ useEffect,useRef,useState } from 'react';
 import {
-  drawRedactedCompositeFrame,
-  exportRedactedPngSnapshot,
-  pickSupportedVideoMimeType,
-  RedactionZone,
-  renderMultiZoneRedactedImage,
-} from '../../lib/redactedMediaExport';
-import {
-  createTrackerInternalState,
-  LiveTrackMode,
-  TrackedCameraZone,
-  trackLiveVideoSubjects,
+createTrackerInternalState,
+LiveTrackMode,
+TrackedCameraZone,
+trackLiveVideoSubjects,
 } from '../../lib/liveVisionTracker';
+import {
+drawRedactedCompositeFrame,
+exportRedactedPngSnapshot,
+pickSupportedVideoMimeType,
+RedactionZone,
+renderMultiZoneRedactedImage,
+} from '../../lib/redactedMediaExport';
+import type { CitizenState,DetectionLog,PrivacyLevel } from '../../types';
 
 interface PhotoPrivacyRedactorProps {
   citizenState: CitizenState;

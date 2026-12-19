@@ -1,0 +1,127 @@
+import express from "express";
+import helmet from "helmet";
+import { getResendConfig } from "./lib/resendClient";
+import { createApiRateLimiter, RateLimiterOptions } from "./middleware/rateLimiter";
+import { registerGeminiRoutes } from "./routes/geminiRoutes";
+import { registerOutreachRoutes } from "./routes/outreachRoutes";
+import { registerAutomationRoutes } from "./routes/automationRoutes";
+import { registerVenueRoutes } from "./routes/venueRoutes";
+
+export interface ApiAppOptions {
+  rateLimiter?: RateLimiterOptions;
+}
+
+export function createApiApp(options: ApiAppOptions = {}): express.Express {
+  const app = express();
+
+  app.disable("x-powered-by");
+  app.set("trust proxy", 1);
+
+  const isProduction = process.env.NODE_ENV === "production";
+  app.use(
+    helmet({
+      frameguard: false,
+      crossOriginEmbedderPolicy: false,
+      crossOriginOpenerPolicy: false,
+      crossOriginResourcePolicy: false,
+      originAgentCluster: false,
+      hsts: isProduction ? undefined : false,
+      referrerPolicy: { policy: "strict-origin-when-cross-origin" },
+      contentSecurityPolicy: isProduction
+        ? {
+            useDefaults: false,
+            directives: {
+              defaultSrc: ["'self'"],
+              baseUri: ["'self'"],
+              objectSrc: ["'none'"],
+              formAction: ["'self'"],
+              scriptSrc: ["'self'", "'unsafe-inline'", "https://maps.googleapis.com"],
+              styleSrc: ["'self'", "'unsafe-inline'"],
+              imgSrc: [
+                "'self'",
+                "data:",
+                "blob:",
+                "https://*.googleapis.com",
+                "https://*.gstatic.com",
+              ],
+              fontSrc: ["'self'", "data:"],
+              connectSrc: [
+                "'self'",
+                "https://maps.googleapis.com",
+                "https://*.googleapis.com",
+              ],
+              mediaSrc: ["'self'", "blob:", "mediastream:"],
+              workerSrc: ["'self'", "blob:"],
+              manifestSrc: ["'self'"],
+            },
+          }
+        : false,
+    })
+  );
+
+  // Explicit browser capability boundaries (camera/mic/geo/serial allowed on same origin only)
+  app.use((_req, res, next) => {
+    res.setHeader(
+      "Permissions-Policy",
+      "camera=(self), microphone=(self), geolocation=(self), serial=(self), payment=()"
+    );
+    next();
+  });
+
+  // Scoped body limits: 8 MB only on optical frame upload; 256 KB everywhere else
+  app.use("/api/gemini/analyze-frame", express.json({ limit: "8mb" }));
+  app.use(express.json({ limit: "256kb" }));
+
+  // Public health & capability status endpoint (exposes booleans only, never keys)
+  app.get("/api/health", (_req, res) => {
+    const geminiConfigured = Boolean(process.env.GEMINI_API_KEY?.trim());
+    const emailConfigured = Boolean(getResendConfig());
+    const mapsConfigured = Boolean(process.env.GOOGLE_MAPS_PLATFORM_KEY?.trim());
+    const appUrlConfigured = Boolean(process.env.APP_URL?.trim());
+    res.json({
+      ok: true,
+      geminiConfigured,
+      emailConfigured,
+      mapsConfigured,
+      appUrlConfigured,
+      timestamp: new Date().toISOString(),
+    });
+  });
+
+  // Per-IP sliding window rate limiter for /api/* routes
+  app.use("/api", createApiRateLimiter(options.rateLimiter));
+
+  const apiRouter = express.Router();
+  registerGeminiRoutes(apiRouter);
+  registerOutreachRoutes(apiRouter);
+  registerAutomationRoutes(apiRouter);
+  registerVenueRoutes(apiRouter);
+  app.use("/api", apiRouter);
+
+  // Return JSON 404 for unknown API endpoints instead of falling through to SPA HTML
+  app.all("/api/*", (_req, res) => {
+    res.status(404).json({ error: "API endpoint not found." });
+  });
+
+  // Convert malformed/oversized JSON body-parser errors into clean JSON responses
+  app.use(
+    (
+      err: { status?: number; type?: string },
+      req: express.Request,
+      res: express.Response,
+      next: express.NextFunction
+    ) => {
+      if (req.path.startsWith("/api/")) {
+        if (err?.type === "entity.too.large" || err?.status === 413) {
+          return res.status(413).json({ error: "Request payload exceeds allowed size limit." });
+        }
+        if (err instanceof SyntaxError && err?.status === 400) {
+          return res.status(400).json({ error: "Invalid JSON payload." });
+        }
+      }
+      return next(err);
+    }
+  );
+
+  return app;
+}

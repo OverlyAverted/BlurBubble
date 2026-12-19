@@ -96,14 +96,14 @@ BlurBubble is designed to run on off-the-shelf, open hardware and existing consu
 ## 💻 The Tech Stack
 
 This learning project utilizes a modern, highly optimized full-stack developer architecture:
-*   **Frontend Library**: React 19 with `React.lazy()` route/modal code splitting and isolated memoized timers (`LiveStatusClock`, `ShieldUptimeTimer`)
+*   **Frontend Library**: React 19 with `React.lazy()` route/modal/popover code splitting, `useAppAutomation` automation hook, and isolated memoized timers (`LiveStatusClock`, `ShieldUptimeTimer`)
 *   **Styling**: Tailwind CSS v4 with `@custom-variant dark`, custom design tokens (`--color-slate-750`), and semantic `.theme-visibility` light-mode rules
 *   **Animations & State Transitions**: Framer Motion (`motion/react`) simulating physical hardware switches and alert ripples
-*   **PWA & Offline Support**: `vite-plugin-pwa` + Workbox (`sw.js`) initial precache trimmed to ~3.95 MiB (heavy PDF/chart/map chunks cached on demand via `CacheFirst`), Web App Manifest (`/manifest.webmanifest`), and `usePWAInstall` install flow
+*   **PWA & Offline Support**: `vite-plugin-pwa` + Workbox (`sw.js`) initial precache (~`3.95 MiB`, heavy PDF/chart/map chunks cached on demand via `CacheFirst`), Web App Manifest (`/manifest.webmanifest`), and `usePWAInstall` install flow
 *   **DSP & Crypto Engine**: Web Audio API synthesis + Web Crypto (`SubtleCrypto`) ECDSA P-256 digital signatures with live verification + 100% on-device vision redaction (zero external CDN ML downloads)
-*   **Optional AI Backend Proxy**: Express (`server.ts`) + `@google/genai` (`gemini-4-hydrogen`) server-side proxy with per-IP rate limiting and strict payload validation
+*   **Optional AI & Venue Backend**: Modular Express app (`/server.ts` -> `/server/app.ts` + `/server/routes/*`) with `@google/genai` (`gemini-4-hydrogen`) server-side proxy, `helmet`, sliding-window IP rate limiter, and strict input validation
 *   **Icons**: Exclusively imported from `lucide-react`
-*   **Build, Splitting & Automated Tests**: Vite & ESBuild with vendor/route code splitting, modularized React UI panels & hooks, `tsx --test` automated TypeScript & SSR UI test suite (42 tests across 11 suites), and zero-latency preview refreshes
+*   **Build, Splitting & Automated Tests**: Vite & ESBuild (~`310 kB` / `61.6 kB` gzip entry bundle), modularized React UI panels & hooks, `tsx --test` automated TypeScript, API integration & SSR UI test suite (`50` tests across `12` suites), plus Playwright E2E specs (`npm run test:e2e`)
 
 ---
 
@@ -150,11 +150,15 @@ We welcome open-source contributions, patent feedback, and physical hardware fla
    ```bash
    npm run dev
    ```
-4. **Run the automated cryptographic, wire-protocol, rules & SSR UI test suite (42 tests)**:
+4. **Run the automated cryptographic, API integration, wire-protocol, rules & SSR UI test suite (50 tests)**:
    ```bash
    npm test
    ```
-5. **Compile the production bundle**:
+5. **Run browser end-to-end tests** (requires Playwright Chromium browser binary):
+   ```bash
+   npm run test:e2e
+   ```
+6. **Compile the production bundle**:
    ```bash
    npm run build
    ```

@@ -1,34 +1,29 @@
-import React, { useState, useEffect, useRef, useMemo, lazy, Suspense } from 'react';
-import { motion, AnimatePresence, MotionConfig } from 'motion/react';
-import { LayoutGrid, Shield, EyeOff, FileCode, FileText } from 'lucide-react';
-import { CitizenState, DetectionLog } from './types';
-import SimpleCitizenShield from './components/SimpleCitizenShield';
-import NDAGatekeeper from './components/NDAGatekeeper';
-import { haptics } from './lib/haptics';
-import { useI18n } from './lib/i18n';
-import { generateECDSAKeyPair, deriveKeyFingerprint, signCompliancePayload, verifyCompliancePayload } from './lib/privacyCrypto';
-import { clearIdentityKeyStore } from './lib/identityKeyStore';
-import { isRealWebAuthnCredential } from './lib/appLockCrypto';
-import { evaluateGeofences } from './utils/geofence';
-import { AVATAR_CITIZEN_PRIMARY, AVATAR_CHILD_GUARD } from './lib/offlineAvatars';
-import { evaluateActiveScheduleSlot } from './lib/scheduleRules';
-import { buildAppShareUrl, decodeVerifyParamToEnvelopeJson } from './lib/qrDeepLink';
-import { INITIAL_CITIZEN_STATE, INITIAL_LOGS } from './data/appInitialState';
-import { buildSearchItems } from './data/appNavigation';
-import { playAlertSound } from './lib/audioAlerts';
-import {
-  computeRfLinkBudget,
-  getObstructionPresetDb,
-  inferObstructionPreset,
-  ObstructionPreset,
-} from './lib/rfLinkBudget';
-import { StatusBarTelemetryHud } from './components/app/StatusBarTelemetryHud';
+import { EyeOff,FileCode,FileText,Shield } from 'lucide-react';
+import { AnimatePresence,motion,MotionConfig } from 'motion/react';
+import { lazy,Suspense,useEffect,useRef,useState } from 'react';
 import { AppNavigationHeader } from './components/app/AppNavigationHeader';
 import { ControlAndMetricsBars } from './components/app/ControlAndMetricsBars';
-import { SecurityAndStatusModals } from './components/app/SecurityAndStatusModals';
-import { QuickActionsAndToasts, AlertToastItem } from './components/app/QuickActionsAndToasts';
-import type { SupportTicket, TourStepsState } from './components/app/HelpCenterModal';
+import type { SupportTicket,TourStepsState } from './components/app/HelpCenterModal';
+import { AlertToastItem,QuickActionsAndToasts } from './components/app/QuickActionsAndToasts';
+import { StatusBarTelemetryHud } from './components/app/StatusBarTelemetryHud';
+import SimpleCitizenShield from './components/SimpleCitizenShield';
+import { INITIAL_CITIZEN_STATE,INITIAL_LOGS } from './data/appInitialState';
+import { useAppAutomation } from './hooks/useAppAutomation';
+import { isRealWebAuthnCredential } from './lib/appLockCrypto';
+import { playAlertSound } from './lib/audioAlerts';
+import { haptics } from './lib/haptics';
+import { clearIdentityKeyStore } from './lib/identityKeyStore';
+import { AVATAR_CHILD_GUARD,AVATAR_CITIZEN_PRIMARY } from './lib/offlineAvatars';
+import { buildAppShareUrl,decodeVerifyParamToEnvelopeJson } from './lib/qrDeepLink';
+import {
+computeRfLinkBudget,
+getObstructionPresetDb,
+inferObstructionPreset,
+ObstructionPreset,
+} from './lib/rfLinkBudget';
+import { CitizenState,DetectionLog } from './types';
 
+const NDAGatekeeper = lazy(() => import('./components/NDAGatekeeper'));
 const PrivacyBeacon = lazy(() => import('./components/PrivacyBeacon'));
 const GlassesHUD = lazy(() => import('./components/GlassesHUD'));
 const TechSpecs = lazy(() => import('./components/TechSpecs'));
@@ -37,7 +32,10 @@ const OSHomeLauncher = lazy(() => import('./components/OSHomeLauncher'));
 const PrivacyPassportModal = lazy(() => import('./components/PrivacyPassportModal'));
 const PublicLegalModal = lazy(() => import('./components/PublicLegalModal'));
 const HelpCenterModal = lazy(() => import('./components/app/HelpCenterModal'));
-const GlobalSearchModal = lazy(() => import('./components/GlobalSearchModal').then(m => ({ default: m.GlobalSearchModal })));
+const SecurityAndStatusModals = lazy(() =>
+  import('./components/app/SecurityAndStatusModals').then(m => ({ default: m.SecurityAndStatusModals }))
+);
+const LazySearchOverlay = lazy(() => import('./components/app/LazySearchOverlay'));
 const AppStoreLaunchModal = lazy(() => import('./components/AppStoreLaunchModal').then(m => ({ default: m.AppStoreLaunchModal })));
 const VoiceCommandController = lazy(() => import('./components/VoiceCommandController').then(m => ({ default: m.VoiceCommandController })));
 const AiPrivacyModuleCard = lazy(() => import('./components/AiPrivacyModuleCard').then(m => ({ default: m.AiPrivacyModuleCard })));
@@ -45,7 +43,6 @@ const AutomatedShieldEngine = lazy(() => import('./components/AutomatedShieldEng
 const AiTacticalCopilot = lazy(() => import('./components/AiTacticalCopilot').then(m => ({ default: m.AiTacticalCopilot })));
 
 export default function App() {
-  const { setLanguage } = useI18n();
   const [ndaAccepted, setNdaAccepted] = useState(() => {
     try {
       const saved = localStorage.getItem('bb_nda_accepted');
@@ -76,6 +73,7 @@ export default function App() {
   const [showCopilot, setShowCopilot] = useState(false);
   const [isAppStoreLaunchModalOpen, setIsAppStoreLaunchModalOpen] = useState(false);
   const [isVoiceCommandModalOpen, setIsVoiceCommandModalOpen] = useState(false);
+  const [hasMountedVoiceController, setHasMountedVoiceController] = useState(false);
   const [isPassportOpen, setIsPassportOpen] = useState(false);
   const [pendingVerifyPayload, setPendingVerifyPayload] = useState<string | null>(null);
   const [legalModalTab, setLegalModalTab] = useState<'privacy' | 'terms' | null>(null);
@@ -163,10 +161,10 @@ export default function App() {
   const [integrityTrend, setIntegrityTrend] = useState<'STABLE' | 'RISING' | 'DROPPING' | 'MUTED'>('STABLE');
   const prevIntegrityRef = useRef<number>(0);
   const [showEmergencyConfirm, setShowEmergencyConfirm] = useState(false);
-  const [alertsMuted, setAlertsMuted] = useState(() => {
+  const [alertsMuted, setAlertsMuted] = useState<boolean>(() => {
     try {
       const saved = localStorage.getItem('blurbubble_alerts_muted');
-      return saved !== null ? JSON.parse(saved) : true;
+      return saved !== null ? Boolean(JSON.parse(saved)) : true;
     } catch {
       return true;
     }
@@ -302,15 +300,11 @@ export default function App() {
   const [broadcastStartedAt, setBroadcastStartedAt] = useState<number>(() => Date.now());
   const [vocalAlertsEnabled, setVocalAlertsEnabled] = useState<boolean>(false);
 
-  const [cryptoState, setCryptoState] = useState<{
-    publicKeyBase64: string;
-    signatureBase64: string;
-    signDurationMs: number;
-    verifyDurationMs: number;
-    fullFingerprint: string;
-    verified: boolean;
-    lastRotated: number;
-  } | null>(null);
+  useEffect(() => {
+    if (isVoiceCommandModalOpen) {
+      setHasMountedVoiceController(true);
+    }
+  }, [isVoiceCommandModalOpen]);
 
   const speakAlert = (text: string) => {
     if (!vocalAlertsEnabled || alertsMuted) return;
@@ -411,30 +405,6 @@ export default function App() {
     setCitizenState(prev => ({ ...prev, disguiseUiActive: false }));
   };
 
-  const searchItems = useMemo(
-    () =>
-      buildSearchItems({
-        showSimulatorLab: !!citizenState.showSimulatorLab,
-        alertsMuted,
-        vocalAlertsEnabled,
-        setActiveView,
-        setCitizenTab,
-        setGlassesTab,
-        setTechTab,
-        setCitizenState,
-        setIsPassportOpen,
-        setIsCustomizerExpanded,
-        setLanguage,
-        setAlertsMuted,
-        setVocalAlertsEnabled,
-        setShowHelpCenter,
-        setIsVoiceCommandModalOpen,
-        onVoiceEmergency: () => searchActionRef.current.activateEmergency(),
-        onVoiceSilence: () => searchActionRef.current.silenceAlerts(),
-      }),
-    [citizenState.showSimulatorLab, alertsMuted, vocalAlertsEnabled, setLanguage]
-  );
-
   useEffect(() => {
     if (citizenState.isBroadcasting) {
       setBroadcastStartedAt(Date.now());
@@ -480,100 +450,6 @@ export default function App() {
       console.error('Error saving citizen state:', e);
     }
   }, [citizenState]);
-
-  const lastGpsUpdateRef = useRef<{ lat: number; lng: number; time: number }>({ lat: 0, lng: 0, time: 0 });
-  const activeGeoZoneIdRef = useRef<string | null>(null);
-
-  useEffect(() => {
-    if (!citizenState.geofencingEnabled) return;
-    if (typeof navigator === 'undefined' || !('geolocation' in navigator)) return;
-
-    const watchId = navigator.geolocation.watchPosition(
-      (position) => {
-        const lat = Number(position.coords.latitude.toFixed(6));
-        const lng = Number(position.coords.longitude.toFixed(6));
-        const accuracy = Math.round(position.coords.accuracy || 0);
-        const altitude = typeof position.coords.altitude === 'number' ? Math.round(position.coords.altitude) : undefined;
-        const now = Date.now();
-        const prevCoords = lastGpsUpdateRef.current;
-        const movedEnough = Math.abs(lat - prevCoords.lat) > 0.00015 || Math.abs(lng - prevCoords.lng) > 0.00015;
-        const waitedEnough = now - prevCoords.time > 8000;
-
-        const geoEval = evaluateGeofences({ lat, lng }, citizenState.geofenceZones || []);
-        const enteredZone = geoEval.insideZone;
-        const zoneChanged = (enteredZone?.id || null) !== activeGeoZoneIdRef.current;
-
-        if (!movedEnough && !waitedEnough && !zoneChanged) return;
-        lastGpsUpdateRef.current = { lat, lng, time: now };
-
-        if (enteredZone && activeGeoZoneIdRef.current !== enteredZone.id) {
-          activeGeoZoneIdRef.current = enteredZone.id;
-          const targetLevel = enteredZone.targetPrivacyLevel || 'strict_blur';
-          setCitizenState((prev) => ({
-            ...prev,
-            gpsLatitude: lat,
-            gpsLongitude: lng,
-            gpsAccuracyMeters: accuracy,
-            gpsAltitudeMeters: altitude,
-            gpsLockState: 'locked',
-            privacyLevel: enteredZone.triggerOnEnter ? targetLevel : prev.privacyLevel,
-            activeGeofenceTriggered: true,
-            activeGeofenceZoneName: enteredZone.name,
-          }));
-          addLog({
-            deviceModel: `GPS_GEOFENCE: ${enteredZone.name}`,
-            action: 'censored',
-            shieldApplied: `GEOFENCE_ZONE_ENTERED (${targetLevel.toUpperCase()})`,
-            distance: geoEval.distanceMeters,
-            rotatedId: enteredZone.id,
-          });
-          triggerAlert(
-            'Geofence Shield Engaged',
-            `Entered "${enteredZone.name}" (${geoEval.distanceMeters}m from center). Privacy escalated automatically.`,
-            'child_blocking'
-          );
-          haptics.trigger([160, 80, 160]);
-        } else if (!enteredZone && activeGeoZoneIdRef.current !== null) {
-          const exitedZoneId = activeGeoZoneIdRef.current;
-          activeGeoZoneIdRef.current = null;
-          setCitizenState((prev) => ({
-            ...prev,
-            gpsLatitude: lat,
-            gpsLongitude: lng,
-            gpsAccuracyMeters: accuracy,
-            gpsAltitudeMeters: altitude,
-            gpsLockState: 'locked',
-            activeGeofenceTriggered: false,
-            activeGeofenceZoneName: undefined,
-          }));
-          addLog({
-            deviceModel: 'GPS_GEOFENCE_WATCH',
-            action: 'discovered',
-            shieldApplied: 'GEOFENCE_ZONE_EXITED',
-            distance: geoEval.distanceMeters,
-            rotatedId: exitedZoneId,
-          });
-        } else {
-          setCitizenState((prev) => ({
-            ...prev,
-            gpsLatitude: lat,
-            gpsLongitude: lng,
-            gpsAccuracyMeters: accuracy,
-            gpsAltitudeMeters: altitude,
-            gpsLockState: 'locked',
-          }));
-        }
-      },
-      (err) => {
-        if (err.code === err.PERMISSION_DENIED) {
-          setCitizenState((prev) => prev.gpsLockState === 'simulated' ? prev : { ...prev, gpsLockState: 'simulated' });
-        }
-      },
-      { enableHighAccuracy: Boolean(citizenState.gpsHighPrecisionFusion), maximumAge: 5000, timeout: 10000 }
-    );
-
-    return () => navigator.geolocation.clearWatch(watchId);
-  }, [citizenState.geofencingEnabled, citizenState.geofenceZones, citizenState.gpsHighPrecisionFusion]);
 
   useEffect(() => {
     try { window.scrollTo({ top: 0, behavior: 'auto' }); } catch {}
@@ -744,53 +620,13 @@ export default function App() {
     }
   }, [citizenState.biometricLockEnabled, citizenState.biometricRegistered, citizenState.biometricCredentialId, citizenState.biometricPinHash]);
 
-  useEffect(() => {
-    let rotationInterval: ReturnType<typeof setInterval> | null = null;
-    let isMounted = true;
-
-    const performRotation = async (isFirstTime = false) => {
-      try {
-        const keyPair = await generateECDSAKeyPair();
-        const { fullFingerprint, shortId, spkiBase64 } = await deriveKeyFingerprint(keyPair.publicKey);
-        const payload = JSON.stringify({ protocol: 'RFC-9402', scope: 'opt-out', timestamp: Date.now(), beaconId: shortId });
-        const { signatureBase64, durationMs: signDuration } = await signCompliancePayload(keyPair.privateKey, payload);
-        const { verified, durationMs: verifyDuration } = await verifyCompliancePayload(keyPair.publicKey, payload, signatureBase64);
-
-        if (!isMounted) return;
-        setCryptoState({
-          publicKeyBase64: spkiBase64,
-          signatureBase64,
-          signDurationMs: signDuration,
-          verifyDurationMs: verifyDuration,
-          fullFingerprint,
-          verified,
-          lastRotated: Date.now(),
-        });
-        setCitizenState(prev => prev.anonymousId !== shortId ? { ...prev, anonymousId: shortId } : prev);
-        if (isFirstTime) speakAlert('BlurBubble shield active.');
-        else speakAlert('Opt-out key rotated.');
-
-        addLog({
-          deviceModel: 'ECDSA P-256 Web Crypto Engine',
-          action: 'discovered',
-          shieldApplied: 'Opt-Out Signature Verified',
-          distance: 0,
-          rotatedId: shortId,
-        });
-      } catch (err) {
-        console.error('Failed cryptographic rotation:', err);
-      }
-    };
-
-    performRotation(true);
-    if (citizenState.isBroadcasting) {
-      rotationInterval = setInterval(() => performRotation(false), 15000);
-    }
-    return () => {
-      isMounted = false;
-      if (rotationInterval) clearInterval(rotationInterval);
-    };
-  }, [citizenState.isBroadcasting]);
+  const { cryptoState } = useAppAutomation({
+    citizenState,
+    setCitizenState,
+    addLog,
+    triggerAlert,
+    speakAlert,
+  });
 
   const activateEmergencyShield = () => {
     setCitizenState(prev => ({ ...prev, emergencyPrivacyActive: true, isBroadcasting: true }));
@@ -876,37 +712,6 @@ export default function App() {
     return () => window.removeEventListener('trigger-test-alert', handleTestAlert);
   }, [citizenState]);
 
-  useEffect(() => {
-    if (!citizenState.wifiRulesEnabled || !citizenState.currentWifiSsid) return;
-    const activeRule = citizenState.wifiRules?.find((rule) => rule.ssid === citizenState.currentWifiSsid && rule.isActive);
-    if (activeRule && (citizenState.isBroadcasting !== activeRule.broadcastEnabled || citizenState.privacyLevel !== activeRule.privacyLevel || citizenState.facialRecognitionOptOut !== activeRule.facialRecognitionOptOut)) {
-      setCitizenState((prev) => ({
-        ...prev,
-        isBroadcasting: activeRule.broadcastEnabled,
-        privacyLevel: activeRule.privacyLevel,
-        facialRecognitionOptOut: activeRule.facialRecognitionOptOut
-      }));
-      triggerAlert('WiFi Rule Automation Active', `Applied WiFi rule for "${activeRule.ssid}" (${activeRule.label}).`, 'blocking');
-    }
-  }, [citizenState.currentWifiSsid, citizenState.wifiRules, citizenState.wifiRulesEnabled]);
-
-  const lastAppliedSlotKeyRef = useRef<string | null>(null);
-  useEffect(() => {
-    if (!citizenState.smartSchedulingEnabled) {
-      lastAppliedSlotKeyRef.current = null;
-      return;
-    }
-    const runScheduleCheck = () => {
-      const match = evaluateActiveScheduleSlot(citizenState.scheduleSlots, citizenState.smartSchedulingEnabled);
-      if (!match || match.slotKey === lastAppliedSlotKeyRef.current) return;
-      lastAppliedSlotKeyRef.current = match.slotKey;
-      setCitizenState((prev) => prev.isBroadcasting === match.slot.broadcastEnabled ? prev : { ...prev, isBroadcasting: match.slot.broadcastEnabled });
-    };
-    runScheduleCheck();
-    const timer = window.setInterval(runScheduleCheck, 30_000);
-    return () => window.clearInterval(timer);
-  }, [citizenState.smartSchedulingEnabled, citizenState.scheduleSlots]);
-
   const totalCensored = logs.filter((l) => l.action === 'censored').length;
   const totalDiscovered = logs.filter((l) => l.action === 'discovered').length;
   const shieldIntegrity = citizenState.isBroadcasting
@@ -927,7 +732,7 @@ export default function App() {
   }
   const scoreThreatDistance = minThreatDistance >= 20 ? 35 : minThreatDistance >= 10 ? (citizenState.isBroadcasting && citizenState.rangeMeters >= minThreatDistance ? 30 : 18) : (citizenState.isBroadcasting && citizenState.rangeMeters >= minThreatDistance ? 25 : citizenState.isBroadcasting ? 10 : 0);
   let scoreEncryption = 15;
-  if (citizenState.autoKeyRotationInterval > 0) scoreEncryption += 5;
+  if ((citizenState.autoKeyRotationInterval ?? 0) > 0) scoreEncryption += 5;
   if (cryptoState && cryptoState.verified) scoreEncryption += 5;
   const privacyImpactScore = Math.max(0, Math.min(100, Math.round(scoreShield + scoreThreatDistance + scoreEncryption)));
 
@@ -971,7 +776,11 @@ export default function App() {
   });
 
   if (!ndaAccepted) {
-    return <NDAGatekeeper onAccept={handleAcceptNDA} />;
+    return (
+      <Suspense fallback={<div className="min-h-screen bg-slate-950" />}>
+        <NDAGatekeeper onAccept={handleAcceptNDA} />
+      </Suspense>
+    );
   }
 
   return (
@@ -1307,23 +1116,27 @@ export default function App() {
           </nav>
         )}
 
-        <SecurityAndStatusModals
-          isLocked={isLocked}
-          setIsLocked={setIsLocked}
-          isAuthenticating={isAuthenticating}
-          setIsAuthenticating={setIsAuthenticating}
-          authError={authError}
-          setAuthError={setAuthError}
-          passcodeAttempt={passcodeAttempt}
-          setPasscodeAttempt={setPasscodeAttempt}
-          showPasscodeOption={showPasscodeOption}
-          setShowPasscodeOption={setShowPasscodeOption}
-          showEmergencyConfirm={showEmergencyConfirm}
-          setShowEmergencyConfirm={setShowEmergencyConfirm}
-          onActivateEmergencyShield={activateEmergencyShield}
-          citizenState={citizenState}
-          triggerAlert={triggerAlert}
-        />
+        {(isLocked || showEmergencyConfirm) && (
+          <Suspense fallback={null}>
+            <SecurityAndStatusModals
+              isLocked={isLocked}
+              setIsLocked={setIsLocked}
+              isAuthenticating={isAuthenticating}
+              setIsAuthenticating={setIsAuthenticating}
+              authError={authError}
+              setAuthError={setAuthError}
+              passcodeAttempt={passcodeAttempt}
+              setPasscodeAttempt={setPasscodeAttempt}
+              showPasscodeOption={showPasscodeOption}
+              setShowPasscodeOption={setShowPasscodeOption}
+              showEmergencyConfirm={showEmergencyConfirm}
+              setShowEmergencyConfirm={setShowEmergencyConfirm}
+              onActivateEmergencyShield={activateEmergencyShield}
+              citizenState={citizenState}
+              triggerAlert={triggerAlert}
+            />
+          </Suspense>
+        )}
 
         <Suspense fallback={null}>
           {showHelpCenter && (
@@ -1368,10 +1181,25 @@ export default function App() {
           )}
 
           {isSearchOpen && (
-            <GlobalSearchModal
+            <LazySearchOverlay
               isOpen={isSearchOpen}
               onClose={() => setIsSearchOpen(false)}
-              items={searchItems}
+              showSimulatorLab={!!citizenState.showSimulatorLab}
+              alertsMuted={alertsMuted}
+              vocalAlertsEnabled={vocalAlertsEnabled}
+              setActiveView={setActiveView}
+              setCitizenTab={setCitizenTab}
+              setGlassesTab={setGlassesTab}
+              setTechTab={setTechTab}
+              setCitizenState={setCitizenState}
+              setIsPassportOpen={setIsPassportOpen}
+              setIsCustomizerExpanded={setIsCustomizerExpanded}
+              setAlertsMuted={setAlertsMuted}
+              setVocalAlertsEnabled={setVocalAlertsEnabled}
+              setShowHelpCenter={setShowHelpCenter}
+              setIsVoiceCommandModalOpen={setIsVoiceCommandModalOpen}
+              onVoiceEmergency={() => searchActionRef.current.activateEmergency()}
+              onVoiceSilence={() => searchActionRef.current.silenceAlerts()}
             />
           )}
 
@@ -1383,16 +1211,18 @@ export default function App() {
             />
           )}
 
-          <VoiceCommandController
-            isOpen={isVoiceCommandModalOpen}
-            onOpen={() => setIsVoiceCommandModalOpen(true)}
-            onClose={() => setIsVoiceCommandModalOpen(false)}
-            onTriggerEmergency={activateEmergencyShield}
-            onSilenceAlerts={silenceAlerts}
-            alertsMuted={alertsMuted}
-            emergencyActive={!!citizenState.emergencyPrivacyActive}
-            onAddLog={addLog}
-          />
+          {(isVoiceCommandModalOpen || hasMountedVoiceController) && (
+            <VoiceCommandController
+              isOpen={isVoiceCommandModalOpen}
+              onOpen={() => setIsVoiceCommandModalOpen(true)}
+              onClose={() => setIsVoiceCommandModalOpen(false)}
+              onTriggerEmergency={activateEmergencyShield}
+              onSilenceAlerts={silenceAlerts}
+              alertsMuted={alertsMuted}
+              emergencyActive={!!citizenState.emergencyPrivacyActive}
+              onAddLog={addLog}
+            />
+          )}
 
           {isPassportOpen && (
             <PrivacyPassportModal

@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useState } from 'react';
+import React,{ useState } from 'react';
 
 export type Language = 'en' | 'fr' | 'de';
 
@@ -382,8 +382,16 @@ export const I18nProvider: React.FC<{ children: React.ReactNode }> = ({ children
     setLanguageState(lang);
     try {
       localStorage.setItem('blurbubble_language', lang);
-    } catch (e) {}
+    } catch {
+      // Ignore storage access errors in restricted modes
+    }
   };
+
+  React.useEffect(() => {
+    if (typeof document !== 'undefined') {
+      document.documentElement.lang = language;
+    }
+  }, [language]);
 
   const t = (key: string, variables?: Record<string, string | number>): string => {
     const langDict = translations[language] || translations['en'];

@@ -1,17 +1,16 @@
-import React, { useEffect, useState } from 'react';
 import {
-  AlertTriangle,
-  Compass,
-  Eye,
-  Locate,
-  Navigation,
-  Plus,
-  Radio,
-  RefreshCw,
-  Shield,
-  Sliders,
-  X,
+AlertTriangle,
+Compass,
+Eye,
+Locate,
+Navigation,
+Plus,
+Radio,
+Shield,
+Sliders,
+X
 } from 'lucide-react';
+import React,{ useEffect,useState } from 'react';
 import { CitizenState } from '../types';
 
 export type TacticalRadarVariant = 'beacon' | 'threat_map';

@@ -1,9 +1,9 @@
-import React, { useEffect, useRef, useState } from 'react';
-import { Shield, Settings, AlertTriangle, Play, Pause, Cpu, Sliders, RefreshCw, Layers } from 'lucide-react';
+import { Cpu,Layers,Pause,Play,RefreshCw,Sliders } from 'lucide-react';
+import { useEffect,useRef,useState } from 'react';
 
 interface GpuShaderCoreProps {
   glassClarityMode: boolean;
-  playHudSound?: (type: string) => void;
+  playHudSound?: (type: 'success' | 'static' | 'beep' | 'sweep' | 'shutdown' | 'alarm') => void;
 }
 
 export default function GpuShaderCore({ glassClarityMode, playHudSound }: GpuShaderCoreProps) {

@@ -1,6 +1,6 @@
-import React, { useState, useRef, useEffect } from 'react';
-import { motion, AnimatePresence } from 'motion/react';
-import { Bot, Sparkles, Send, X, RefreshCw, Shield, Zap, Terminal, CheckCircle2, ChevronRight, MessageSquare } from 'lucide-react';
+import { Bot,RefreshCw,Send,Sparkles,X } from 'lucide-react';
+import { AnimatePresence,motion } from 'motion/react';
+import React,{ useEffect,useRef,useState } from 'react';
 import { CitizenState } from '../types';
 
 interface AiTacticalCopilotProps {

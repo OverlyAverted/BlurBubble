@@ -1,13 +1,30 @@
-import React, { useState, useEffect, useRef } from 'react';
-import { APIProvider, Map, AdvancedMarker, Pin, InfoWindow, useMap, useMapsLibrary } from '@vis.gl/react-google-maps';
-import { 
-  MapPin, ShieldCheck, ShieldAlert, Camera, Radio, Search, Navigation, 
-  Eye, Zap, AlertTriangle, Layers, Crosshair, CheckCircle2, Lock, Info, Sparkles, RefreshCw,
-  Plus, Trash2, Sliders, Shield, Compass, ChevronRight, Check, Download
+import { AdvancedMarker,APIProvider,InfoWindow,Map,useMap,useMapsLibrary } from '@vis.gl/react-google-maps';
+import {
+AlertTriangle,
+Camera,
+CheckCircle2,
+Compass,
+Crosshair,
+Download,
+Eye,
+Layers,
+MapPin,
+Navigation,
+Plus,
+Radio,
+RefreshCw,
+Search,
+ShieldAlert,
+ShieldCheck,
+Sliders,
+Sparkles,
+Trash2,
+Zap
 } from 'lucide-react';
-import { motion, AnimatePresence } from 'motion/react';
-import { CitizenState, DetectionLog, GeofenceZone } from '../types';
-import { evaluateGeofences, getHaversineDistanceMeters } from '../utils/geofence';
+import { AnimatePresence,motion } from 'motion/react';
+import React,{ useEffect,useRef,useState } from 'react';
+import { CitizenState,GeofenceZone } from '../types';
+import { evaluateGeofences,getHaversineDistanceMeters } from '../utils/geofence';
 
 const API_KEY =
   process.env.GOOGLE_MAPS_PLATFORM_KEY ||
@@ -213,7 +230,7 @@ export function GoogleMapsPrivacyRadar({
   citizenState: CitizenState; 
   onChange?: (newState: CitizenState) => void;
   addLog?: (log: any) => void; 
-  onTriggerAlert?: (title: string, body: string, type?: string) => void;
+  onTriggerAlert?: (title: string, body: string, type: 'blocking' | 'child_blocking' | 'video_found' | 'video_deleted' | 'battery_warning') => void;
 }) {
   const [userPos, setUserPos] = useState(() =>
     citizenState.gpsLatitude && citizenState.gpsLongitude
@@ -228,7 +245,7 @@ export function GoogleMapsPrivacyRadar({
   const [newZoneName, setNewZoneName] = useState('');
   const [newZoneRadius, setNewZoneRadius] = useState(250);
   const [newZoneCategory, setNewZoneCategory] = useState<'high_surveillance' | 'government' | 'event' | 'custom' | 'corporate'>('high_surveillance');
-  const [mapZoom, setMapZoom] = useState(15);
+  const [mapZoom] = useState(15);
 
   useEffect(() => {
     if (
@@ -425,20 +442,6 @@ export function GoogleMapsPrivacyRadar({
     setUserPos({ lat: 37.7500, lng: -122.4300 });
     setActiveZoneName('Neutral Residential Area (Outside Geofences)');
   };
-  const calculateDistanceMeters = (p1: { lat: number; lng: number }, p2: { lat: number; lng: number }) => {
-    const R = 6371e3; // metres
-    const φ1 = p1.lat * Math.PI / 180;
-    const φ2 = p2.lat * Math.PI / 180;
-    const Δφ = (p2.lat - p1.lat) * Math.PI / 180;
-    const Δλ = (p2.lng - p1.lng) * Math.PI / 180;
-
-    const a = Math.sin(Δφ/2) * Math.sin(Δφ/2) +
-              Math.cos(φ1) * Math.cos(φ2) *
-              Math.sin(Δλ/2) * Math.sin(Δλ/2);
-    const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1-a));
-
-    return Math.round(R * c);
-  };
 
   const handleCenterOnUserGPS = () => {
     if (navigator.geolocation) {
@@ -446,7 +449,7 @@ export function GoogleMapsPrivacyRadar({
         (pos) => {
           const newPos = { lat: pos.coords.latitude, lng: pos.coords.longitude };
           setUserPos(newPos);
-          addLog({
+          addLog?.({
             deviceModel: 'GEOSPATIAL_GPS',
             action: 'censored',
             shieldApplied: 'LIVE_GPS_LOCK',
@@ -465,7 +468,7 @@ export function GoogleMapsPrivacyRadar({
     setThreats(prev => prev.map(t => t.id === threatId ? { ...t, status: 'MASKED' } : t));
     const threat = threats.find(t => t.id === threatId);
     if (threat) {
-      addLog({
+      addLog?.({
         deviceModel: threat.name,
         action: 'censored',
         shieldApplied: citizenState.privacyLevel.toUpperCase(),

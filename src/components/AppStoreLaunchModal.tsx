@@ -1,12 +1,23 @@
-import React, { useState, useEffect } from 'react';
-import { motion } from 'motion/react';
 import {
-  CheckCircle2, XCircle, AlertTriangle, ShieldCheck, Download, Smartphone,
-  FileText, Lock, Copy, Check, ExternalLink, X, Rocket, Wifi, WifiOff, Share2
+Check,
+CheckCircle2,
+Copy,
+Download,
+ExternalLink,
+Lock,
+Rocket,
+Share2,
+ShieldCheck,
+Smartphone,
+Wifi,WifiOff,
+X
 } from 'lucide-react';
-import { CitizenState } from '../types';
+import { motion } from 'motion/react';
+import React,{ useEffect,useState } from 'react';
+import { useModalBehavior } from '../hooks/useModalBehavior';
 import { usePWAInstall } from '../hooks/usePWAInstall';
 import { buildAppShareUrl } from '../lib/qrDeepLink';
+import { CitizenState } from '../types';
 
 interface AppStoreLaunchModalProps {
   isOpen: boolean;
@@ -38,6 +49,7 @@ export const AppStoreLaunchModal: React.FC<AppStoreLaunchModalProps> = ({
     appUrlConfigured: false,
   });
   const { canInstall, isInstalled, isOnline, isIOS, promptInstall } = usePWAInstall();
+  useModalBehavior(isOpen, onClose);
 
   useEffect(() => {
     if (!isOpen) return;
@@ -139,11 +151,18 @@ https://github.com/blurbubble-privacy/rfc9402-standard
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/80 backdrop-blur-md animate-in fade-in duration-200">
-      <motion.div 
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/80 backdrop-blur-md animate-in fade-in duration-200"
+      onClick={onClose}
+    >
+      <motion.div
+        role="dialog"
+        aria-modal="true"
+        aria-label="App Store Launch Readiness"
         initial={{ scale: 0.95, opacity: 0 }}
         animate={{ scale: 1, opacity: 1 }}
         exit={{ scale: 0.95, opacity: 0 }}
+        onClick={(e) => e.stopPropagation()}
         className="relative w-full max-w-4xl max-h-[90vh] bg-slate-950 border border-emerald-500/30 rounded-2xl shadow-2xl overflow-hidden flex flex-col glow-emerald"
       >
         {/* Header Bar */}

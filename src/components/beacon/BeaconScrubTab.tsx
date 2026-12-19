@@ -1,23 +1,22 @@
-import React, { useState } from 'react';
-import { motion, AnimatePresence } from 'motion/react';
 import {
-  Check,
-  Clock,
-  RefreshCw,
-  Search,
-  ShieldCheck,
-  Sliders,
-  Sparkles,
-  Users,
-  Video,
+Clock,
+RefreshCw,
+Search,
+ShieldCheck,
+Sliders,
+Sparkles,
+Users,
+Video
 } from 'lucide-react';
+import { AnimatePresence,motion } from 'motion/react';
+import React,{ useState } from 'react';
 import {
-  DEFAULT_SOCIAL_INTEGRATIONS,
-  SocialIntegrationItem,
+DEFAULT_SOCIAL_INTEGRATIONS,
+SocialIntegrationItem,
 } from '../../data/privacyBeaconMocks';
 import {
-  CitizenState,
-  WebTakedownRecord,
+CitizenState,
+WebTakedownRecord,
 } from '../../types';
 
 interface BeaconScrubTabProps {

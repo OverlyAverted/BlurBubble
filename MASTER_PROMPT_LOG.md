@@ -427,12 +427,28 @@ These capabilities were analyzed during engineering reviews and **intentionally 
 
 ---
 
+## 🧩 Milestone 16: Modular Server Architecture, Entry-Bundle Diet, UI Hook Extraction & End-to-End Test Matrix
+
+- **Modular Express Backend (`/server/*`, `/server.ts`)**:
+  - Decomposed the monolithic `server.ts` into a 30-line dev/prod bootstrapper backed by `/server/app.ts` (`createApiApp`), `/server/lib/serverHelpers.ts`, `/server/middleware/rateLimiter.ts`, and four dedicated route modules (`geminiRoutes.ts`, `outreachRoutes.ts`, `automationRoutes.ts`, `venueRoutes.ts`), preserving all endpoints, `helmet` headers, `trust proxy`, `Retry-After` `429` limits, and `503` fail-closed key guards.
+- **First-Paint Entry Bundle Shrinkage (`/src/App.tsx`, `/src/hooks/useAppAutomation.ts`, `/src/components/app/*`)**:
+  - Extracted background geofencing, ECDSA key rotation, Wi-Fi SSID automation, and reactive schedule evaluation into `/src/hooks/useAppAutomation.ts`, deferred `NDAGatekeeper`, `SecurityAndStatusModals`, `LazySearchOverlay`, `VoiceCommandController`, and StatusBar popovers (`ShieldContextMenuPopover`, `ShieldTelemetryTooltipPopover`) behind `React.lazy()`, and split light-weight `/src/data/appViewGroups.ts` from `appNavigation.tsx`.
+  - Reduced initial entry chunk `index-*.js` from `421.56 kB` (`79.75 kB` gzip) down to `310.17 kB` (`61.62 kB` gzip) — over **26%** lighter at first paint.
+- **Oversized UI Module Decomposition**:
+  - **Safe-Zone Studio (`/src/components/VenueComplianceStudio.tsx`)**: Extracted `/src/lib/venuePlacardCanvas.ts`, `/src/components/venue/VenueW3CConsentPanel.tsx`, and `/src/components/venue/VenuePilotRfqPanel.tsx`.
+  - **Optical Redactor & Glasses HUD (`/src/components/GlassesHUD.tsx`, `/src/components/glasses/GlassesWebcamTab.tsx`)**: Extracted `/src/hooks/useGlassesScannerAndQr.ts`, `/src/hooks/useRedactedMediaRecorder.ts`, and `/src/components/glasses/GlassesWebcamInspector.tsx`.
+- **Full-Stack & Browser Testing (`/tests/serverApi.test.ts`, `/tests/uiComponents.test.ts`, `/playwright.config.ts`, `/e2e/blurbubble.spec.ts`)**:
+  - Added live HTTP integration tests against `createApiApp()` (`/api/health` non-leakage, JSON 404, pilot RFQ clamping/validation, outreach validation, Gemini `413`/`503` guards, and `429 Retry-After` rate limiting), expanded SSR accessibility/component assertions to **50 / 50** passing unit/API/UI tests across 12 suites, removed leftover runtime `console.log` calls in `vocalScramblerAudio.ts`, and added Playwright E2E coverage (`npm run test:e2e`).
+
+---
+
 ## 🧭 7. Original Vision Adherence & Codebase Health Audit
 
-Verified across `/src/`, `/server.ts`, `/tests/`, and `/public/`:
+Verified across `/src/`, `/server/`, `/server.ts`, `/tests/`, `/e2e/`, and `/public/`:
 * **Identity & Aesthetic**: Strictly preserves the `slate-950` / `emerald-400` tactical slate design system, `lucide-react` icon exclusivity, and Framer Motion (`motion/react`) responsiveness wrapped in `<MotionConfig reducedMotion="user">`.
-* **Bundle, Dependency & Offline Optimization**: Workbox initial PWA precache trimmed from `5,128.58 KiB` down to `4,042.27 KiB` (`~3.95 MiB`, 82 entries) by deferring heavy lazy chunks (`jspdf`, `html2canvas`, `purify`, `vendor-charts`, `vendor-maps`) to on-demand `CacheFirst` runtime caching. Removed `cdn.jsdelivr.net` BlazeFace CDN fallback so optical tracking runs 100% on-device; removed unused `dotenv` dependency and moved `@types/*` packages to `devDependencies`.
-* **Modular UI Decomposition**: Split oversized beacon tab bundles (`BeaconIdentityAndScrubTabs.tsx`, `BeaconAudioTabs.tsx`, `BeaconLegalAndComplianceTabs.tsx`) into lazy routers + 12 dedicated tab files, and extracted reusable hooks/sections out of `SimpleCitizenShield.tsx`, `BeaconOverviewTab.tsx`, `BeaconSignalTab.tsx`, and `GlassesHUD.tsx`.
-* **Architecture Purity & Verification**: Zero orphaned `.ts`/`.tsx` modules inside `/src/`, zero `window.alert`/`window.open` popups, zero hardcoded Lock PINs or mock passkey auto-unlocks, zero unrequested server-side databases, and **42 / 42** passing unit & SSR UI tests across 11 `/tests/*.test.ts` suites (`npm test`). Reference hardware/patent assets in `/production_assets/` and `/src/hardware_reference/` remain cleanly separated from the web runtime bundle.
+* **Bundle, Dependency & Offline Optimization**: Workbox initial PWA precache stays under `4 MiB`, initial entry bundle sits at `~310 kB` (`~61.6 kB` gzip), heavy lazy chunks (`jspdf`, `html2canvas`, `purify`, `vendor-charts`, `vendor-maps`) load strictly on demand, and optical tracking runs 100% on-device with zero external CDN ML weights.
+* **Modular Architecture**: Decomposed oversized backend routes (`/server/routes/*`) and oversized UI containers (`VenueComplianceStudio`, `GlassesHUD`, `GlassesWebcamTab`, `StatusBarTelemetryHud`, `App.tsx`) into focused hooks and sub-components.
+* **Architecture Purity & Verification**: Zero orphaned `.ts`/`.tsx` modules inside `/src/`, zero `window.alert`/`window.open` popups, zero runtime debug `console.log` statements inside `src/`, zero hardcoded Lock PINs or mock passkey auto-unlocks, zero unrequested server-side databases, and **50 / 50** passing unit, HTTP API integration, and SSR UI tests across 12 `/tests/*.test.ts` suites (`npm test`) plus Playwright E2E specs (`npm run test:e2e`).
+
 
 

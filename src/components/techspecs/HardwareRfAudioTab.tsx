@@ -1,18 +1,18 @@
-import React, { useState, useEffect, useRef } from 'react';
-import { vocalScramblerAudio } from '../../lib/vocalScramblerAudio';
 import {
-  Bluetooth,
-  RefreshCw,
-  Activity,
-  CheckCircle2,
-  AlertTriangle,
-  Edit2,
-  Battery,
-  Wifi,
-  Radio,
-  Sliders,
-  Volume2,
+Activity,
+AlertTriangle,
+Battery,
+Bluetooth,
+CheckCircle2,
+Edit2,
+Radio,
+RefreshCw,
+Sliders,
+Volume2,
+Wifi,
 } from 'lucide-react';
+import { useEffect,useRef,useState } from 'react';
+import { vocalScramblerAudio } from '../../lib/vocalScramblerAudio';
 
 export function HardwareRfAudioTab() {
   const [rfFrequency, setRfFrequency] = useState<2.4 | 5.8>(2.4);

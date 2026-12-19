@@ -1,6 +1,6 @@
-import React from 'react';
+import { Cpu,Radio,Zap } from 'lucide-react';
 import { motion } from 'motion/react';
-import { Cpu, Mic, Radio, Zap } from 'lucide-react';
+import React from 'react';
 import { CitizenState } from '../../types';
 
 interface BeaconTargetedTabProps {

@@ -1,16 +1,16 @@
-import React, { useState } from 'react';
 import {
-  Shield,
-  Radio,
-  Key,
-  EyeOff,
-  Sparkles,
-  Layers,
-  ArrowRight,
-  Cpu,
-  Smartphone,
-  Store,
+ArrowRight,
+Cpu,
+EyeOff,
+Key,
+Layers,
+Radio,
+Shield,
+Smartphone,
+Sparkles,
+Store,
 } from 'lucide-react';
+import { useState } from 'react';
 
 export function TimelineSpecsTab() {
   const [activeStep, setActiveStep] = useState(1);

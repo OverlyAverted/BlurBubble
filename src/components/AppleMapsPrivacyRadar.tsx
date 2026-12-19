@@ -1,12 +1,18 @@
-import React, { useState, useEffect } from 'react';
-import { 
-  MapPin, ShieldCheck, ShieldAlert, Camera, Radio, Search, Navigation, 
-  Eye, Zap, AlertTriangle, Layers, Crosshair, CheckCircle2, Lock, Info, Sparkles, RefreshCw,
-  Compass, Smartphone, Shield, Sliders, Globe, EyeOff, Plus, Trash2
+import {
+Camera,
+Compass,
+Eye,
+EyeOff,
+Globe,
+Navigation,
+RefreshCw,
+Search,
+ShieldCheck,
+Smartphone
 } from 'lucide-react';
-import { motion, AnimatePresence } from 'motion/react';
-import { CitizenState, GeofenceZone } from '../types';
-import { evaluateGeofences, getHaversineDistanceMeters } from '../utils/geofence';
+import { useEffect,useState } from 'react';
+import { CitizenState } from '../types';
+import { evaluateGeofences } from '../utils/geofence';
 
 interface ThreatMarker {
   id: string;
@@ -43,12 +49,11 @@ export function AppleMapsPrivacyRadar({
   citizenState: CitizenState; 
   onChange?: (newState: CitizenState) => void;
   addLog?: (log: any) => void; 
-  onTriggerAlert?: (title: string, body: string, type?: string) => void;
+  onTriggerAlert?: (title: string, body: string, type: 'blocking' | 'child_blocking' | 'video_found' | 'video_deleted' | 'battery_warning') => void;
 }) {
   const [selectedPreset, setSelectedPreset] = useState(APPLE_MAPS_PRESETS[0]);
   const [threats, setThreats] = useState<ThreatMarker[]>(DEFAULT_APPLE_THREATS);
   const [activeMode, setActiveMode] = useState<'mapkit' | 'lookaround' | 'findmy'>('mapkit');
-  const [selectedThreat, setSelectedThreat] = useState<ThreatMarker | null>(null);
   const [isLookAroundBlurring, setIsLookAroundBlurring] = useState(true);
   const [searchQuery, setSearchQuery] = useState('');
   const [airtagRotationSeconds, setAirtagRotationSeconds] = useState(15);

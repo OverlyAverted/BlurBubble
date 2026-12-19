@@ -1,22 +1,22 @@
-import React, { useState, useEffect } from 'react';
 import {
-  Cpu,
-  Radio,
-  Video,
-  Search,
-  Download,
-  Activity,
-  Sliders,
-  Code,
-  ArrowRight,
-  Globe,
-  Lock,
-  Battery,
-  Volume2,
-  Zap,
-  RefreshCw,
-  Server,
+Activity,
+ArrowRight,
+Battery,
+Code,
+Cpu,
+Download,
+Globe,
+Lock,
+Radio,
+RefreshCw,
+Search,
+Server,
+Sliders,
+Video,
+Volume2,
+Zap,
 } from 'lucide-react';
+import { useEffect,useState } from 'react';
 
 interface OemComplianceTabProps {
   cryptoState?: {

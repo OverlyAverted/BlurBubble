@@ -1,36 +1,37 @@
-import React, { useState, useEffect, lazy, Suspense } from 'react';
-import { motion, AnimatePresence } from 'motion/react';
 import {
-  Radio,
-  ShieldAlert,
-  EyeOff,
-  User,
-  Settings2,
-  Volume2,
-  Sliders,
-  Hash,
-  Sparkles,
-  Layers,
-  LayoutGrid,
-  Smile,
-  CheckCircle2,
-  HelpCircle,
-  BellRing,
-  ArrowLeft,
+ArrowLeft,
+BellRing,
+CheckCircle2,
+EyeOff,
+Hash,
+HelpCircle,
+Layers,
+LayoutGrid,
+Radio,
+Settings2,
+ShieldAlert,
+Sliders,
+Smile,
+Sparkles,
+User,
+Volume2,
 } from 'lucide-react';
+import { AnimatePresence,motion } from 'motion/react';
+import React,{ lazy,Suspense,useEffect,useState } from 'react';
 import { HELP_TOPICS } from '../data/privacyBeaconConfig';
 import {
-  DEFAULT_ALLOWED_LIST,
-  DEFAULT_AUDIO_TAKEDOWNS,
-  DEFAULT_ESCROW_HOLDERS,
-  DEFAULT_FAMILY_MEMBERS,
-  DEFAULT_PERIMETER_SENSORS,
-  DEFAULT_TAKEDOWNS,
-  PrivacyModuleEntry,
+DEFAULT_ALLOWED_LIST,
+DEFAULT_AUDIO_TAKEDOWNS,
+DEFAULT_ESCROW_HOLDERS,
+DEFAULT_FAMILY_MEMBERS,
+DEFAULT_PERIMETER_SENSORS,
+DEFAULT_TAKEDOWNS,
+PrivacyModuleEntry,
 } from '../data/privacyBeaconMocks';
+import { signStructuredAuditDocument } from '../lib/identityKeyStore';
+import { CitizenState,DetectionLog,EscrowKeyHolder,PerimeterSensor,PrivacyLevel,WebTakedownRecord } from '../types';
 import { BeaconOverviewTab } from './beacon/BeaconOverviewTab';
 import { PrivacyAuditSidebar } from './beacon/PrivacyAuditSidebar';
-import type { AudioTakedownItem } from './beacon/BeaconAudioTabs';
 
 const BeaconSettingsTab = lazy(() => import('./beacon/BeaconSettingsTab').then(m => ({ default: m.BeaconSettingsTab })));
 const BeaconSignalTab = lazy(() => import('./beacon/BeaconSignalTab').then(m => ({ default: m.BeaconSignalTab })));
@@ -42,8 +43,6 @@ const BeaconAudioTabs = lazy(() => import('./beacon/BeaconAudioTabs').then(m => 
 const BeaconIdentityAndScrubTabs = lazy(() => import('./beacon/BeaconIdentityAndScrubTabs').then(m => ({ default: m.BeaconIdentityAndScrubTabs })));
 const GoogleMapsPrivacyRadar = lazy(() => import('./GoogleMapsPrivacyRadar'));
 const AppleMapsPrivacyRadar = lazy(() => import('./AppleMapsPrivacyRadar'));
-import { signStructuredAuditDocument } from '../lib/identityKeyStore';
-import { PrivacyLevel, CitizenState, DetectionLog, PerimeterSensor, WebTakedownRecord, EscrowKeyHolder } from '../types';
 
 interface PrivacyBeaconProps {
   state: CitizenState;
@@ -400,7 +399,7 @@ export default function PrivacyBeacon({ state, onChange, logs, onClearLogs, acti
         });
         
         // Push a critical alert event log
-        onAddLog({
+        onAddLog?.({
           deviceModel: chosen.target,
           action: 'intercepted',
           shieldApplied: `INTERCEPTED_${chosen.type.toUpperCase().replace(/ /g, '_')}`,

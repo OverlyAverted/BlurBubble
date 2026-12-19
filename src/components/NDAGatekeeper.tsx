@@ -1,6 +1,6 @@
-import React, { useState } from 'react';
-import { motion, AnimatePresence } from 'motion/react';
-import { Shield, Key, Eye, User, Mail, Building, Check, FileText } from 'lucide-react';
+import { Building,Check,FileText,Key,Mail,Shield,User } from 'lucide-react';
+import { motion } from 'motion/react';
+import React,{ useState } from 'react';
 
 interface NDAGatekeeperProps {
   onAccept: (user: { name: string; email: string; organization: string }) => void;

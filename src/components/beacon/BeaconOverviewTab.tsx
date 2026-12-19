@@ -1,23 +1,22 @@
-import React, { useEffect, useRef, useState } from 'react';
-import { motion, AnimatePresence } from 'motion/react';
 import {
-  Award,
-  Battery,
-  CheckCircle2,
-  ChevronDown,
-  Mic,
-  Radio,
-  ShieldAlert,
-  ShieldCheck,
-  Sliders,
-  Volume2,
-  X,
-  Zap,
+Award,
+CheckCircle2,
+ChevronDown,
+Mic,
+Radio,
+ShieldAlert,
+ShieldCheck,
+Sliders,
+Volume2,
+X,
+Zap
 } from 'lucide-react';
+import { AnimatePresence,motion } from 'motion/react';
+import React,{ useEffect,useRef,useState } from 'react';
+import appLogo from '../../assets/images/app_logo.webp';
+import { CitizenState,DetectionLog } from '../../types';
 import SimpleCitizenShield from '../SimpleCitizenShield';
 import { BeaconOverviewWidgets } from './BeaconOverviewWidgets';
-import { CitizenState, DetectionLog } from '../../types';
-import appLogo from '../../assets/images/app_logo.webp';
 
 interface ThreatIntercept {
   id: string;

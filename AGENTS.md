@@ -25,17 +25,19 @@ All historical master prompts, milestone parameters, and developmental registers
 
 ## 📁 Application Structure
 
-*   `/src/App.tsx`: Main dashboard and application shell containing lazy-loaded view routing, hotkeys, scheduling, and geofence monitoring.
-*   `/src/components/app/*`: Modular dashboard shell components (`AppNavigationHeader`, `ControlAndMetricsBars`, `StatusBarTelemetryHud`, `QuickActionsAndToasts`, `SecurityAndStatusModals`, `HelpCenterModal`).
+*   `/src/App.tsx`: Main dashboard and application shell (`~1,254` lines) delegating background geofencing/scheduling/key-rotation to `/src/hooks/useAppAutomation.ts` and lazy-loading modals, NDA gatekeeper, and search (`LazySearchOverlay`).
+*   `/src/components/app/*`: Modular dashboard shell components (`AppNavigationHeader`, `ControlAndMetricsBars`, `StatusBarTelemetryHud`, `ShieldContextMenuPopover`, `ShieldTelemetryTooltipPopover`, `QuickActionsAndToasts`, `SecurityAndStatusModals`, `LazySearchOverlay`, `HelpCenterModal`).
 *   `/src/components/SimpleCitizenShield.tsx`: Streamlined Citizen Shield landing view with collapsible/closeable widget controls, lifestyle presets, quick setup, and Safe-Zone access.
 *   `/src/components/PrivacyBeacon.tsx` & `/src/components/beacon/*`: Tactical Pro Mode dashboard with eager `BeaconOverviewTab` and lazy-loaded secondary tabs/modals.
-*   `/src/components/GlassesHUD.tsx` & `/src/components/glasses/*`: Camera & Photo Privacy Redactor (`GlassesWebcamTab`, `PhotoPrivacyRedactor`) with real-time on-device face/body tracking (`liveVisionTracker.ts`) and lazy-loaded RF simulator tabs (`GlassesScannerTab`, `GlassesHeatmapTab`, `GlassesStreetTab`).
+*   `/src/components/GlassesHUD.tsx`, `/src/hooks/useGlassesScannerAndQr.ts`, `/src/hooks/useRedactedMediaRecorder.ts` & `/src/components/glasses/*`: Camera & Photo Privacy Redactor (`GlassesWebcamTab`, `GlassesWebcamInspector`, `PhotoPrivacyRedactor`) with real-time on-device face/body tracking (`liveVisionTracker.ts`) and lazy-loaded RF simulator tabs (`GlassesScannerTab`, `GlassesHeatmapTab`, `GlassesStreetTab`).
+*   `/src/components/VenueComplianceStudio.tsx` & `/src/components/venue/*`: Safe-Zone & Commercial Launch Studio with `VenueW3CConsentPanel`, `VenuePilotRfqPanel`, and `venuePlacardCanvas.ts`.
 *   `/src/components/TechSpecs.tsx` & `/src/components/techspecs/*`: Technical documentation, compliance SLA signer, and RFC-9402 labs split into 7 lazy-loaded modules with Journey Lens filtering.
 *   `/src/lib/*`: Client-side Web Crypto (`privacyCrypto.ts`, `identityKeyStore.ts`, `appLockCrypto.ts`, `w3cConsentDid.ts`), binary protocol (`rfc9402WireProtocol.ts`), vision tracking (`liveVisionTracker.ts`), safe-zone tools (`venueCompliance.ts`), and media export (`redactedMediaExport.ts`).
 *   `/src/components/LiveStatusClock.tsx` & `/src/components/ShieldUptimeTimer.tsx`: Isolated `React.memo` 1Hz clock/timer modules preventing full-app re-renders.
-*   `/src/data/privacyBeaconConfig.ts`: Static RF hierarchy details, help topics, and hardware firmware presets.
+*   `/src/data/*`: Navigation metadata (`appViewGroups.ts`, `appNavigation.tsx`), static RF hierarchy details (`privacyBeaconConfig.ts`), and hardware firmware presets (`esp32BeaconFirmware.ts`).
 *   `/src/types.ts`: Shared TypeScript types, interface contracts, and schema declarations.
-*   `/server.ts`: Express server hosting Vite middleware in dev and hardened `/api/*` Gemini AI proxy routes (`gemini-4-hydrogen`), `/api/health`, and `/api/venue/pilot-request` with `helmet` headers, rate limiting, and strict input validation.
+*   `/server.ts` & `/server/*`: Clean server bootstrap (`/server.ts`) mounting modular Express app (`/server/app.ts`), sliding-window IP rate limiter (`/server/middleware/rateLimiter.ts`), helpers (`/server/lib/serverHelpers.ts`), and hardened route groups (`/server/routes/geminiRoutes.ts`, `outreachRoutes.ts`, `automationRoutes.ts`, `venueRoutes.ts`).
+*   `/tests/*.test.ts` & `/e2e/blurbubble.spec.ts`: Native `tsx --test` unit, HTTP `/api/*`, and SSR UI test suites (`npm test`) plus Playwright end-to-end specs (`npm run test:e2e`).
 *   `/index.html`, `/vite.config.ts`, & `/public/manifest.webmanifest`: PWA entry point, SVG/PNG icons, shortcuts, and Workbox service worker integration (`vite-plugin-pwa`).
 *   `metadata.json`: Defines name, frame permissions, and major capabilities (`MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API`).
 

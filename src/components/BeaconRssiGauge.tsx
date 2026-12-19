@@ -1,21 +1,17 @@
-import React, { useEffect, useRef, useState, useMemo } from 'react';
 import * as d3 from 'd3';
-import { 
-  Radio, 
-  Activity, 
-  Play, 
-  Pause, 
-  RefreshCw, 
-  Zap, 
-  Sliders, 
-  CheckCircle2, 
-  AlertTriangle, 
-  Sparkles,
-  Layers,
-  ChevronDown,
-  Info
+import {
+Activity,
+ChevronDown,
+Layers,
+Pause,
+Play,
+Radio,
+RefreshCw,
+Sliders,
+Zap
 } from 'lucide-react';
-import { CitizenState, RegisteredEntity } from '../types';
+import React,{ useEffect,useMemo,useRef,useState } from 'react';
+import { CitizenState } from '../types';
 
 interface BeaconRssiGaugeProps {
   state: CitizenState;
@@ -215,7 +211,6 @@ export const BeaconRssiGauge: React.FC<BeaconRssiGaugeProps> = ({ state, onAddLo
     svg.selectAll('*').remove();
 
     const width = 360;
-    const height = 210;
     const cx = width / 2;
     const cy = 165;
     const radius = 130;

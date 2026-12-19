@@ -1,22 +1,17 @@
-import React, { useState, useRef, useEffect } from 'react';
-import { 
-  Mic, 
-  Square, 
-  Play, 
-  Volume2, 
-  Settings, 
-  Activity, 
-  ShieldAlert, 
-  RefreshCw, 
-  Radio, 
-  VolumeX, 
-  Sliders, 
-  CheckCircle,
-  HelpCircle,
-  Lock
+import {
+Activity,
+CheckCircle,
+Lock,
+Mic,
+Radio,
+Settings,
+ShieldAlert,
+Sliders,
+Square,
+Volume2
 } from 'lucide-react';
-import { motion } from 'motion/react';
-import { CitizenState, DetectionLog } from '../types';
+import { useEffect,useRef,useState } from 'react';
+import { CitizenState,DetectionLog } from '../types';
 import { AiPrivacyModuleCard } from './AiPrivacyModuleCard';
 
 interface AudioLabProps {
@@ -38,7 +33,6 @@ export default function AudioLab({ citizenState, addLog, isActive }: AudioLabPro
   const [ultrasonicActive, setUltrasonicActive] = useState<boolean>(false);
   const [ultrasonicFreq, setUltrasonicFreq] = useState<number>(19500); // 18000 Hz - 22000 Hz
   const [ultrasonicGain, setUltrasonicGain] = useState<number>(75); // 0 to 100
-  const [pinkNoiseActive, setPinkNoiseActive] = useState<boolean>(false);
 
   // Voiceprint Hash Escrow States
   const [voiceHash, setVoiceHash] = useState<string>(() => {

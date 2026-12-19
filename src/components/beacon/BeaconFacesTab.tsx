@@ -1,35 +1,34 @@
-import React, { useState } from 'react';
-import { motion } from 'motion/react';
 import {
-  Activity,
-  Bot,
-  CheckSquare,
-  Cpu,
-  FileText,
-  Fingerprint,
-  Gavel,
-  Globe,
-  Home,
-  Layers,
-  Plus,
-  Shield,
-  ShieldAlert,
-  Smartphone,
-  Smile,
-  Sparkles,
-  Trash2,
-  Users,
-  Video,
+Activity,
+Bot,
+CheckSquare,
+Cpu,
+FileText,
+Fingerprint,
+Gavel,
+Globe,
+Home,
+Plus,
+Shield,
+ShieldAlert,
+Smartphone,
+Smile,
+Sparkles,
+Trash2,
+Users,
+Video
 } from 'lucide-react';
+import { motion } from 'motion/react';
+import React,{ useState } from 'react';
 import {
-  AVATAR_CHILD_GUARD,
-  AVATAR_GUARDIAN_FEMALE,
-  AVATAR_GUARDIAN_MALE,
-  AVATAR_CHILD_ALT,
+AVATAR_CHILD_ALT,
+AVATAR_CHILD_GUARD,
+AVATAR_GUARDIAN_FEMALE,
+AVATAR_GUARDIAN_MALE,
 } from '../../lib/offlineAvatars';
 import {
-  CitizenState,
-  FaceRecord,
+CitizenState,
+FaceRecord,
 } from '../../types';
 
 interface BeaconFacesTabProps {

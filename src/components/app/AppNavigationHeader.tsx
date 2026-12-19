@@ -31,7 +31,7 @@ import {
   FlaskConical,
 } from 'lucide-react';
 import { CitizenState } from '../../types';
-import { VIEW_GROUPS, getFilteredViewGroups } from '../../data/appNavigation';
+import { VIEW_GROUPS, getFilteredViewGroups } from '../../data/appViewGroups';
 import { useI18n, languageNames, Language } from '../../lib/i18n';
 import appLogo from '../../assets/images/app_logo.webp';
 

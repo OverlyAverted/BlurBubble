@@ -1,25 +1,18 @@
-import React, { useState, useEffect, useRef } from 'react';
-import { motion, AnimatePresence } from 'motion/react';
 import {
-  Bot,
-  RefreshCw,
-  Shield,
-  Zap,
-  Activity,
-  CheckCircle2,
-  Clock,
-  Radio,
-  Cpu,
-  Volume2,
-  Battery,
-  FileSpreadsheet,
-  AlertTriangle,
-  Play,
-  Pause,
-  Sliders,
-  Sparkles
+Activity,
+Bot,
+CheckCircle2,
+Cpu,
+FileSpreadsheet,
+Pause,
+Play,
+RefreshCw,
+Sliders,
+Volume2,
+Zap
 } from 'lucide-react';
-import { CitizenState, DetectionLog } from '../types';
+import React,{ useEffect,useState } from 'react';
+import { CitizenState,DetectionLog } from '../types';
 
 interface AutomatedShieldEngineProps {
   citizenState: CitizenState;
@@ -155,16 +148,6 @@ export const AutomatedShieldEngine: React.FC<AutomatedShieldEngineProps> = ({
       autoAcousticTakedowns: nextVal
     });
     setLastAutoAction(nextVal ? 'Automated Acoustic Takedowns Enabled' : 'Automated Acoustic Takedowns Paused');
-  };
-
-  // Auto Power Saver Throttling
-  const togglePowerSaver = () => {
-    const nextVal = !(citizenState.autoPowerSaverThrottling ?? true);
-    onChange({
-      ...citizenState,
-      autoPowerSaverThrottling: nextVal
-    });
-    setLastAutoAction(nextVal ? 'Battery Auto-Throttling Enabled' : 'Battery Auto-Throttling Disabled');
   };
 
   // Toggle Auto-Deploy Lockdown

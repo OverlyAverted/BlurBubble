@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
+import { useModalBehavior } from '../hooks/useModalBehavior';
 import QRCode from 'qrcode';
 import jsQR from 'jsqr';
 import {
@@ -59,6 +60,7 @@ export default function PrivacyPassportModal({
   onClearInitialVerify,
 }: PrivacyPassportModalProps) {
   const [activeTab, setActiveTab] = useState<ModalTab>(initialVerifyPayload ? 'verify' : 'passport');
+  useModalBehavior(isOpen, onClose);
   const [copiedField, setCopiedField] = useState<string | null>(null);
   const [isVerifying, setIsVerifying] = useState(false);
   const [rotatingKey, setRotatingKey] = useState(false);
@@ -433,12 +435,19 @@ export default function PrivacyPassportModal({
   return (
     <AnimatePresence>
       {isOpen && (
-        <div className="fixed inset-0 z-[100] flex items-center justify-center p-3 sm:p-6 overflow-y-auto bg-slate-950/85 backdrop-blur-md">
+        <div
+          className="fixed inset-0 z-[100] flex items-center justify-center p-3 sm:p-6 overflow-y-auto bg-slate-950/85 backdrop-blur-md"
+          onClick={onClose}
+        >
           <motion.div
+            role="dialog"
+            aria-modal="true"
+            aria-label="Citizen Privacy Passport"
             initial={{ opacity: 0, scale: 0.95, y: 15 }}
             animate={{ opacity: 1, scale: 1, y: 0 }}
             exit={{ opacity: 0, scale: 0.95, y: 15 }}
             transition={{ duration: 0.2, ease: 'easeOut' }}
+            onClick={(e) => e.stopPropagation()}
             className="relative w-full max-w-2xl bg-slate-900 border border-slate-800 rounded-3xl shadow-2xl overflow-hidden text-slate-100 flex flex-col my-auto max-h-[92vh]"
           >
             {/* Header */}

@@ -1,13 +1,13 @@
-import React, { useState } from 'react';
+import { Activity,AlertCircle,Check,Copy,Download,Send,ShieldCheck,Terminal,Usb } from 'lucide-react';
 import { motion } from 'motion/react';
-import { Usb, Download, Copy, Check, Terminal, Send, AlertCircle, Activity, ShieldCheck } from 'lucide-react';
-import type { CitizenState } from '../types';
+import { useState } from 'react';
 import {
-  buildSerialProvisionCommand,
-  ESP32_BEACON_ARDUINO_INO,
-  PLATFORMIO_INI_CONFIG,
+buildSerialProvisionCommand,
+ESP32_BEACON_ARDUINO_INO,
+PLATFORMIO_INI_CONFIG,
 } from '../data/esp32BeaconFirmware';
-import { extractRfc9402HexFromSerialLine, DecodedRfc9402Frame } from '../lib/rfc9402WireProtocol';
+import { DecodedRfc9402Frame,extractRfc9402HexFromSerialLine } from '../lib/rfc9402WireProtocol';
+import type { CitizenState } from '../types';
 
 interface WebSerialProvisionerProps {
   state: CitizenState;
@@ -74,20 +74,22 @@ export default function WebSerialProvisioner({ state, onAddLog }: WebSerialProvi
 
       const cmd = commandOverride || buildSerialProvisionCommand(effectiveConfig);
       if (port.writable) {
-        writer = port.writable.getWriter();
-        await writer.write(new TextEncoder().encode(cmd));
-        writer.releaseLock();
+        const activeWriter = port.writable.getWriter();
+        writer = activeWriter;
+        await activeWriter.write(new TextEncoder().encode(cmd));
+        activeWriter.releaseLock();
         writer = null;
         appendSerialLog(`TX >> ${cmd.trim()}`);
       }
 
       let ackText = '';
       if (port.readable) {
-        reader = port.readable.getReader();
+        const activeReader = port.readable.getReader();
+        reader = activeReader;
         const deadline = Date.now() + 2000;
         const decoder = new TextDecoder();
         while (Date.now() < deadline) {
-          const readPromise = reader.read();
+          const readPromise = activeReader.read();
           const timeoutPromise = new Promise<{ done: boolean; value?: Uint8Array }>((res) =>
             setTimeout(() => res({ done: true }), 450)
           );
@@ -99,11 +101,11 @@ export default function WebSerialProvisioner({ state, onAddLog }: WebSerialProvi
           if (result.done) break;
         }
         try {
-          await reader.cancel();
+          await activeReader.cancel();
         } catch {
           // ignore cancel errors
         }
-        reader.releaseLock();
+        activeReader.releaseLock();
         reader = null;
       }
 
@@ -169,7 +171,8 @@ export default function WebSerialProvisioner({ state, onAddLog }: WebSerialProvi
       appendSerialLog('Listening for hardware RX telemetry & RFC-9402 hex frames (4s window)...');
 
       if (port.readable) {
-        reader = port.readable.getReader();
+        const activeReader = port.readable.getReader();
+        reader = activeReader;
         const deadline = Date.now() + 4000;
         const decoder = new TextDecoder();
         let buffer = '';
@@ -177,7 +180,7 @@ export default function WebSerialProvisioner({ state, onAddLog }: WebSerialProvi
           const timeoutPromise = new Promise<{ done: boolean; value?: Uint8Array }>((res) =>
             setTimeout(() => res({ done: true }), 600)
           );
-          const result = await Promise.race([reader.read(), timeoutPromise]);
+          const result = await Promise.race([activeReader.read(), timeoutPromise]);
           if (result.value) {
             buffer += decoder.decode(result.value, { stream: true });
             const lines = buffer.split(/\r?\n/);

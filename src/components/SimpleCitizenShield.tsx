@@ -1,45 +1,41 @@
-import React, { useState, useEffect, useRef, lazy, Suspense } from 'react';
-import { motion, AnimatePresence } from 'motion/react';
 import {
-  Shield,
-  EyeOff,
-  Zap,
-  Battery,
-  Radio,
-  CheckCircle2,
-  Sliders,
-  Smartphone,
-  Award,
-  Sparkles,
-  Ghost,
-  Home,
-  Check,
-  Bluetooth,
-  X,
-  UserCheck,
-  ShieldPlus,
-  Video,
-  Building2,
-  ChevronDown,
-  Lock,
-  LayoutGrid,
-  Camera,
+Award,
+Battery,
+Bluetooth,
+Building2,
+Camera,
+CheckCircle2,
+ChevronDown,
+EyeOff,
+LayoutGrid,
+Radio,
+Shield,
+ShieldPlus,
+Sliders,
+Smartphone,
+Sparkles,
+UserCheck,
+Video,
+X,
+Zap
 } from 'lucide-react';
-import { CitizenState, PrivacyLevel, RegisteredEntity } from '../types';
+import { AnimatePresence,motion } from 'motion/react';
+import { lazy,Suspense,useEffect,useRef,useState } from 'react';
 import {
-  LifestylePreset,
-  MASKING_OPTIONS,
-  PRESETS,
-  SimpleWidgetKey,
+LifestylePreset,
+MASKING_OPTIONS,
+PRESETS,
+SimpleWidgetKey,
 } from '../data/simpleCitizenPresets';
+import { CitizenState,PrivacyLevel,RegisteredEntity } from '../types';
 import { CitizenOptionalWidgetsSection } from './app/CitizenOptionalWidgetsSection';
 const PrivacyPassportModal = lazy(() => import('./PrivacyPassportModal'));
 
 interface SimpleCitizenShieldProps {
   state: CitizenState;
   onChange: (newState: CitizenState) => void;
-  onAddLog: (log: any) => void;
-  onTriggerAlert: (title: string, body: string, type: any) => void;
+  onAddLog?: (log: any) => void;
+  onTriggerAlert?: (title: string, body: string, type: 'blocking' | 'child_blocking' | 'video_found' | 'video_deleted' | 'battery_warning') => void;
   alertsMuted?: boolean;
   onSetAlertsMuted?: (muted: boolean) => void;
   onOpenPassport?: () => void;
@@ -170,7 +166,7 @@ export default function SimpleCitizenShield({
       triggerFeedback('Quick Setup applied: Creator / Studio shield active');
     }
 
-    onAddLog({
+    onAddLog?.({
       deviceModel: 'QUICKSTART_WIZARD',
       action: 'censored',
       shieldApplied: `QUICKSTART_${track.toUpperCase()}`,
@@ -224,7 +220,7 @@ export default function SimpleCitizenShield({
         ...state,
         registeredEntities: nextEntities,
       });
-      onAddLog({
+      onAddLog?.({
         deviceModel: 'WEB_BLUETOOTH_RADIO',
         action: 'censored',
         shieldApplied: `PAIRED_${deviceName.toUpperCase().replace(/\s+/g, '_')}`,
@@ -262,7 +258,7 @@ export default function SimpleCitizenShield({
       navigator.vibrate(nextState ? [30, 50, 30] : [50]);
     }
 
-    onAddLog({
+    onAddLog?.({
       deviceModel: 'CITIZEN_SIMPLE_UI',
       action: nextState ? 'censored' : 'ignored',
       shieldApplied: nextState ? 'SHIELD_ACTIVATED_SIMPLE_MODE' : 'SHIELD_PAUSED_SIMPLE_MODE',
@@ -290,7 +286,7 @@ export default function SimpleCitizenShield({
       navigator.vibrate([20, 30, 20]);
     }
 
-    onAddLog({
+    onAddLog?.({
       deviceModel: 'LIFESTYLE_PRESET',
       action: 'censored',
       shieldApplied: `APPLIED_PRESET_${preset.id.toUpperCase()}`,
@@ -309,7 +305,7 @@ export default function SimpleCitizenShield({
       privacyLevel: level,
     });
 
-    onAddLog({
+    onAddLog?.({
       deviceModel: 'PRIVACY_STYLE_SELECTOR',
       action: 'censored',
       shieldApplied: `SET_STYLE_${level.toUpperCase()}`,
@@ -344,7 +340,7 @@ export default function SimpleCitizenShield({
       navigator.vibrate([80, 50, 80, 50, 100]);
     }
 
-    onAddLog({
+    onAddLog?.({
       deviceModel: 'EMERGENCY_PANIC_CLOAK',
       action: 'censored',
       shieldApplied: 'FULL_CLOAK_ENGAGED_MAX_DEFENSE',
@@ -352,7 +348,7 @@ export default function SimpleCitizenShield({
       rotatedId: 'PANIC_MAX_OVERRIDE',
     });
 
-    onTriggerAlert(
+    onTriggerAlert?.(
       'Ghost Cloak Panic Engaged!',
       'Maximum protection activated: 50m broadcast range, Magic Removal, and active ultrasonic microphone saturation.',
       'blocking'
@@ -1230,7 +1226,7 @@ export default function SimpleCitizenShield({
       <CitizenOptionalWidgetsSection
         state={state}
         onChange={onChange}
-        onAddLog={onAddLog}
+        onAddLog={onAddLog ?? (() => {})}
         closeWidget={closeWidget}
         applyPreset={applyPreset}
         handleSetPrivacyLevel={handleSetPrivacyLevel}

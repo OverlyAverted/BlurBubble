@@ -1,6 +1,6 @@
-import React, { useState, useEffect } from 'react';
-import { motion, AnimatePresence } from 'motion/react';
-import { Shield, ShieldAlert, CheckCircle2, Radio, Sliders, X, Sparkles, Volume2, VolumeX } from 'lucide-react';
+import { Radio,ShieldAlert,Sliders,Sparkles,Volume2,VolumeX,X } from 'lucide-react';
+import { AnimatePresence,motion } from 'motion/react';
+import { useState } from 'react';
 
 interface RadarSweepOverlayProps {
   isBroadcasting: boolean;

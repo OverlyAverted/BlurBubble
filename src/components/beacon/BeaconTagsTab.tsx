@@ -1,26 +1,23 @@
-import React, { useState, useEffect, useRef } from 'react';
-import { motion } from 'motion/react';
 import {
-  Bluetooth,
-  Check,
-  Edit2,
-  Fingerprint,
-  Plus,
-  Radio,
-  Shield,
-  ShieldAlert,
-  Smartphone,
-  Tag,
-  Trash2,
-  Volume2,
+Bluetooth,
+Check,
+Edit2,
+Plus,
+Radio,
+ShieldAlert,
+Tag,
+Trash2,
+Volume2
 } from 'lucide-react';
+import { motion } from 'motion/react';
+import React,{ useEffect,useRef,useState } from 'react';
 import {
-  DEFAULT_SCRAMBLED_TRACKERS,
+DEFAULT_SCRAMBLED_TRACKERS,
 } from '../../data/privacyBeaconMocks';
 import {
-  CitizenState,
-  PrivacyLevel,
-  RegisteredEntity,
+CitizenState,
+PrivacyLevel,
+RegisteredEntity,
 } from '../../types';
 
 interface BeaconTagsTabProps {

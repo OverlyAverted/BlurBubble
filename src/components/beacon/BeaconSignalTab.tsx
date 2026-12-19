@@ -1,28 +1,25 @@
-import React, { useState } from 'react';
-import { motion, AnimatePresence } from 'motion/react';
 import {
-  BellRing,
-  Bluetooth,
-  Clock,
-  EyeOff,
-  Fingerprint,
-  FlaskConical,
-  HelpCircle,
-  Lock,
-  Radio,
-  RefreshCw,
-  Shield,
-  ShieldAlert,
-  Sliders,
-  Tag,
-  User,
-  Users,
-  Volume2,
-  Wifi,
-  X,
-  Zap,
+BellRing,
+Bluetooth,
+Clock,
+EyeOff,
+Fingerprint,
+FlaskConical,
+HelpCircle,
+Lock,
+Radio,
+RefreshCw,
+ShieldAlert,
+Sliders,
+Tag,
+Users,
+Volume2,
+Wifi,
+Zap
 } from 'lucide-react';
-import { CitizenState, PrivacyLevel } from '../../types';
+import { AnimatePresence,motion } from 'motion/react';
+import React,{ useState } from 'react';
+import { CitizenState,PrivacyLevel } from '../../types';
 import { BeaconSignalAcousticSection } from './BeaconSignalAcousticSection';
 import { BeaconSignalScheduleSection } from './BeaconSignalScheduleSection';
 

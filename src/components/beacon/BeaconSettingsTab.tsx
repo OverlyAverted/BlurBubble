@@ -1,17 +1,17 @@
-import React, { useEffect, useState } from 'react';
-import { motion } from 'motion/react';
 import {
-  Activity,
-  Battery,
-  BatteryWarning,
-  Bell,
-  Check,
-  CheckCircle2,
-  Sliders,
-  Zap,
+Activity,
+Battery,
+BatteryWarning,
+Bell,
+Check,
+CheckCircle2,
+Sliders,
+Zap,
 } from 'lucide-react';
-import { DEFAULT_VIBRATION_PATTERNS, VibrationPatternPreset } from '../../data/privacyBeaconMocks';
-import { CitizenState, PrivacyLevel } from '../../types';
+import { motion } from 'motion/react';
+import { useEffect,useState } from 'react';
+import { DEFAULT_VIBRATION_PATTERNS,VibrationPatternPreset } from '../../data/privacyBeaconMocks';
+import { CitizenState,PrivacyLevel } from '../../types';
 
 interface BeaconSettingsTabProps {
   state: CitizenState;

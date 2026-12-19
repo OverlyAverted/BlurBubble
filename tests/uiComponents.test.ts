@@ -1,5 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
 import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 
@@ -14,7 +16,17 @@ import { GlassesWebcamInspector } from '../src/components/glasses/GlassesWebcamT
 import { GlassesHudNavBar } from '../src/components/glasses/GlassesHudNavBar.tsx';
 import { GlassesHudViewportOverlays } from '../src/components/glasses/GlassesHudViewportOverlays.tsx';
 import { HelpCenterModal } from '../src/components/app/HelpCenterModal.tsx';
+import { AppStoreLaunchModal } from '../src/components/AppStoreLaunchModal.tsx';
+import PublicLegalModal from '../src/components/PublicLegalModal.tsx';
+import { isChunkLoadError } from '../src/components/ErrorBoundary.tsx';
+import { StatusBarTelemetryHud } from '../src/components/app/StatusBarTelemetryHud.tsx';
+import { VenueComplianceStudio } from '../src/components/VenueComplianceStudio.tsx';
+import { VenueW3CConsentPanel } from '../src/components/venue/VenueW3CConsentPanel.tsx';
+import { VenuePilotRfqPanel } from '../src/components/venue/VenuePilotRfqPanel.tsx';
+import { calculateVenueCoverage } from '../src/lib/venueCompliance.ts';
+import { computeRfLinkBudget } from '../src/lib/rfLinkBudget.ts';
 import { I18nProvider, useI18n } from '../src/lib/i18n.tsx';
+import { createLocalStorageAdapter, readLocalJson, writeLocalJson } from '../src/lib/persistenceAdapter.ts';
 import { PRESETS } from '../src/data/simpleCitizenPresets.tsx';
 import type { CitizenState, DetectionLog } from '../src/types.ts';
 
@@ -386,3 +398,155 @@ test('HelpCenterModal renders v2.4 status and Real vs Simulator disclosures, and
   );
   assert.match(deHtml, /^<div>de\|Meine Privatsphäre\|Ihre Live-Kamera-Ansicht<\/div>$/);
 });
+
+test('StatusBarTelemetryHud renders keyboard-accessible grid toggle and keeps closed popovers out of initial tree', () => {
+  ensureLocalStorageMock();
+  const state = makeCitizenState({ showWarpGrid: true });
+  const html = renderToStaticMarkup(
+    React.createElement(StatusBarTelemetryHud, {
+      citizenState: state,
+      setCitizenState: noop as any,
+      shieldIntegrity: 96,
+      integrityTrend: 'STABLE',
+      broadcastStartedAt: Date.now() - 10_000,
+      setBroadcastStartedAt: noop as any,
+      isIndicatorHovered: false,
+      setIsIndicatorHovered: noop as any,
+      showShieldContextMenu: false,
+      setShowShieldContextMenu: noop as any,
+      showRadarSweep: false,
+      setShowRadarSweep: noop as any,
+      statusbarRippleCount: 1,
+      setStatusbarRippleCount: noop as any,
+      isDeflecting: false,
+      alertsMuted: false,
+      setAlertsMuted: noop as any,
+      autoHideInactive: false,
+      setAutoHideInactive: noop as any,
+      rfObstructionType: 'los',
+      customObstructionDb: 0,
+      linkBudget: computeRfLinkBudget({ isBroadcasting: true, rangeMeters: 15, customObstructionDb: 0 }),
+      onSelectObstructionPreset: noop,
+      onCustomObstructionChange: noop,
+      addLog: noop,
+      triggerAlert: noop,
+      onOpenSettings: noop,
+    })
+  );
+
+  assert.match(html, /id="statusbar-warp-grid-toggle"/);
+  assert.match(html, /role="button"/);
+  assert.match(html, /tabIndex="0"|tabindex="0"/);
+  assert.match(html, /aria-label="Broadcast Active"/);
+  assert.match(html, /BlurBubble 5G/);
+  assert.match(html, /WARP ON/);
+  assert.doesNotMatch(html, /Quick Controls/);
+});
+
+test('VenueComplianceStudio and extracted W3C Consent & Pilot RFQ panels render cleanly', () => {
+  const state = makeCitizenState();
+  const coverage = calculateVenueCoverage({
+    floorAreaSqm: 240,
+    entryPoints: 2,
+    rangeMeters: 15,
+    licenseTrack: 'gpl_community',
+  });
+
+  const studioHtml = renderToStaticMarkup(
+    React.createElement(VenueComplianceStudio, {
+      citizenState: state,
+      onUpdateCitizenState: noop as any,
+      onAddLog: noop,
+    })
+  );
+  assert.match(studioHtml, /Safe-Zone &amp; Commercial Launch Studio/);
+  assert.match(studioHtml, /Doorway Safe-Zone Placard/);
+  assert.match(studioHtml, /Step 6 — Commercial Anchor Pilot/);
+
+  const vcHtml = renderToStaticMarkup(
+    React.createElement(VenueW3CConsentPanel, {
+      signerShortId: 'LOCAL-ECDSA',
+      venueName: 'Community Arts Hall',
+      defaultVenueName: 'Community Arts Hall',
+      rangeMeters: 15,
+      onBanner: noop,
+      onDownloadFile: noop,
+    })
+  );
+  assert.match(vcHtml, /W3C-DID-CONSENT-VC/);
+
+  const rfqHtml = renderToStaticMarkup(
+    React.createElement(VenuePilotRfqPanel, {
+      venueName: 'Community Arts Hall',
+      sectorId: 'public_family',
+      contactEmail: 'privacy@example.org',
+      onChangeContactEmail: noop,
+      floorAreaSqm: 240,
+      entryPoints: 2,
+      rangeMeters: 15,
+      privacyLevel: 'strict_blur',
+      licenseTrack: 'gpl_community',
+      coverage,
+      signerShortId: 'LOCAL-ECDSA',
+      signedEnvelope: null,
+      onBanner: noop,
+      onDownloadFile: noop,
+    })
+  );
+  assert.match(rfqHtml, /Request Hardware Pilot &amp; Quote/);
+});
+
+test('Global stylesheet stays zero-CDN and includes focus-visible and prefers-reduced-motion rules', () => {
+  const css = fs.readFileSync(path.join(process.cwd(), 'src', 'index.css'), 'utf8');
+  assert.doesNotMatch(css, /@import\s+url\(['"]?https?:\/\//i);
+  assert.doesNotMatch(css, /fonts\.googleapis\.com/i);
+  assert.match(css, /:focus-visible/);
+  assert.match(css, /prefers-reduced-motion:\s*reduce/);
+});
+
+test('ErrorBoundary detects stale chunk errors and modals expose accessible dialog roles', () => {
+  assert.equal(isChunkLoadError(new Error('Failed to fetch dynamically imported module: /assets/Foo.js')), true);
+  assert.equal(isChunkLoadError(new Error('Loading chunk 42 failed.')), true);
+  assert.equal(isChunkLoadError(new Error('Regular runtime bug')), false);
+  assert.equal(isChunkLoadError(null), false);
+
+  const state = makeCitizenState();
+  const legalHtml = renderToStaticMarkup(
+    React.createElement(PublicLegalModal, {
+      isOpen: true,
+      initialTab: 'privacy',
+      onClose: noop,
+    })
+  );
+  assert.match(legalHtml, /role="dialog"/);
+  assert.match(legalHtml, /aria-modal="true"/);
+
+  const launchHtml = renderToStaticMarkup(
+    React.createElement(AppStoreLaunchModal, {
+      isOpen: true,
+      onClose: noop,
+      citizenState: state,
+    })
+  );
+  assert.match(launchHtml, /role="dialog"/);
+  assert.match(launchHtml, /aria-modal="true"/);
+});
+
+test('persistenceAdapter safely reads, writes, clears, and falls back on malformed JSON', async () => {
+  ensureLocalStorageMock();
+  const key = 'blurbubble_test_adapter';
+  assert.equal(writeLocalJson(key, { mode: 'strict_blur', range: 18 }).ok, true);
+  assert.deepEqual(readLocalJson(key, { mode: 'none', range: 0 }), { mode: 'strict_blur', range: 18 });
+
+  const adapter = createLocalStorageAdapter<{ mode: string; range: number }>(key);
+  assert.equal(adapter.kind, 'local');
+  assert.deepEqual(await adapter.load(), { mode: 'strict_blur', range: 18 });
+  await adapter.save({ mode: 'pixelate', range: 25 });
+  assert.deepEqual(await adapter.load(), { mode: 'pixelate', range: 25 });
+  await adapter.clear();
+  assert.equal(await adapter.load(), null);
+
+  localStorage.setItem(key, '{bad json');
+  assert.deepEqual(readLocalJson(key, { fallback: true }), { fallback: true });
+});
+

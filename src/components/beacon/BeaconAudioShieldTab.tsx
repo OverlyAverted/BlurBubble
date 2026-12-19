@@ -1,6 +1,6 @@
-import React, { useState } from 'react';
+import { Volume2,Zap } from 'lucide-react';
 import { motion } from 'motion/react';
-import { Mic, Volume2, Zap } from 'lucide-react';
+import React,{ useState } from 'react';
 import { CitizenState } from '../../types';
 
 interface BeaconAudioShieldTabProps {

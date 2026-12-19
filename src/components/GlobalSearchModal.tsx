@@ -1,29 +1,13 @@
-import React, { useState, useEffect, useRef } from 'react';
-import { motion, AnimatePresence } from 'motion/react';
 import {
-  Search,
-  X,
-  Shield,
-  Eye,
-  FileCode,
-  Activity,
-  Radio,
-  Sliders,
-  Volume2,
-  VolumeX,
-  Globe,
-  Award,
-  Zap,
-  Settings,
-  Calculator,
-  HelpCircle,
-  Battery,
-  Map,
-  Compass,
-  ArrowRight,
-  Sparkles,
-  Layers
+ArrowRight,
+Compass,
+Search,
+Sparkles,
+X
 } from 'lucide-react';
+import { AnimatePresence,motion } from 'motion/react';
+import React,{ useEffect,useRef,useState } from 'react';
+import { useModalBehavior } from '../hooks/useModalBehavior';
 
 export interface SearchItem {
   id: string;
@@ -51,6 +35,7 @@ export const GlobalSearchModal: React.FC<GlobalSearchModalProps> = ({
   const [selectedIndex, setSelectedIndex] = useState(0);
   const [activeCategory, setActiveCategory] = useState<string>('All');
   const inputRef = useRef<HTMLInputElement>(null);
+  useModalBehavior(isOpen, onClose);
 
   useEffect(() => {
     if (isOpen) {
@@ -108,6 +93,9 @@ export const GlobalSearchModal: React.FC<GlobalSearchModalProps> = ({
         <div className="fixed inset-0" onClick={onClose} />
 
         <motion.div
+          role="dialog"
+          aria-modal="true"
+          aria-label="Global Search"
           initial={{ opacity: 0, scale: 0.95, y: -20 }}
           animate={{ opacity: 1, scale: 1, y: 0 }}
           exit={{ opacity: 0, scale: 0.95, y: -20 }}

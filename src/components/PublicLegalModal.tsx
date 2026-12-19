@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import { X, ShieldCheck, Lock, FileText, ExternalLink, Download } from 'lucide-react';
+import { useModalBehavior } from '../hooks/useModalBehavior';
 
 interface PublicLegalModalProps {
   isOpen: boolean;
@@ -14,6 +15,8 @@ export default function PublicLegalModal({
   onClose,
 }: PublicLegalModalProps) {
   const [tab, setTab] = useState<'privacy' | 'terms'>(initialTab);
+
+  useModalBehavior(isOpen, onClose);
 
   React.useEffect(() => {
     setTab(initialTab);
@@ -33,11 +36,18 @@ export default function PublicLegalModal({
   return (
     <AnimatePresence>
       {isOpen && (
-        <div className="fixed inset-0 z-[110] flex items-center justify-center p-4 bg-slate-950/85 backdrop-blur-md">
+        <div
+          className="fixed inset-0 z-[110] flex items-center justify-center p-4 bg-slate-950/85 backdrop-blur-md"
+          onClick={onClose}
+        >
           <motion.div
+            role="dialog"
+            aria-modal="true"
+            aria-label="Public Privacy Policy and Terms"
             initial={{ opacity: 0, scale: 0.96, y: 12 }}
             animate={{ opacity: 1, scale: 1, y: 0 }}
             exit={{ opacity: 0, scale: 0.96, y: 12 }}
+            onClick={(e) => e.stopPropagation()}
             className="w-full max-w-2xl bg-slate-900 border border-slate-800 rounded-3xl shadow-2xl overflow-hidden flex flex-col max-h-[88vh]"
           >
             <div className="p-5 bg-slate-950/70 border-b border-slate-800 flex items-center justify-between gap-4">

@@ -1,17 +1,17 @@
-import React, { useState } from 'react';
 import {
-  Code,
-  Smartphone,
-  Cpu,
-  FileText,
-  Radio,
-  Bluetooth,
-  Activity,
-  Layers,
-  Shield,
-  Video,
-  Sliders,
+Activity,
+Bluetooth,
+Code,
+Cpu,
+FileText,
+Layers,
+Radio,
+Shield,
+Sliders,
+Smartphone,
+Video,
 } from 'lucide-react';
+import { useState } from 'react';
 
 export function DeveloperCodeTab() {
   const [codeSubTab, setCodeSubTab] = useState<'mobile' | 'firmware' | 'standards' | 'compliance_sdk'>('mobile');

@@ -3,6 +3,7 @@ import { motion, AnimatePresence } from 'motion/react';
 import { Moon, Sun, Lock, RefreshCw, Award, Activity } from 'lucide-react';
 import { CitizenState } from '../../types';
 import { isRealWebAuthnCredential } from '../../lib/appLockCrypto';
+import { useI18n } from '../../lib/i18n';
 
 export interface ControlAndMetricsBarsProps {
   activeView: 'citizen' | 'glasses' | 'tech' | 'audit';
@@ -45,6 +46,7 @@ export const ControlAndMetricsBars: React.FC<ControlAndMetricsBarsProps> = ({
   onFactoryReset,
   triggerAlert,
 }) => {
+  const { t } = useI18n();
   if (activeView !== 'citizen') return null;
 
   return (
@@ -146,7 +148,7 @@ export const ControlAndMetricsBars: React.FC<ControlAndMetricsBarsProps> = ({
                     }`}
                   >
                     <Lock className="w-3 h-3" />
-                    <span>Lock Dashboard</span>
+                    <span>{t('dash.lock')}</span>
                   </button>
 
                   <button
@@ -342,8 +344,8 @@ export const ControlAndMetricsBars: React.FC<ControlAndMetricsBarsProps> = ({
                           <p className="text-[10px] text-slate-400 leading-relaxed">
                             Cipher Suite: <strong className="text-slate-200">ECDSA P-256 (+15)</strong>
                             <br />
-                            Ephemeral Rotation: <strong className={citizenState.autoKeyRotationInterval > 0 ? 'text-emerald-400' : 'text-slate-500'}>
-                              {citizenState.autoKeyRotationInterval > 0 ? `Every ${citizenState.autoKeyRotationInterval}m (+5)` : 'OFF (0)'}
+                            Ephemeral Rotation: <strong className={(citizenState.autoKeyRotationInterval ?? 0) > 0 ? 'text-emerald-400' : 'text-slate-500'}>
+                              {(citizenState.autoKeyRotationInterval ?? 0) > 0 ? `Every ${citizenState.autoKeyRotationInterval}m (+5)` : 'OFF (0)'}
                             </strong>
                             <br />
                             Vault Handshake: <strong className="text-slate-200">{cryptoVerified ? 'VERIFIED (+5)' : 'ACTIVE (+5)'}</strong>

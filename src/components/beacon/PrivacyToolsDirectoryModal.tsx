@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import { Cpu, FlaskConical, LayoutGrid, Search, ShieldCheck, X } from 'lucide-react';
 import type { PrivacyModuleEntry } from '../../data/privacyBeaconMocks';
+import { useModalBehavior } from '../../hooks/useModalBehavior';
 
 interface PrivacyToolsDirectoryModalProps {
   isOpen: boolean;
@@ -21,6 +22,7 @@ export const PrivacyToolsDirectoryModal: React.FC<PrivacyToolsDirectoryModalProp
   const [menuSearchQuery, setMenuSearchQuery] = useState('');
   const [menuActiveCategory, setMenuActiveCategory] = useState<'all' | 'defense' | 'acoustic' | 'rules' | 'hardware'>('all');
   const [menuTierFilter, setMenuTierFilter] = useState<'all' | 'real' | 'simulator'>('all');
+  useModalBehavior(isOpen, onClose);
 
   const realCount = modules.filter((m) => m.tier === 'real').length;
   const simulatorCount = modules.filter((m) => m.tier === 'simulator').length;
@@ -49,6 +51,9 @@ export const PrivacyToolsDirectoryModal: React.FC<PrivacyToolsDirectoryModalProp
           onClick={onClose}
         >
           <motion.div
+            role="dialog"
+            aria-modal="true"
+            aria-label="Privacy Tools Directory"
             initial={{ scale: 0.95, opacity: 0, y: 15 }}
             animate={{ scale: 1, opacity: 1, y: 0 }}
             exit={{ scale: 0.95, opacity: 0, y: 15 }}

@@ -1,19 +1,17 @@
-import React, { useState, useEffect, useRef, useCallback } from 'react';
-import { motion, AnimatePresence } from 'motion/react';
-import { 
-  Mic, 
-  MicOff, 
-  ShieldAlert, 
-  VolumeX, 
-  Sparkles, 
-  AlertCircle, 
-  CheckCircle2, 
-  Activity, 
-  Radio, 
-  Terminal, 
-  X,
-  Play
+import {
+AlertCircle,
+CheckCircle2,
+Mic,
+MicOff,
+Play,
+Radio,
+ShieldAlert,
+Terminal,
+VolumeX,
+X
 } from 'lucide-react';
+import { AnimatePresence,motion } from 'motion/react';
+import React,{ useCallback,useEffect,useRef,useState } from 'react';
 import { DetectionLog } from '../types';
 
 export interface VoiceCommandControllerProps {
@@ -52,7 +50,6 @@ export const VoiceCommandController: React.FC<VoiceCommandControllerProps> = ({
     action: 'emergency' | 'silence';
     timestamp: string;
   } | null>(null);
-  const [speechSupported, setSpeechSupported] = useState(true);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [commandHistory, setCommandHistory] = useState<CommandLogEntry[]>([]);
   const [simulatedInput, setSimulatedInput] = useState('');
@@ -61,13 +58,6 @@ export const VoiceCommandController: React.FC<VoiceCommandControllerProps> = ({
   const recognitionRef = useRef<any>(null);
   const isListeningRef = useRef(false);
   const lastExecutedTimeRef = useRef<number>(0);
-
-  // Check browser support for Web Speech API
-  useEffect(() => {
-    const hasSpeech = typeof window !== 'undefined' && 
-      ('SpeechRecognition' in window || 'webkitSpeechRecognition' in window);
-    setSpeechSupported(!!hasSpeech);
-  }, []);
 
   // Update isListeningRef when state changes
   useEffect(() => {
@@ -184,7 +174,6 @@ export const VoiceCommandController: React.FC<VoiceCommandControllerProps> = ({
     const SpeechRecognitionConstructor = (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
 
     if (!SpeechRecognitionConstructor) {
-      setSpeechSupported(false);
       setErrorMessage('Web Speech API is not supported in this browser. Please use Chrome, Edge, or Safari.');
       return;
     }

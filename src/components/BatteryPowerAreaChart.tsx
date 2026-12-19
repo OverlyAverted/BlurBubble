@@ -1,16 +1,16 @@
-import React, { useState, useMemo } from 'react';
-import { 
-  ResponsiveContainer, 
-  AreaChart, 
-  Area, 
-  XAxis, 
-  YAxis, 
-  CartesianGrid, 
-  Tooltip,
-  Legend
+import { Activity,BatteryCharging,Clock,Cpu,Zap } from 'lucide-react';
+import React,{ useMemo,useState } from 'react';
+import {
+Area,
+AreaChart,
+CartesianGrid,
+Legend,
+ResponsiveContainer,
+Tooltip,
+XAxis,
+YAxis
 } from 'recharts';
-import { Zap, Activity, Clock, Battery, BatteryCharging, ShieldAlert, Cpu } from 'lucide-react';
-import { CitizenState, RegisteredEntity } from '../types';
+import { CitizenState,RegisteredEntity } from '../types';
 
 interface BatteryPowerAreaChartProps {
   state: CitizenState;
