@@ -577,6 +577,9 @@ export function OemComplianceTab({ cryptoState }: OemComplianceTabProps) {
               <p className="text-sm text-slate-400 mt-1 font-sans leading-relaxed">
                 Rather than relying on post-processing, compliant hardware (Apple/Google lenses, GoPro firmware) intercepts raw pixel arrays directly within the camera pipeline (ISP). Before data is saved to flash, a low-latency detector verifies nearby BLE opt-out signatures and pixelates YUV frames.
               </p>
+              <p className="text-xs font-mono text-emerald-300 mt-2.5">
+                Live Browser Reference: BlazeFace (WebGL2 → XNNPACK WASM CPU) · Native FaceDetector · Offline Cluster · Zero-CDN SHA-256 Cache · ECDSA P-256 Benchmark Receipts
+              </p>
             </div>
           </div>
 

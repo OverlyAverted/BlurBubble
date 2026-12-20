@@ -10,12 +10,42 @@
   --color-slate-850: #1e293b;
 }
 
+:root {
+  color-scheme: light;
+  --bb-canvas: #fafafa;
+  --bb-surface: #ffffff;
+  --bb-surface-muted: #f4f4f5;
+  --bb-border: #e4e4e7;
+  --bb-text: #09090b;
+  --bb-text-muted: #52525b;
+  --bb-accent: #059669;
+  --bb-accent-soft: #ecfdf5;
+}
+
+.dark {
+  color-scheme: dark;
+  --bb-canvas: #020617;
+  --bb-surface: #0f172a;
+  --bb-surface-muted: #1e293b;
+  --bb-border: #1e293b;
+  --bb-text: #f8fafc;
+  --bb-text-muted: #94a3b8;
+  --bb-accent: #10b981;
+  --bb-accent-soft: rgba(16, 185, 129, 0.12);
+}
+
 /* Base resets & scrollbars for a premium minimalist experience */
 html {
   font-family: var(--font-sans);
+  background-color: var(--bb-canvas);
+  color: var(--bb-text);
   scroll-behavior: smooth;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
+}
+
+h1, h2 {
+  text-wrap: balance;
 }
 
 html,
@@ -280,6 +310,17 @@ summary:focus-visible,
 }
 .theme-visibility .bg-emerald-500 {
   background-color: #059669 !important;
+  color: #ffffff !important;
+}
+.theme-visibility .bg-emerald-500.text-slate-950,
+.theme-visibility .bg-emerald-400.text-slate-950,
+.theme-visibility .bg-emerald-600 {
+  background-color: #047857 !important;
+  color: #ffffff !important;
+}
+.theme-visibility .bg-emerald-600 .text-white,
+.theme-visibility .bg-emerald-500 .text-white,
+.theme-visibility .bg-slate-950 .text-white.keep-light {
   color: #ffffff !important;
 }
 .theme-visibility .text-emerald-500 {

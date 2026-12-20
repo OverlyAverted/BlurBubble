@@ -1,40 +1,116 @@
 import {
-Camera,
-CheckCircle2,
-Download,
-ImagePlus,
-Plus,
-RefreshCw,
-Share2,
-ShieldCheck,
-Sparkles,
-Square,
-Trash2,
-Upload,
-Video,
-X
+  Camera,
+  CheckCircle2,
+  Download,
+  ImagePlus,
+  Plus,
+  RefreshCw,
+  Share2,
+  ShieldCheck,
+  Sparkles,
+  Square,
+  Trash2,
+  Upload,
+  Video,
+  X,
 } from 'lucide-react';
-import React,{ useEffect,useRef,useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
+import type { FaceDetector as MediaPipeFaceDetector } from '@mediapipe/tasks-vision';
 import {
-createTrackerInternalState,
-LiveTrackMode,
-TrackedCameraZone,
-trackLiveVideoSubjects,
+  createTrackerInternalState,
+  LiveTrackMode,
+  TrackedCameraZone,
+  trackLiveVideoSubjects,
 } from '../../lib/liveVisionTracker';
 import {
-drawRedactedCompositeFrame,
-exportRedactedPngSnapshot,
-pickSupportedVideoMimeType,
-RedactionZone,
-renderMultiZoneRedactedImage,
+  clearVisionModelCache,
+  detectFacesWithTelemetry,
+  detectVisionEngineCapability,
+  disposeMediaPipeDetectors,
+  downloadAndCacheVisionModelPack,
+  getMediaPipeFaceDetector,
+  inspectVisionCacheStatus,
+  notifyVisionWebGlContextLost,
+  resolveVisionTierLabel,
+  type VisionCapabilityStatus,
+  type VisionEngineKind,
+  type VisionModelDownloadProgress,
+  type VisionTierPreference,
+} from '../../lib/offlineVisionEngine';
+import {
+  drawRedactedCompositeFrame,
+  exportRedactedPngSnapshot,
+  pickSupportedVideoMimeType,
+  RedactionZone,
+  renderMultiZoneRedactedImage,
 } from '../../lib/redactedMediaExport';
-import type { CitizenState,DetectionLog,PrivacyLevel } from '../../types';
+import {
+  buildRfc9402CompactFrame,
+  bytesToHexSpaced,
+  decodeRfc9402HexFrame,
+} from '../../lib/rfc9402WireProtocol';
+import { signVisionBenchmarkReceipt } from '../../lib/visionBenchmarkReceipt';
+import {
+  IspTelemetryProfiler,
+  type IspTelemetrySnapshot,
+  type TargetFpsBudget,
+} from '../../lib/visionTelemetryProfiler';
+import type { CitizenState, DetectionLog, PrivacyLevel } from '../../types';
+import { OpticalTelemetryRail, type Rfc9402PolicyPreset } from './OpticalTelemetryRail';
 
 interface PhotoPrivacyRedactorProps {
   citizenState: CitizenState;
   onChange?: (state: CitizenState | ((prev: CitizenState) => CitizenState)) => void;
   addLog: (log: Omit<DetectionLog, 'id' | 'timestamp'>) => void;
   onOpenAdvancedHud?: () => void;
+}
+
+const VISION_PREFS_STORAGE_KEY = 'blurbubble_vision_prefs_v1';
+
+interface StoredVisionPrefs {
+  tierPreference: VisionTierPreference;
+  targetFps: TargetFpsBudget;
+  minConfidence: number;
+  paddingMarginPct: number;
+  showGuides: boolean;
+}
+
+const DEFAULT_VISION_PREFS: StoredVisionPrefs = {
+  tierPreference: 'auto',
+  targetFps: 30,
+  minConfidence: 0.45,
+  paddingMarginPct: 25,
+  showGuides: true,
+};
+
+function readVisionPrefs(): StoredVisionPrefs {
+  if (typeof window === 'undefined') return DEFAULT_VISION_PREFS;
+  try {
+    const raw = window.localStorage.getItem(VISION_PREFS_STORAGE_KEY);
+    if (!raw) return DEFAULT_VISION_PREFS;
+    const parsed = JSON.parse(raw) as Partial<StoredVisionPrefs>;
+    return {
+      tierPreference:
+        parsed.tierPreference === 'auto' ||
+        parsed.tierPreference === 'mediapipe_blazeface' ||
+        parsed.tierPreference === 'native_face_detector' ||
+        parsed.tierPreference === 'offline_multi_cluster'
+          ? parsed.tierPreference
+          : 'auto',
+      targetFps: parsed.targetFps === 60 ? 60 : 30,
+      minConfidence:
+        typeof parsed.minConfidence === 'number' && parsed.minConfidence >= 0.2 && parsed.minConfidence <= 0.9
+          ? parsed.minConfidence
+          : 0.45,
+      paddingMarginPct:
+        typeof parsed.paddingMarginPct === 'number' && parsed.paddingMarginPct >= 0 && parsed.paddingMarginPct <= 60
+          ? parsed.paddingMarginPct
+          : 25,
+      showGuides: typeof parsed.showGuides === 'boolean' ? parsed.showGuides : true,
+    };
+  } catch {
+    return DEFAULT_VISION_PREFS;
+  }
 }
 
 const MASK_OPTIONS: { id: PrivacyLevel; label: string }[] = [
@@ -129,6 +205,34 @@ export const PhotoPrivacyRedactor: React.FC<PhotoPrivacyRedactorProps> = ({
   const [recordSeconds, setRecordSeconds] = useState(0);
   const [exportStatus, setExportStatus] = useState<string | null>(null);
 
+  // Unified 3-tier vision & ISP telemetry state
+  const [visionPrefs, setVisionPrefs] = useState<StoredVisionPrefs>(() => readVisionPrefs());
+  const [cacheStatus, setCacheStatus] = useState<VisionCapabilityStatus>(() => ({
+    ...detectVisionEngineCapability(),
+    offlineModelPackCached: false,
+    cachedPackBytes: 0,
+    verifiedAssetCount: 0,
+  }));
+  const [activeEngine, setActiveEngine] = useState<VisionEngineKind>(() =>
+    detectVisionEngineCapability().preferredEngine
+  );
+  const [downloadProgress, setDownloadProgress] = useState<VisionModelDownloadProgress | null>(null);
+  const [downloadError, setDownloadError] = useState<string | null>(null);
+  const [fallbackNotice, setFallbackNotice] = useState<string | null>(null);
+  const [activePolicyHex, setActivePolicyHex] = useState<string | null>(null);
+  const [activePolicySummary, setActivePolicySummary] = useState<string | null>(null);
+  const [signingReceipt, setSigningReceipt] = useState(false);
+  const [receiptStatus, setReceiptStatus] = useState<{ fingerprint: string; filename: string } | null>(null);
+
+  const profilerRef = useRef<IspTelemetryProfiler>(new IspTelemetryProfiler(60));
+  const [telemetry, setTelemetry] = useState<IspTelemetrySnapshot>(() =>
+    profilerRef.current.getSnapshot(visionPrefs.targetFps)
+  );
+  const downloadAbortRef = useRef<AbortController | null>(null);
+  const isSyntheticPhotoRef = useRef<boolean>(false);
+  const lastDetectBoxesRef = useRef<Array<{ x: number; y: number; w: number; h: number; conf: number }>>([]);
+  const lastDetectMsRef = useRef<number>(0);
+
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const loadedImageRef = useRef<HTMLImageElement | null>(null);
   const previewCanvasRef = useRef<HTMLCanvasElement | null>(null);
@@ -162,46 +266,132 @@ export const PhotoPrivacyRedactor: React.FC<PhotoPrivacyRedactorProps> = ({
     return pixelBufferRef.current;
   };
 
-  // Cleanup camera & URLs on unmount
+  const syncTelemetry = useCallback((fps: TargetFpsBudget = visionPrefs.targetFps) => {
+    setTelemetry(profilerRef.current.getSnapshot(fps));
+  }, [visionPrefs.targetFps]);
+
+  const updateVisionPrefs = useCallback((patch: Partial<StoredVisionPrefs>) => {
+    setVisionPrefs((prev) => {
+      const next = { ...prev, ...patch };
+      try {
+        window.localStorage.setItem(VISION_PREFS_STORAGE_KEY, JSON.stringify(next));
+      } catch {
+        // Ignore storage write errors in restricted browsing modes
+      }
+      return next;
+    });
+  }, []);
+
+  // Inspect cached self-hosted model pack on mount and clean up on unmount
   useEffect(() => {
+    let mounted = true;
+    void inspectVisionCacheStatus().then((status) => {
+      if (!mounted) return;
+      setCacheStatus(status);
+      setActiveEngine(status.preferredEngine);
+    });
+
+    const handleContextLost = () => {
+      notifyVisionWebGlContextLost();
+      setFallbackNotice('WebGL2 context lost — switched cleanly to XNNPACK WASM CPU.');
+    };
+    window.addEventListener('webglcontextlost', handleContextLost, true);
+
     return () => {
+      mounted = false;
+      downloadAbortRef.current?.abort();
+      window.removeEventListener('webglcontextlost', handleContextLost, true);
       stopLiveCamera();
+      disposeMediaPipeDetectors();
     };
   }, []);
 
-  // Re-render photo canvas whenever image, zones, strength, or selected zone changes
+  // Re-render photo canvas whenever image, zones, strength, guides, or selected zone changes
   useEffect(() => {
     if (sourceMode !== 'photo' || !loadedImageRef.current || !previewCanvasRef.current) return;
+    const t0 = performance.now();
     renderMultiZoneRedactedImage(previewCanvasRef.current, getPixelBuffer(), {
       image: loadedImageRef.current,
       zones,
       defaultMode: maskMode,
       blurStrength,
-      showZoneOutlines: true,
+      showZoneOutlines: visionPrefs.showGuides,
       selectedZoneId,
       includeStamp,
     });
-  }, [sourceMode, photoUrl, zones, maskMode, blurStrength, selectedZoneId, includeStamp]);
+    const composeMs = Math.max(0.1, performance.now() - t0);
+    if (lastDetectMsRef.current > 0) {
+      profilerRef.current.record({
+        detectMs: lastDetectMsRef.current,
+        composeMs,
+        faceCount: zones.length,
+      });
+      syncTelemetry();
+    }
+  }, [
+    sourceMode,
+    photoUrl,
+    zones,
+    maskMode,
+    blurStrength,
+    selectedZoneId,
+    includeStamp,
+    visionPrefs.showGuides,
+    syncTelemetry,
+  ]);
 
-  // Real-time multi-layer Face + Full Body tracker (FaceDetector API + Chrominance/Motion cluster fallback)
+  // Real-time 3-tier Face + Full Body tracker (BlazeFace -> Native FaceDetector -> Cluster Motion)
   useEffect(() => {
     if (sourceMode !== 'camera' || !cameraActive || trackMode === 'manual') return;
     let cancelled = false;
     let rafId = 0;
     let lastTick = 0;
+    let lastUiTelemetrySync = 0;
     let busy = false;
+    let mpDetector: MediaPipeFaceDetector | null = null;
+    let mpDelegate: 'webgl2_gpu' | 'wasm_cpu' | undefined;
 
     const FaceDetectorCtor = window.FaceDetector;
-    const detector = FaceDetectorCtor ? new FaceDetectorCtor({ fastMode: true, maxDetectedFaces: 4 }) : null;
+    const nativeDetector =
+      FaceDetectorCtor && visionPrefs.tierPreference !== 'offline_multi_cluster'
+        ? new FaceDetectorCtor({ fastMode: true, maxDetectedFaces: 6 })
+        : null;
+
     if (!trackSampleCanvasRef.current) {
       trackSampleCanvasRef.current = document.createElement('canvas');
     }
     const sampleCanvas = trackSampleCanvasRef.current;
 
+    const initVideoDetector = async () => {
+      if (
+        cacheStatus.offlineModelPackCached &&
+        (visionPrefs.tierPreference === 'auto' || visionPrefs.tierPreference === 'mediapipe_blazeface')
+      ) {
+        try {
+          const res = await getMediaPipeFaceDetector('VIDEO', visionPrefs.minConfidence);
+          if (!cancelled) {
+            mpDetector = res.detector;
+            mpDelegate = res.delegate;
+            setActiveEngine('mediapipe_blazeface');
+            profilerRef.current.setDelegate(res.delegate);
+            if (res.fallbackReason) {
+              setFallbackNotice(res.fallbackReason);
+            }
+          }
+        } catch {
+          if (!cancelled) {
+            setFallbackNotice('BlazeFace video init failed — stepped down to fallback tracker.');
+          }
+        }
+      }
+    };
+
+    void initVideoDetector();
+
     const tick = (now: number) => {
       if (cancelled) return;
       rafId = requestAnimationFrame(tick);
-      if (busy || now - lastTick < 40) return; // ~25 fps smooth tracking without CPU overload
+      if (busy || now - lastTick < 32) return;
       lastTick = now;
 
       const video = videoRef.current;
@@ -210,16 +400,50 @@ export const PhotoPrivacyRedactor: React.FC<PhotoPrivacyRedactorProps> = ({
       busy = true;
       const stageRect = camStageRef.current?.getBoundingClientRect();
       const viewportAspect = stageRect && stageRect.height > 0 ? stageRect.width / stageRect.height : 16 / 9;
+      const tStart = performance.now();
 
       void trackLiveVideoSubjects(video, sampleCanvas, trackerStateRef.current, {
         mode: trackMode === 'body' ? 'body' : 'face',
         isMirrored: facingMode === 'user',
         viewportAspect,
-        faceDetector: detector,
+        faceDetector:
+          visionPrefs.tierPreference === 'offline_multi_cluster' ? null : nativeDetector,
+        mediapipeDetector: mpDetector,
+        mediapipeDelegate: mpDelegate,
+        paddingMarginPct: visionPrefs.paddingMarginPct,
       })
         .then((zonesOut) => {
-          if (!cancelled && zonesOut.length > 0) {
-            setTrackedZones(zonesOut);
+          if (cancelled || zonesOut.length === 0) return;
+          const detectMs = Math.max(0.1, performance.now() - tStart);
+          const primaryZone = zonesOut[0];
+          const zoneEngine: VisionEngineKind =
+            primaryZone.engine ??
+            (primaryZone.source === 'mediapipe'
+              ? 'mediapipe_blazeface'
+              : primaryZone.source === 'face_api'
+                ? 'native_face_detector'
+                : 'offline_multi_cluster');
+          const zoneDelegate =
+            primaryZone.delegate ??
+            (zoneEngine === 'mediapipe_blazeface'
+              ? mpDelegate ?? 'wasm_cpu'
+              : zoneEngine === 'native_face_detector'
+                ? 'native_api'
+                : 'ts_heuristic');
+
+          setActiveEngine(zoneEngine);
+          profilerRef.current.setDelegate(zoneDelegate);
+          // Account for lightweight DOM/composite pass
+          profilerRef.current.record({
+            detectMs,
+            composeMs: 1.4,
+            faceCount: zonesOut.length,
+          });
+          setTrackedZones(zonesOut);
+
+          if (now - lastUiTelemetrySync >= 240) {
+            lastUiTelemetrySync = now;
+            setTelemetry(profilerRef.current.getSnapshot(visionPrefs.targetFps));
           }
         })
         .finally(() => {
@@ -232,7 +456,17 @@ export const PhotoPrivacyRedactor: React.FC<PhotoPrivacyRedactorProps> = ({
       cancelled = true;
       cancelAnimationFrame(rafId);
     };
-  }, [sourceMode, cameraActive, facingMode, trackMode]);
+  }, [
+    sourceMode,
+    cameraActive,
+    facingMode,
+    trackMode,
+    cacheStatus.offlineModelPackCached,
+    visionPrefs.tierPreference,
+    visionPrefs.minConfidence,
+    visionPrefs.paddingMarginPct,
+    visionPrefs.targetFps,
+  ]);
 
   const stopLiveCamera = () => {
     if (mediaRecorderRef.current && mediaRecorderRef.current.state !== 'inactive') {
@@ -282,35 +516,64 @@ export const PhotoPrivacyRedactor: React.FC<PhotoPrivacyRedactorProps> = ({
     }
   };
 
-  const detectFacesInImage = async (img: HTMLImageElement) => {
+  const detectFacesInImage = async (
+    img: HTMLImageElement,
+    overrides?: { minConfidence?: number; paddingMarginPct?: number; preference?: VisionTierPreference }
+  ) => {
     setDetectingFaces(true);
     setDetectNote(null);
+    setFallbackNotice(null);
     const w = img.naturalWidth || img.width || 800;
     const h = img.naturalHeight || img.height || 600;
+    const minConfidence = overrides?.minConfidence ?? visionPrefs.minConfidence;
+    const padScale = 1 + (overrides?.paddingMarginPct ?? visionPrefs.paddingMarginPct) / 100;
+    const preference = overrides?.preference ?? visionPrefs.tierPreference;
     let foundZones: RedactionZone[] = [];
 
     try {
-      const { detectFacesOfflineCrossBrowser } = await import('../../lib/offlineVisionEngine');
-      const detected = await detectFacesOfflineCrossBrowser(img, 12);
-      if (detected.length > 0) {
-        foundZones = detected.map((box, idx: number) => ({
+      const result = await detectFacesWithTelemetry(img, {
+        maxFaces: 12,
+        minConfidence,
+        preference,
+      });
+      setActiveEngine(result.engine);
+      profilerRef.current.setDelegate(result.delegate);
+      lastDetectMsRef.current = result.detectMs;
+      if (result.fallbackReason) {
+        setFallbackNotice(result.fallbackReason);
+      }
+
+      if (result.boxes.length > 0) {
+        lastDetectBoxesRef.current = result.boxes.map((b) => ({
+          x: b.x,
+          y: b.y,
+          w: b.width,
+          h: b.height,
+          conf: b.confidence,
+        }));
+        foundZones = result.boxes.map((box, idx: number) => ({
           id: `face-${Date.now()}-${idx}`,
           xPercent: ((box.x + box.width / 2) / w) * 100,
           yPercent: ((box.y + box.height / 2) / h) * 100,
-          rxPercent: Math.max(5, ((box.width / 2) / w) * 100 * 1.25),
-          ryPercent: Math.max(6, ((box.height / 2) / h) * 100 * 1.3),
-          label: `Face ${idx + 1}`,
+          rxPercent: Math.max(5, ((box.width / 2) / w) * 100 * padScale),
+          ryPercent: Math.max(6, ((box.height / 2) / h) * 100 * padScale * 1.08),
+          label: `Face ${idx + 1} (${Math.round(box.confidence * 100)}%)`,
         }));
-        const engineLabel =
-          detected[0].engine === 'native_face_detector'
-            ? 'native FaceDetector'
-            : 'on-device offline multi-cluster detector';
+        const tierLabel = resolveVisionTierLabel(result.engine, result.delegate);
         setDetectNote(
-          `Auto-detected ${foundZones.length} face${foundZones.length > 1 ? 's' : ''} (${engineLabel}). Tap photo to add more.`
+          `Detected ${foundZones.length} face${foundZones.length > 1 ? 's' : ''} · ${tierLabel} · ${result.detectMs.toFixed(1)} ms`
         );
+      } else {
+        lastDetectBoxesRef.current = [];
+        profilerRef.current.record({
+          detectMs: result.detectMs,
+          composeMs: 0.4,
+          faceCount: 0,
+        });
+        syncTelemetry();
       }
     } catch {
-      // Fall back below
+      lastDetectBoxesRef.current = [];
     }
 
     if (foundZones.length === 0) {
@@ -332,8 +595,194 @@ export const PhotoPrivacyRedactor: React.FC<PhotoPrivacyRedactorProps> = ({
     setDetectingFaces(false);
   };
 
-  const loadPhotoFromUrl = (url: string, name: string) => {
+  const applyPaddingToPhotoZones = (nextPaddingPct: number) => {
+    const img = loadedImageRef.current;
+    if (!img || lastDetectBoxesRef.current.length === 0) return;
+    const w = img.naturalWidth || img.width || 800;
+    const h = img.naturalHeight || img.height || 600;
+    const padScale = 1 + nextPaddingPct / 100;
+    setZones((prev) =>
+      prev.map((z, idx) => {
+        const box = lastDetectBoxesRef.current[idx];
+        if (!box) return z;
+        return {
+          ...z,
+          rxPercent: Math.max(5, ((box.w / 2) / w) * 100 * padScale),
+          ryPercent: Math.max(6, ((box.h / 2) / h) * 100 * padScale * 1.08),
+        };
+      })
+    );
+  };
+
+  const handleDownloadModelPack = async () => {
+    downloadAbortRef.current?.abort();
+    const controller = new AbortController();
+    downloadAbortRef.current = controller;
+    setDownloadError(null);
+    setFallbackNotice(null);
+    setDownloadProgress({
+      phase: 'downloading',
+      loadedBytes: 0,
+      totalBytes: 14368905,
+      percent: 1,
+      currentFile: 'Connecting to local origin...',
+    });
+
+    try {
+      const nextStatus = await downloadAndCacheVisionModelPack((p) => {
+        setDownloadProgress(p);
+      }, controller.signal);
+      setCacheStatus(nextStatus);
+      setActiveEngine(nextStatus.preferredEngine);
+      setDownloadProgress(null);
+      addLog({
+        deviceModel: 'OFFLINE_AI_MODEL_PACK',
+        action: 'discovered',
+        shieldApplied: 'BLAZEFACE_CACHED',
+        distance: 0,
+        rotatedId: 'SHA256_OK',
+      });
+      if (loadedImageRef.current && sourceMode === 'photo') {
+        void detectFacesInImage(loadedImageRef.current, { preference: 'mediapipe_blazeface' });
+      }
+    } catch (err) {
+      setDownloadProgress(null);
+      if (err instanceof DOMException && err.name === 'AbortError') {
+        setDownloadError('Download cancelled.');
+        return;
+      }
+      setDownloadError(err instanceof Error ? err.message : 'Unable to cache offline AI model pack.');
+    }
+  };
+
+  const handlePurgeModelPack = async () => {
+    await clearVisionModelCache();
+    const nextStatus = await inspectVisionCacheStatus();
+    setCacheStatus(nextStatus);
+    setActiveEngine(nextStatus.preferredEngine);
+    setFallbackNotice(null);
+    setDownloadError(null);
+    addLog({
+      deviceModel: 'OFFLINE_AI_MODEL_PACK',
+      action: 'discovered',
+      shieldApplied: 'CACHE_PURGED',
+      distance: 0,
+      rotatedId: 'LOCAL_FALLBACK',
+    });
+    if (loadedImageRef.current && sourceMode === 'photo') {
+      void detectFacesInImage(loadedImageRef.current, { preference: 'auto' });
+    }
+  };
+
+  const handleTriggerRfc9402Policy = (presetId: Rfc9402PolicyPreset['id']) => {
+    const token = new Uint8Array([0x42, 0x4c, 0x55, 0x52, 0x94, 0x02, 0x02, 0x50]);
+    const presetConfig: Record<
+      Rfc9402PolicyPreset['id'],
+      { level: PrivacyLevel; emergency: boolean; childTag: boolean; nextPadding: number; summary: string }
+    > = {
+      strict_blur: {
+        level: 'strict_blur',
+        emergency: false,
+        childTag: false,
+        nextPadding: 25,
+        summary: 'Opcode 0x01 · Soft Blur · Margin +25%',
+      },
+      pixelate_lock: {
+        level: 'pixelate',
+        emergency: false,
+        childTag: false,
+        nextPadding: 25,
+        summary: 'Opcode 0x02 · Pixelate Lock · Margin +25%',
+      },
+      blackout: {
+        level: 'black_bar',
+        emergency: true,
+        childTag: false,
+        nextPadding: 35,
+        summary: 'Opcode 0x04 · Emergency Hard Bar · Margin +35%',
+      },
+      child_tag: {
+        level: 'strict_blur',
+        emergency: true,
+        childTag: true,
+        nextPadding: 40,
+        summary: 'Child Tag (Bit 1) · Soft Blur · Margin +40%',
+      },
+    };
+
+    const cfg = presetConfig[presetId];
+    const frame = buildRfc9402CompactFrame({
+      privacyLevel: cfg.level,
+      emergencyOverride: cfg.emergency,
+      childProtectionTag: cfg.childTag,
+      tokenBytes: token,
+    });
+    const hex = bytesToHexSpaced(frame);
+    const decoded = decodeRfc9402HexFrame(hex);
+    if (!decoded.valid || !decoded.privacyLevel) return;
+
+    setMaskMode(decoded.privacyLevel);
+    updateVisionPrefs({ paddingMarginPct: cfg.nextPadding });
+    applyPaddingToPhotoZones(cfg.nextPadding);
+    setActivePolicyHex(hex);
+    setActivePolicySummary(`${cfg.summary} · CRC-16 ${decoded.checksumHex}`);
+    if (onChange) {
+      onChange((prev) => ({ ...prev, privacyLevel: decoded.privacyLevel! }));
+    }
+    addLog({
+      deviceModel: 'RFC9402_POLICY_RX',
+      action: 'censored',
+      shieldApplied: `${decoded.privacyLevel.toUpperCase()}_${cfg.childTag ? 'CHILD' : 'STD'}`,
+      distance: 1,
+      rotatedId: decoded.checksumHex || 'CRC_OK',
+    });
+  };
+
+  const handleExportSignedReceipt = async () => {
+    setSigningReceipt(true);
+    setReceiptStatus(null);
+    try {
+      const snapshot = profilerRef.current.getSnapshot(visionPrefs.targetFps);
+      const signed = await signVisionBenchmarkReceipt({
+        sourceMode:
+          sourceMode === 'camera'
+            ? 'camera'
+            : isSyntheticPhotoRef.current
+              ? 'synthetic_scene'
+              : 'photo',
+        activeTier: activeEngine,
+        activeTierLabel: resolveVisionTierLabel(activeEngine, snapshot.delegate),
+        telemetry: snapshot,
+        policy: {
+          maskMode,
+          minConfidence: visionPrefs.minConfidence,
+          paddingMarginPct: visionPrefs.paddingMarginPct,
+          rfc9402Triggered: Boolean(activePolicyHex),
+          lastWireFrameHex: activePolicyHex,
+        },
+      });
+      const filename = `blurbubble-vision-benchmark-${Date.now()}.json`;
+      const blob = new Blob([JSON.stringify(signed, null, 2)], { type: 'application/json' });
+      triggerBlobDownload(blob, filename);
+      setReceiptStatus({ fingerprint: signed.fullFingerprint, filename });
+      setExportStatus(`Exported signed benchmark receipt (${filename}).`);
+      addLog({
+        deviceModel: 'OEM_BENCHMARK_RECEIPT',
+        action: 'censored',
+        shieldApplied: 'ECDSA_P256_SIGNED',
+        distance: 0,
+        rotatedId: signed.signerShortId,
+      });
+    } catch (err) {
+      setExportStatus(err instanceof Error ? err.message : 'Unable to sign benchmark receipt.');
+    } finally {
+      setSigningReceipt(false);
+    }
+  };
+
+  const loadPhotoFromUrl = (url: string, name: string, isSynthetic = false) => {
     stopLiveCamera();
+    isSyntheticPhotoRef.current = isSynthetic;
     setSourceMode('photo');
     setExportStatus(null);
     const img = new Image();
@@ -672,7 +1121,7 @@ export const PhotoPrivacyRedactor: React.FC<PhotoPrivacyRedactorProps> = ({
                     type="button"
                     onClick={() => {
                       const sampleUrl = createSampleSceneDataUrl();
-                      if (sampleUrl) loadPhotoFromUrl(sampleUrl, 'sample-street-portrait.png');
+                      if (sampleUrl) loadPhotoFromUrl(sampleUrl, 'sample-street-portrait.png', true);
                     }}
                     className="min-h-[46px] px-4 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-700 text-slate-200 font-semibold text-xs flex items-center gap-2 transition cursor-pointer"
                   >
@@ -843,14 +1292,10 @@ export const PhotoPrivacyRedactor: React.FC<PhotoPrivacyRedactorProps> = ({
                       ))}
                     </div>
 
-                    <div className="px-2.5 py-1 rounded-xl bg-slate-950/85 border border-emerald-500/35 text-[11px] font-mono font-bold text-emerald-300">
+                    <div className="px-2.5 py-1 rounded-xl bg-slate-950/85 border border-emerald-500/35 text-[11px] font-mono font-bold text-emerald-300 tabular-nums">
                       {trackMode === 'manual'
                         ? 'Manual Lock'
-                        : trackMode === 'body'
-                          ? 'Full-Body Tracking'
-                          : trackedZones.length > 1
-                            ? `Tracking ${trackedZones.length} Faces`
-                            : 'Face Auto-Tracking'}
+                        : `${resolveVisionTierLabel(activeEngine, telemetry.delegate)} · ${telemetry.avgDetectMs.toFixed(1)}ms`}
                     </div>
                   </div>
                 )}
@@ -1094,6 +1539,54 @@ export const PhotoPrivacyRedactor: React.FC<PhotoPrivacyRedactorProps> = ({
               </div>
             )}
           </div>
+
+          <OpticalTelemetryRail
+            cacheStatus={cacheStatus}
+            tierPreference={visionPrefs.tierPreference}
+            onTierPreferenceChange={(pref) => {
+              updateVisionPrefs({ tierPreference: pref });
+              if (loadedImageRef.current && sourceMode === 'photo') {
+                void detectFacesInImage(loadedImageRef.current, { preference: pref });
+              }
+            }}
+            activeEngine={activeEngine}
+            downloadProgress={downloadProgress}
+            downloadError={downloadError}
+            fallbackNotice={fallbackNotice}
+            onDownloadModelPack={() => void handleDownloadModelPack()}
+            onCancelDownload={() => downloadAbortRef.current?.abort()}
+            onPurgeModelPack={() => void handlePurgeModelPack()}
+            telemetry={telemetry}
+            targetFps={visionPrefs.targetFps}
+            onTargetFpsChange={(fps) => {
+              updateVisionPrefs({ targetFps: fps });
+              syncTelemetry(fps);
+            }}
+            onResetTelemetry={() => {
+              profilerRef.current.reset();
+              syncTelemetry();
+            }}
+            minConfidence={visionPrefs.minConfidence}
+            onMinConfidenceChange={(val) => {
+              updateVisionPrefs({ minConfidence: val });
+              if (loadedImageRef.current && sourceMode === 'photo') {
+                void detectFacesInImage(loadedImageRef.current, { minConfidence: val });
+              }
+            }}
+            paddingMarginPct={visionPrefs.paddingMarginPct}
+            onPaddingMarginPctChange={(val) => {
+              updateVisionPrefs({ paddingMarginPct: val });
+              applyPaddingToPhotoZones(val);
+            }}
+            showGuides={visionPrefs.showGuides}
+            onShowGuidesChange={(val) => updateVisionPrefs({ showGuides: val })}
+            activePolicyHex={activePolicyHex}
+            activePolicySummary={activePolicySummary}
+            onTriggerRfc9402Policy={handleTriggerRfc9402Policy}
+            onExportSignedReceipt={() => void handleExportSignedReceipt()}
+            signingReceipt={signingReceipt}
+            receiptStatus={receiptStatus}
+          />
         </div>
       </div>
     </div>

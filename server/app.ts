@@ -59,9 +59,10 @@ export function createApiApp(options: ApiAppOptions = {}): express.Express {
                 ? [
                     "'self'",
                     (_req, res) => `'nonce-${String((res as express.Response).locals.cspNonce)}'`,
+                    "'wasm-unsafe-eval'",
                     "https://maps.googleapis.com",
                   ]
-                : ["'self'", "'unsafe-inline'", "https://maps.googleapis.com"],
+                : ["'self'", "'unsafe-inline'", "'wasm-unsafe-eval'", "https://maps.googleapis.com"],
               styleSrc: ["'self'", "'unsafe-inline'"],
               imgSrc: [
                 "'self'",
@@ -73,6 +74,8 @@ export function createApiApp(options: ApiAppOptions = {}): express.Express {
               fontSrc: ["'self'", "data:"],
               connectSrc: [
                 "'self'",
+                "blob:",
+                "data:",
                 "https://maps.googleapis.com",
                 "https://*.googleapis.com",
               ],
@@ -85,12 +88,15 @@ export function createApiApp(options: ApiAppOptions = {}): express.Express {
     })
   );
 
-  // Explicit browser capability boundaries (camera/mic/geo/serial allowed on same origin only)
-  app.use((_req, res, next) => {
+  // Explicit browser capability boundaries & Safari-safe WASM MIME headers
+  app.use((req, res, next) => {
     res.setHeader(
       "Permissions-Policy",
       "camera=(self), microphone=(self), geolocation=(self), serial=(self), payment=()"
     );
+    if (req.path.endsWith(".wasm")) {
+      res.setHeader("Content-Type", "application/wasm");
+    }
     next();
   });
 

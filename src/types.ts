@@ -163,6 +163,11 @@ export interface CitizenState {
   showSimpleBackup?: boolean;
   showSimpleEmergency?: boolean;
   showSimulatorLab?: boolean;
+  onboardingStepsCompleted?: {
+    blur?: boolean;
+    passport?: boolean;
+    safeZone?: boolean;
+  };
 }
 
 export interface GeofenceZone {

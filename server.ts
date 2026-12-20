@@ -19,7 +19,20 @@ async function startServer() {
     const distPath = path.join(process.cwd(), "dist");
     const indexPath = path.join(distPath, "index.html");
     const cachedIndexHtml = fs.existsSync(indexPath) ? fs.readFileSync(indexPath, "utf8") : "";
-    app.use(express.static(distPath, { index: false }));
+    app.use(
+      express.static(distPath, {
+        index: false,
+        setHeaders: (res, filePath) => {
+          if (filePath.endsWith(".wasm")) {
+            res.setHeader("Content-Type", "application/wasm");
+            res.setHeader("Cache-Control", "public, max-age=31536000, immutable");
+          } else if (filePath.endsWith(".tflite")) {
+            res.setHeader("Content-Type", "application/octet-stream");
+            res.setHeader("Cache-Control", "public, max-age=31536000, immutable");
+          }
+        },
+      })
+    );
     app.get("*", (_req, res) => {
       const nonce = typeof res.locals.cspNonce === "string" ? res.locals.cspNonce : "";
       if (nonce && cachedIndexHtml) {

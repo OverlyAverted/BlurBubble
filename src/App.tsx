@@ -374,6 +374,16 @@ export default function App() {
     }
   }, [citizenState.hapticIntensity]);
 
+  useEffect(() => {
+    if (typeof document === 'undefined') return;
+    const isLight = citizenState.theme === 'visibility';
+    document.documentElement.classList.toggle('dark', !isLight);
+    document.body.classList.toggle('bg-zinc-50', isLight);
+    document.body.classList.toggle('text-zinc-900', isLight);
+    document.body.classList.toggle('bg-slate-950', !isLight);
+    document.body.classList.toggle('text-slate-100', !isLight);
+  }, [citizenState.theme]);
+
   const searchActionRef = useRef<{ activateEmergency: () => void; silenceAlerts: () => void }>({
     activateEmergency: () => {},
     silenceAlerts: () => {}
@@ -906,14 +916,28 @@ export default function App() {
                             onTriggerAlert={triggerAlert}
                             alertsMuted={alertsMuted}
                             onSetAlertsMuted={setAlertsMuted}
-                            onOpenPassport={() => setIsPassportOpen(true)}
+                            onOpenPassport={() => {
+                              setCitizenState(prev => ({
+                                ...prev,
+                                onboardingStepsCompleted: { ...prev.onboardingStepsCompleted, passport: true },
+                              }));
+                              setIsPassportOpen(true);
+                            }}
                             onSwitchToProMode={() => setCitizenState(prev => ({ ...prev, interfaceMode: 'tactical' }))}
                             onNavigateToTab={(tab) => { if (isCitizenTab(tab)) setCitizenTab(tab); }}
                             onOpenWebcam={() => {
+                              setCitizenState(prev => ({
+                                ...prev,
+                                onboardingStepsCompleted: { ...prev.onboardingStepsCompleted, blur: true },
+                              }));
                               setActiveView('glasses');
                               setGlassesTab('webcam');
                             }}
                             onOpenCommercialKit={() => {
+                              setCitizenState(prev => ({
+                                ...prev,
+                                onboardingStepsCompleted: { ...prev.onboardingStepsCompleted, safeZone: true },
+                              }));
                               setActiveView('tech');
                               setTechTab('safe_zone');
                             }}

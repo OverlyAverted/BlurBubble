@@ -10,12 +10,9 @@ EyeOff,
 LayoutGrid,
 Radio,
 Shield,
-ShieldPlus,
 Sliders,
 Smartphone,
 Sparkles,
-UserCheck,
-Video,
 X,
 Zap
 } from 'lucide-react';
@@ -29,6 +26,7 @@ SimpleWidgetKey,
 } from '../data/simpleCitizenPresets';
 import { CitizenState,PrivacyLevel,RegisteredEntity } from '../types';
 import { CitizenOptionalWidgetsSection } from './app/CitizenOptionalWidgetsSection';
+import { QuickStartChecklist } from './app/QuickStartChecklist';
 const PrivacyPassportModal = lazy(() => import('./PrivacyPassportModal'));
 
 interface SimpleCitizenShieldProps {
@@ -684,64 +682,34 @@ export default function SimpleCitizenShield({
         </div>
       </div>
 
-      {/* Dismissible 10-Second Quick Privacy Setup */}
+      {/* Dismissible Quick Start Setup & 3-Step Core Tool Launch Checklist */}
       {showQuickStart && (
-        <div className="p-4 rounded-2xl bg-gradient-to-r from-emerald-950/35 via-slate-900 to-cyan-950/30 border border-emerald-500/30 space-y-3">
-          <div className="flex items-start justify-between gap-3">
-            <div className="min-w-0">
-              <span className="text-[10px] font-mono font-bold uppercase tracking-widest text-emerald-400">
-                10-Second Quick Privacy Setup
-              </span>
-              <h3 className="text-sm font-bold text-white break-words">
-                Who are you protecting right now? Pick one setup to configure everything automatically:
-              </h3>
-            </div>
-            <button
-              type="button"
-              onClick={dismissQuickStart}
-              aria-label="Close Quick Privacy Setup"
-              title="Close widget"
-              className="text-slate-400 hover:text-rose-400 transition-colors text-xs font-bold font-mono px-2 py-1 rounded-lg bg-slate-950/70 border border-slate-800 shrink-0 cursor-pointer"
-            >
-              ✕
-            </button>
-          </div>
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
-            <button
-              type="button"
-              onClick={() => applyQuickStartTrack('myself')}
-              className="p-3 rounded-xl bg-slate-950/80 hover:bg-slate-900 border border-slate-800 hover:border-emerald-500/40 text-left transition cursor-pointer flex items-center gap-3"
-            >
-              <UserCheck className="w-5 h-5 text-emerald-400 shrink-0" />
-              <div>
-                <div className="text-xs font-bold text-white">Protect Myself</div>
-                <div className="text-[11px] text-slate-400">15m face blur &amp; mic defense</div>
-              </div>
-            </button>
-            <button
-              type="button"
-              onClick={() => applyQuickStartTrack('family')}
-              className="p-3 rounded-xl bg-slate-950/80 hover:bg-slate-900 border border-slate-800 hover:border-cyan-500/40 text-left transition cursor-pointer flex items-center gap-3"
-            >
-              <ShieldPlus className="w-5 h-5 text-cyan-400 shrink-0" />
-              <div>
-                <div className="text-xs font-bold text-white">Family &amp; Kids Tags</div>
-                <div className="text-[11px] text-slate-400">20m magic removal + alerts</div>
-              </div>
-            </button>
-            <button
-              type="button"
-              onClick={() => applyQuickStartTrack('creator')}
-              className="p-3 rounded-xl bg-slate-950/80 hover:bg-slate-900 border border-slate-800 hover:border-amber-500/40 text-left transition cursor-pointer flex items-center gap-3"
-            >
-              <Video className="w-5 h-5 text-amber-400 shrink-0" />
-              <div>
-                <div className="text-xs font-bold text-white">Creator / Studio</div>
-                <div className="text-[11px] text-slate-400">8m close cloak + audio watermark</div>
-              </div>
-            </button>
-          </div>
-        </div>
+        <QuickStartChecklist
+          state={state}
+          onApplyTrack={applyQuickStartTrack}
+          onLaunchBlur={() => {
+            onChange({
+              ...state,
+              onboardingStepsCompleted: { ...state.onboardingStepsCompleted, blur: true },
+            });
+            if (onOpenWebcam) onOpenWebcam();
+          }}
+          onLaunchPassport={() => {
+            onChange({
+              ...state,
+              onboardingStepsCompleted: { ...state.onboardingStepsCompleted, passport: true },
+            });
+            openPassportModal();
+          }}
+          onLaunchSafeZone={() => {
+            onChange({
+              ...state,
+              onboardingStepsCompleted: { ...state.onboardingStepsCompleted, safeZone: true },
+            });
+            if (onOpenCommercialKit) onOpenCommercialKit();
+          }}
+          onDismiss={dismissQuickStart}
+        />
       )}
 
       {/* Hero Master Shield Control Card with Integrated Streamlined Option Dropdowns */}

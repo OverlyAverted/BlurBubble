@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useState } from 'react';
 import {
   AlertTriangle,
   Award,
@@ -14,6 +14,7 @@ import {
   X,
   Zap,
 } from 'lucide-react';
+import { useServerCapabilities } from '../hooks/useServerCapabilities';
 import { DetectionLog } from '../types';
 
 interface CompetitionTarget {
@@ -100,7 +101,7 @@ export const TechOutreachHub: React.FC<{
   const [activeTab, setActiveTab] = useState<'targets' | 'pitch' | 'dispatch' | 'forums' | 'listings' | 'firmware'>('targets');
   const [busy, setBusy] = useState<string | null>(null);
   const [apiError, setApiError] = useState<string | null>(null);
-  const [serverHealth, setServerHealth] = useState<{ geminiConfigured: boolean; emailConfigured: boolean } | null>(null);
+  const serverHealth = useServerCapabilities();
 
   const [customEmail, setCustomEmail] = useState('partnerships@metarealitylabs.com');
   const [customSender, setCustomSender] = useState('Lead Privacy Systems Engineer, BlurBubble');
@@ -111,21 +112,6 @@ export const TechOutreachHub: React.FC<{
   const [selectedPlatform, setSelectedPlatform] = useState('ProductHunt');
   const [generatedFirmware, setGeneratedFirmware] = useState<any>(null);
   const [selectedChip, setSelectedChip] = useState('ESP32-S3 BLE 5.0');
-
-  useEffect(() => {
-    let mounted = true;
-    fetch('/api/health')
-      .then((r) => (r.ok ? r.json() : null))
-      .then((d) => {
-        if (mounted && d && typeof d.ok === 'boolean') {
-          setServerHealth({ geminiConfigured: Boolean(d.geminiConfigured), emailConfigured: Boolean(d.emailConfigured) });
-        }
-      })
-      .catch(() => {});
-    return () => {
-      mounted = false;
-    };
-  }, []);
 
   const callEndpoint = async (key: string, url: string, init?: RequestInit) => {
     setBusy(key);
@@ -207,14 +193,19 @@ export const TechOutreachHub: React.FC<{
       <div className="bg-slate-900/90 border border-slate-800 rounded-2xl p-5 space-y-4">
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
           <div className="min-w-0">
-            <div className="flex flex-wrap items-center gap-2 mb-1 text-[10px] font-mono">
-              <span className="px-2 py-0.5 rounded-full font-bold bg-emerald-500/20 text-emerald-400 border border-emerald-500/40 uppercase">
-                RFC-9402 Partnership &amp; Outreach Lab
-              </span>
-              {serverHealth && (
-                <span className={`px-2 py-0.5 rounded border ${serverHealth.geminiConfigured ? 'bg-cyan-500/10 text-cyan-300 border-cyan-500/30' : 'bg-amber-500/10 text-amber-300 border-amber-500/30'}`}>
-                  {serverHealth.geminiConfigured ? 'Gemini Connected' : 'Gemini Key Unset'} &bull; {serverHealth.emailConfigured ? 'Resend Live' : 'Local Queue'}
-                </span>
+            <div className="flex flex-wrap items-center gap-2 mb-1 text-xs font-mono text-slate-400">
+              <span>RFC-9402 Partnership &amp; Outreach Lab</span>
+              {serverHealth.loaded && (
+                <>
+                  <span aria-hidden="true">·</span>
+                  <span className={serverHealth.geminiConfigured ? 'text-emerald-400' : 'text-amber-300'}>
+                    {serverHealth.geminiConfigured ? 'Gemini Connected' : 'Gemini Key Unset'}
+                  </span>
+                  <span aria-hidden="true">·</span>
+                  <span className={serverHealth.emailConfigured ? 'text-emerald-400' : 'text-amber-300'}>
+                    {serverHealth.emailConfigured ? 'Resend Live' : 'Simulated Queue'}
+                  </span>
+                </>
               )}
             </div>
             <h2 className="text-lg sm:text-xl font-black text-white flex items-center gap-2">

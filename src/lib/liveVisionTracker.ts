@@ -1,3 +1,7 @@
+import type { FaceDetector as MediaPipeFaceDetector } from '@mediapipe/tasks-vision';
+import { getNextMonotonicVideoTimestamp, type VisionEngineKind } from './offlineVisionEngine';
+import type { VisionExecutionDelegate } from './visionTelemetryProfiler';
+
 export type LiveTrackMode = 'face' | 'body' | 'manual';
 
 export interface TrackedCameraZone {
@@ -6,7 +10,10 @@ export interface TrackedCameraZone {
   y: number; // 0..100 viewport %
   wPct: number; // width in viewport %
   hPct: number; // height in viewport %
-  source: 'face_api' | 'cluster_motion' | 'manual';
+  source: 'mediapipe' | 'face_api' | 'cluster_motion' | 'manual';
+  confidence?: number;
+  engine?: VisionEngineKind;
+  delegate?: VisionExecutionDelegate;
 }
 
 export interface TrackerInternalState {
@@ -64,7 +71,10 @@ export async function trackLiveVideoSubjects(
     mode: 'face' | 'body';
     isMirrored: boolean;
     viewportAspect?: number;
-    faceDetector?: any;
+    faceDetector?: { detect: (el: HTMLVideoElement) => Promise<Array<{ boundingBox: DOMRectReadOnly }>> } | null;
+    mediapipeDetector?: MediaPipeFaceDetector | null;
+    mediapipeDelegate?: 'webgl2_gpu' | 'wasm_cpu';
+    paddingMarginPct?: number;
   }
 ): Promise<TrackedCameraZone[]> {
   if (!video || video.readyState < 2 || !video.videoWidth || !video.videoHeight) {
@@ -74,14 +84,59 @@ export async function trackLiveVideoSubjects(
   const vw = video.videoWidth;
   const vh = video.videoHeight;
   const viewportAspect = opts.viewportAspect || 16 / 9;
+  const padScale = 1 + clamp(opts.paddingMarginPct ?? 25, 0, 80) / 100;
   const detected: TrackedCameraZone[] = [];
 
-  // Layer 1: Native browser FaceDetector API (supports multi-face tracking)
-  if (opts.faceDetector) {
+  // Layer 0 (Tier 1): Self-hosted MediaPipe BlazeFace (cross-browser neural detection)
+  if (opts.mediapipeDetector) {
+    try {
+      const ts = getNextMonotonicVideoTimestamp();
+      const result = opts.mediapipeDetector.detectForVideo(video, ts);
+      const mpFaces = (result.detections || []).filter((d) => Boolean(d.boundingBox));
+      if (mpFaces.length > 0) {
+        mpFaces.slice(0, 6).forEach((face, idx) => {
+          const b = face.boundingBox!;
+          const cx = b.originX + b.width / 2;
+          const cy = opts.mode === 'body' ? b.originY + b.height * 1.65 : b.originY + b.height * 0.52;
+          const mapped = mapVideoPointToCoverViewport(cx, cy, vw, vh, viewportAspect);
+          const x = clamp(opts.isMirrored ? 100 - mapped.x : mapped.x, 8, 92);
+          const y = clamp(mapped.y, 8, 90);
+
+          const rawFaceWPct = (b.width / vw) * 100;
+          const rawFaceHPct = (b.height / vh) * 100;
+          const wPct =
+            opts.mode === 'body'
+              ? clamp(rawFaceWPct * 2.1 * padScale, 20, 48)
+              : clamp(rawFaceWPct * 1.12 * padScale, 12, 42);
+          const hPct =
+            opts.mode === 'body'
+              ? clamp(rawFaceHPct * 3.1 * padScale, 44, 86)
+              : clamp(rawFaceHPct * 1.2 * padScale, 16, 56);
+
+          detected.push({
+            id: `track-${idx}`,
+            x,
+            y,
+            wPct,
+            hPct,
+            source: 'mediapipe',
+            confidence: face.categories?.[0]?.score ?? 0.85,
+            engine: 'mediapipe_blazeface',
+            delegate: opts.mediapipeDelegate ?? 'wasm_cpu',
+          });
+        });
+      }
+    } catch {
+      // Fall through cleanly to Tier 2 / Tier 3
+    }
+  }
+
+  // Layer 1 (Tier 2): Native browser FaceDetector API (Chromium hardware fast-path)
+  if (detected.length === 0 && opts.faceDetector) {
     try {
       const faces = await opts.faceDetector.detect(video);
       if (Array.isArray(faces) && faces.length > 0) {
-        faces.slice(0, 4).forEach((face: any, idx: number) => {
+        faces.slice(0, 6).forEach((face, idx) => {
           const b = face.boundingBox;
           const cx = b.x + b.width / 2;
           const cy = opts.mode === 'body' ? b.y + b.height * 1.65 : b.y + b.height * 0.54;
@@ -93,12 +148,12 @@ export async function trackLiveVideoSubjects(
           const rawFaceHPct = (b.height / vh) * 100;
           const wPct =
             opts.mode === 'body'
-              ? clamp(rawFaceWPct * 2.3, 22, 42)
-              : clamp(rawFaceWPct * 1.35, 16, 36);
+              ? clamp(rawFaceWPct * 2.1 * padScale, 20, 48)
+              : clamp(rawFaceWPct * 1.15 * padScale, 14, 42);
           const hPct =
             opts.mode === 'body'
-              ? clamp(rawFaceHPct * 3.4, 48, 82)
-              : clamp(rawFaceHPct * 1.45, 24, 48);
+              ? clamp(rawFaceHPct * 3.1 * padScale, 44, 86)
+              : clamp(rawFaceHPct * 1.25 * padScale, 20, 56);
 
           detected.push({
             id: `track-${idx}`,
@@ -107,6 +162,9 @@ export async function trackLiveVideoSubjects(
             wPct,
             hPct,
             source: 'face_api',
+            confidence: 0.92,
+            engine: 'native_face_detector',
+            delegate: 'native_api',
           });
         });
       }

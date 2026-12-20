@@ -159,9 +159,9 @@ export const AppNavigationHeader: React.FC<AppNavigationHeaderProps> = ({
               />
             </div>
             <div className="min-w-0">
-              <div className="flex items-center gap-2 flex-wrap">
+              <div className="flex items-baseline gap-2 whitespace-nowrap">
                 <h1 className="text-base sm:text-lg font-bold tracking-tight text-white font-sans truncate">BlurBubble™</h1>
-                <span className="text-[9px] bg-emerald-500/15 border border-emerald-500/30 text-emerald-400 px-1.5 py-0.5 rounded uppercase font-bold tracking-wider font-mono shrink-0">
+                <span className="text-[11px] text-slate-400 font-mono tabular-nums shrink-0">
                   {t('app.version')}
                 </span>
               </div>

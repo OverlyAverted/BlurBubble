@@ -82,7 +82,8 @@ export default defineConfig(() => {
             '**/*html2canvas*',
             '**/*purify*',
             '**/*vendor-charts*',
-            '**/*vendor-maps*'
+            '**/*vendor-maps*',
+            'models/vision/**'
           ],
           runtimeCaching: [
             {
