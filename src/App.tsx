@@ -1,29 +1,23 @@
-import { EyeOff, FileCode, Shield } from 'lucide-react';
-import { AnimatePresence,motion,MotionConfig } from 'motion/react';
-import { lazy,Suspense,useEffect,useRef,useState } from 'react';
+import { AnimatePresence, motion, MotionConfig } from 'motion/react';
+import { lazy, Suspense, useEffect, useRef, useState } from 'react';
+import { AppFooterAndMobileNav } from './components/app/AppFooterAndMobileNav';
 import { AppNavigationHeader } from './components/app/AppNavigationHeader';
 import { ControlAndMetricsBars } from './components/app/ControlAndMetricsBars';
-import type { SupportTicket,TourStepsState } from './components/app/HelpCenterModal';
-import { AlertToastItem,QuickActionsAndToasts } from './components/app/QuickActionsAndToasts';
+import { AlertToastItem, QuickActionsAndToasts } from './components/app/QuickActionsAndToasts';
 import { StatusBarTelemetryHud } from './components/app/StatusBarTelemetryHud';
 import SimpleCitizenShield from './components/SimpleCitizenShield';
 import { OfflineIndicator } from './components/PWAInstallButton';
-import { INITIAL_CITIZEN_STATE,INITIAL_LOGS } from './data/appInitialState';
+import { INITIAL_CITIZEN_STATE, INITIAL_LOGS } from './data/appInitialState';
 import { useAppAutomation } from './hooks/useAppAutomation';
+import { useAppDiagnosticsAndSupport } from './hooks/useAppDiagnosticsAndSupport';
+import { useAppUrlRouting } from './hooks/useAppUrlRouting';
 import { isRealWebAuthnCredential } from './lib/appLockCrypto';
 import { playAlertSound } from './lib/audioAlerts';
 import { haptics } from './lib/haptics';
 import { clearIdentityKeyStore } from './lib/identityKeyStore';
-import { AVATAR_CHILD_GUARD,AVATAR_CITIZEN_PRIMARY } from './lib/offlineAvatars';
-import { buildAppShareUrl,decodeVerifyParamToEnvelopeJson } from './lib/qrDeepLink';
-import {
-computeRfLinkBudget,
-getObstructionPresetDb,
-inferObstructionPreset,
-ObstructionPreset,
-} from './lib/rfLinkBudget';
+import { AVATAR_CHILD_GUARD, AVATAR_CITIZEN_PRIMARY } from './lib/offlineAvatars';
 import { isCitizenTab, isGlassesTab, isTechTab } from './data/appViewGroups';
-import { AppView, CitizenState, CitizenTabId, DetectionLog, GlassesTabId, TechTabId } from './types';
+import { AppView, CitizenState, CitizenTabId, DetectionLog, FaceRecord, GlassesTabId, TechTabId } from './types';
 
 const NDAGatekeeper = lazy(() => import('./components/NDAGatekeeper'));
 const PrivacyBeacon = lazy(() => import('./components/PrivacyBeacon'));
@@ -71,6 +65,12 @@ export default function App() {
   const [showRadarSweep, setShowRadarSweep] = useState(false);
   const [isIndicatorHovered, setIsIndicatorHovered] = useState(false);
   const [showShieldContextMenu, setShowShieldContextMenu] = useState(false);
+  const [gmpQuotaExceeded, setGmpQuotaExceeded] = useState(false);
+  useEffect(() => {
+    const onQuotaExceeded = () => setGmpQuotaExceeded(true);
+    window.addEventListener('gmp-quota-exceeded', onQuotaExceeded);
+    return () => window.removeEventListener('gmp-quota-exceeded', onQuotaExceeded);
+  }, []);
   const [showCopilot, setShowCopilot] = useState(false);
   const [isAppStoreLaunchModalOpen, setIsAppStoreLaunchModalOpen] = useState(false);
   const [isVoiceCommandModalOpen, setIsVoiceCommandModalOpen] = useState(false);
@@ -80,65 +80,6 @@ export default function App() {
   const [legalModalTab, setLegalModalTab] = useState<'privacy' | 'terms' | null>(null);
   const [shareStatusMessage, setShareStatusMessage] = useState<string | null>(null);
   const [statusbarRippleCount, setStatusbarRippleCount] = useState(0);
-
-  useEffect(() => {
-    const inspectLocation = () => {
-      try {
-        const params = new URLSearchParams(window.location.search);
-        const verifyParam = params.get('verify');
-        if (verifyParam) {
-          const decodedJson = decodeVerifyParamToEnvelopeJson(verifyParam);
-          if (decodedJson) {
-            setPendingVerifyPayload(decodedJson);
-            setIsPassportOpen(true);
-            setNdaAccepted(true);
-            window.history.replaceState({}, document.title, window.location.pathname + window.location.hash);
-          }
-        }
-
-        const tabParam = params.get('tab');
-        if (tabParam === 'safe_zone') {
-          setActiveView('tech');
-          setTechTab('safe_zone');
-          setCitizenState((prev) => ({ ...prev, interfaceMode: 'tactical' }));
-          setNdaAccepted(true);
-        } else if (tabParam === 'webcam' || tabParam === 'scanner') {
-          setActiveView('glasses');
-          setGlassesTab(tabParam);
-          setNdaAccepted(true);
-        }
-
-        const hash = window.location.hash.toLowerCase();
-        if (hash === '#privacy') setLegalModalTab('privacy');
-        else if (hash === '#terms') setLegalModalTab('terms');
-      } catch {}
-    };
-
-    inspectLocation();
-    window.addEventListener('hashchange', inspectLocation);
-    return () => window.removeEventListener('hashchange', inspectLocation);
-  }, []);
-
-  const [rfObstructionType, setRfObstructionType] = useState<ObstructionPreset>(() => {
-    try {
-      const saved = localStorage.getItem('blurbubble_rf_obstruction');
-      if (saved === 'los' || saved === 'pocket' || saved === 'drywall' || saved === 'concrete') {
-        return saved;
-      }
-    } catch {}
-    return 'pocket';
-  });
-
-  const [customObstructionDb, setCustomObstructionDb] = useState<number>(() => {
-    try {
-      const saved = localStorage.getItem('blurbubble_custom_obs_db');
-      if (saved !== null) {
-        const val = parseFloat(saved);
-        if (!isNaN(val)) return val;
-      }
-    } catch {}
-    return 4.5;
-  });
 
   const latestKeyHandlerRef = useRef<(e: KeyboardEvent) => void>(() => {});
   useEffect(() => {
@@ -186,113 +127,7 @@ export default function App() {
   const [isDeflecting, setIsDeflecting] = useState(false);
   const deflectionTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  const [tourSteps, setTourSteps] = useState<TourStepsState>(() => {
-    try {
-      const saved = localStorage.getItem('bb_tour_steps');
-      return saved ? JSON.parse(saved) : {
-        shieldActivated: false,
-        osLauncherOpened: false,
-        webcamTested: false,
-        complianceChecked: false,
-        ticketSubmitted: false,
-        diagnosticsRun: false,
-      };
-    } catch {
-      return {
-        shieldActivated: false,
-        osLauncherOpened: false,
-        webcamTested: false,
-        complianceChecked: false,
-        ticketSubmitted: false,
-        diagnosticsRun: false,
-      };
-    }
-  });
 
-  useEffect(() => {
-    try {
-      localStorage.setItem('bb_tour_steps', JSON.stringify(tourSteps));
-    } catch {}
-  }, [tourSteps]);
-
-  const [supportTickets, setSupportTickets] = useState<SupportTicket[]>(() => {
-    try {
-      const saved = localStorage.getItem('bb_support_tickets');
-      return saved ? JSON.parse(saved) : [
-        {
-          id: 'ticket-init-1',
-          category: 'Feature Request',
-          message: 'Requesting local zero-EXIF photo redaction before sharing images online.',
-          email: 'privacy@blurbubble.local',
-          status: 'resolved',
-          timestamp: '2026-07-07 14:22',
-          ticketNum: 'T-8841'
-        }
-      ];
-    } catch {
-      return [
-        {
-          id: 'ticket-init-1',
-          category: 'Feature Request',
-          message: 'Requesting local zero-EXIF photo redaction before sharing images online.',
-          email: 'privacy@blurbubble.local',
-          status: 'resolved',
-          timestamp: '2026-07-07 14:22',
-          ticketNum: 'T-8841'
-        }
-      ];
-    }
-  });
-
-  useEffect(() => {
-    try {
-      localStorage.setItem('bb_support_tickets', JSON.stringify(supportTickets));
-    } catch {}
-  }, [supportTickets]);
-
-  const [feedbackEmail, setFeedbackEmail] = useState('privacy@blurbubble.local');
-  const [feedbackCategory, setFeedbackCategory] = useState('Feature Request');
-  const [feedbackMessage, setFeedbackMessage] = useState('');
-  const [feedbackSuccess, setFeedbackSuccess] = useState(false);
-  const [isSubmittingFeedback, setIsSubmittingFeedback] = useState(false);
-
-  const [diagnosticsLogs, setDiagnosticsLogs] = useState<string[]>([]);
-  const [isDiagnosticsRunning, setIsDiagnosticsRunning] = useState(false);
-  const [diagnosticsProgress, setDiagnosticsProgress] = useState(0);
-
-  const runSystemDiagnostics = () => {
-    if (isDiagnosticsRunning) return;
-    setIsDiagnosticsRunning(true);
-    setDiagnosticsLogs([]);
-    setDiagnosticsProgress(0);
-
-    const steps = [
-      { msg: '[SYS] Initializing BlurBubble diagnostics engine...', progress: 15 },
-      { msg: '[RF] Verifying 2.40 - 2.48 GHz propagation model parameters... [OK]', progress: 30 },
-      { msg: '[CRYPTO] Verifying Web Crypto ECDSA P-256 keypair rotation... [SUCCESS]', progress: 55 },
-      { msg: '[REDACT] Checking HTML5 Canvas zero-EXIF export pipeline... [OK]', progress: 75 },
-      { msg: '[STORAGE] Validating local IndexedDB & storage isolation... [OK]', progress: 90 },
-      { msg: '[PASS] Diagnostics complete. Local privacy tools ready.', progress: 100 }
-    ];
-
-    steps.forEach((step, index) => {
-      setTimeout(() => {
-        setDiagnosticsLogs(prev => [...prev, step.msg]);
-        setDiagnosticsProgress(step.progress);
-        if (index === steps.length - 1) {
-          setIsDiagnosticsRunning(false);
-          setTourSteps(prev => ({ ...prev, diagnosticsRun: true }));
-          addLog({
-            deviceModel: 'SYSTEM_SELF_TEST',
-            action: 'censored',
-            shieldApplied: 'DIAGNOSTICS_COMPLETED_100_HEALTHY',
-            distance: 0,
-            rotatedId: 'HEALTHY_SELF_TEST'
-          });
-        }
-      }, (index + 1) * 600);
-    });
-  };
 
   const [isViewSelectorOpen, setIsViewSelectorOpen] = useState(false);
   const [isCustomizerExpanded, setIsCustomizerExpanded] = useState(false);
@@ -337,7 +172,7 @@ export default function App() {
       if (saved) {
         const parsed = JSON.parse(saved);
         const sanitizedFaces = Array.isArray(parsed.registeredFaces)
-          ? parsed.registeredFaces.map((face: any, idx: number) => ({
+          ? parsed.registeredFaces.map((face: Partial<FaceRecord>, idx: number) => ({
               ...face,
               photoUrl:
                 typeof face?.photoUrl === 'string' && face.photoUrl.includes('unsplash.com')
@@ -437,12 +272,6 @@ export default function App() {
 
   const [autoHideInactive, setAutoHideInactive] = useState<boolean>(false);
 
-  useEffect(() => {
-    if (citizenState?.isBroadcasting) setTourSteps(prev => prev.shieldActivated ? prev : { ...prev, shieldActivated: true });
-    if (citizenState?.disguiseUiActive) setTourSteps(prev => prev.osLauncherOpened ? prev : { ...prev, osLauncherOpened: true });
-    if (activeView === 'glasses' && glassesTab === 'webcam') setTourSteps(prev => prev.webcamTested ? prev : { ...prev, webcamTested: true });
-  }, [citizenState?.isBroadcasting, citizenState?.disguiseUiActive, activeView, glassesTab]);
-
   const [logs, setLogs] = useState<DetectionLog[]>(() => {
     try {
       const saved = localStorage.getItem('blurbubble_detection_logs');
@@ -492,79 +321,13 @@ export default function App() {
   };
 
   const handleSystemFactoryReset = () => {
-    localStorage.removeItem('bb_tour_steps');
-    localStorage.removeItem('bb_support_tickets');
     handleFactoryReset();
-    setTourSteps({
-      shieldActivated: false,
-      osLauncherOpened: false,
-      webcamTested: false,
-      complianceChecked: false,
-      ticketSubmitted: false,
-      diagnosticsRun: false
-    });
-    setSupportTickets([
-      {
-        id: 'ticket-init-1',
-        category: 'Feature Request',
-        message: 'Requesting local zero-EXIF photo redaction before sharing images online.',
-        email: 'privacy@blurbubble.local',
-        status: 'resolved',
-        timestamp: '2026-07-07 14:22',
-        ticketNum: 'T-8841'
-      }
-    ]);
+    resetSupportAndTour();
   };
 
   const [buzzing, setBuzzing] = useState(false);
   const [showHapticRings, setShowHapticRings] = useState(false);
   const [isQuickActionsOpen, setIsQuickActionsOpen] = useState(false);
-  const [isDeepScanning, setIsDeepScanning] = useState(false);
-  const [deepScanProgress, setDeepScanProgress] = useState(0);
-  const [deepScanStep, setDeepScanStep] = useState(0);
-  const [deepScanStatus, setDeepScanStatus] = useState('');
-
-  const startDeepScan = () => {
-    setIsQuickActionsOpen(false);
-    setIsDeepScanning(true);
-    setDeepScanProgress(0);
-    setDeepScanStep(1);
-    setDeepScanStatus('Initializing diagnostics sweep...');
-
-    const steps = [
-      { p: 20, s: 1, text: 'Auditing local RF propagation model (2.4 GHz)...' },
-      { p: 45, s: 2, text: 'Verifying ECDSA P-256 identity key rotation...' },
-      { p: 70, s: 3, text: 'Validating registered profile rules & smart tags...' },
-      { p: 90, s: 4, text: 'Auditing zero-EXIF redactor canvas pipeline...' },
-      { p: 100, s: 5, text: 'Audit complete. Preparing local report...' }
-    ];
-
-    let currentIdx = 0;
-    const interval = setInterval(() => {
-      if (currentIdx < steps.length) {
-        const current = steps[currentIdx];
-        setDeepScanProgress(current.p);
-        setDeepScanStep(current.s);
-        setDeepScanStatus(current.text);
-        currentIdx++;
-      } else {
-        clearInterval(interval);
-        setIsDeepScanning(false);
-        addLog({
-          deviceModel: 'SHIELD_DEEP_SCANNER',
-          action: 'discovered',
-          shieldApplied: 'COMPLETE INTEGRITY MATCHED',
-          distance: 0,
-          rotatedId: 'DEEP_SCAN_COMPLETED'
-        });
-        triggerAlert(
-          'Deep Scan Audit Complete',
-          'Validated RF propagation model, Web Crypto key rotation, and active shield preferences.',
-          'blocking'
-        );
-      }
-    }, 550);
-  };
 
   const [activeToast, setActiveToast] = useState<AlertToastItem | null>(null);
 
@@ -620,6 +383,62 @@ export default function App() {
   };
 
   const clearLogs = () => setLogs([]);
+
+  const {
+    tourSteps,
+    setTourSteps,
+    supportTickets,
+    setSupportTickets,
+    feedbackEmail,
+    setFeedbackEmail,
+    feedbackCategory,
+    setFeedbackCategory,
+    feedbackMessage,
+    setFeedbackMessage,
+    feedbackSuccess,
+    setFeedbackSuccess,
+    isSubmittingFeedback,
+    setIsSubmittingFeedback,
+    diagnosticsLogs,
+    isDiagnosticsRunning,
+    diagnosticsProgress,
+    runSystemDiagnostics,
+    isDeepScanning,
+    deepScanProgress,
+    deepScanStep,
+    deepScanStatus,
+    startDeepScan,
+    resetSupportAndTour,
+  } = useAppDiagnosticsAndSupport({
+    addLog,
+    triggerAlert,
+    onCloseQuickActions: () => setIsQuickActionsOpen(false),
+  });
+
+  useEffect(() => {
+    if (citizenState?.isBroadcasting) setTourSteps((prev) => (prev.shieldActivated ? prev : { ...prev, shieldActivated: true }));
+    if (citizenState?.disguiseUiActive) setTourSteps((prev) => (prev.osLauncherOpened ? prev : { ...prev, osLauncherOpened: true }));
+    if (activeView === 'glasses' && glassesTab === 'webcam') setTourSteps((prev) => (prev.webcamTested ? prev : { ...prev, webcamTested: true }));
+  }, [citizenState?.isBroadcasting, citizenState?.disguiseUiActive, activeView, glassesTab, setTourSteps]);
+
+  const {
+    rfObstructionType,
+    customObstructionDb,
+    linkBudget,
+    handleSelectObstructionPreset,
+    handleCustomObstructionChange,
+  } = useAppUrlRouting({
+    isBroadcasting: citizenState.isBroadcasting,
+    rangeMeters: citizenState.rangeMeters || 12,
+    setActiveView,
+    setGlassesTab,
+    setTechTab,
+    setCitizenState,
+    setNdaAccepted,
+    setPendingVerifyPayload,
+    setIsPassportOpen,
+    setLegalModalTab,
+  });
 
   useEffect(() => {
     const hasUnlockCredential =
@@ -760,29 +579,7 @@ export default function App() {
     setIntegrityTrend(shieldIntegrity >= 85 ? 'STABLE' : 'DROPPING');
   }, [shieldIntegrity, citizenState.isBroadcasting]);
 
-  const handleSelectObstructionPreset = (preset: ObstructionPreset) => {
-    setRfObstructionType(preset);
-    const db = getObstructionPresetDb(preset);
-    setCustomObstructionDb(db);
-    try {
-      localStorage.setItem('blurbubble_rf_obstruction', preset);
-      localStorage.setItem('blurbubble_custom_obs_db', db.toString());
-    } catch {}
-    if (typeof navigator !== 'undefined' && navigator.vibrate) navigator.vibrate(15);
-    playAlertSound('tactical_click', 50);
-  };
 
-  const handleCustomObstructionChange = (val: number) => {
-    setCustomObstructionDb(val);
-    setRfObstructionType(inferObstructionPreset(val));
-    try { localStorage.setItem('blurbubble_custom_obs_db', val.toString()); } catch {}
-  };
-
-  const linkBudget = computeRfLinkBudget({
-    isBroadcasting: citizenState.isBroadcasting,
-    rangeMeters: citizenState.rangeMeters || 12,
-    customObstructionDb,
-  });
 
   if (!ndaAccepted) {
     return (
@@ -795,6 +592,22 @@ export default function App() {
   return (
     <MotionConfig reducedMotion="user">
       <div className={`min-h-screen ${citizenState.theme === 'visibility' ? 'theme-visibility bg-zinc-50 text-zinc-900' : 'bg-slate-950 text-slate-100'} flex flex-col font-sans selection:bg-emerald-500 selection:text-slate-950`}>
+        {gmpQuotaExceeded && (
+          <div className="bg-amber-50 border-b border-amber-200 text-amber-900 px-4 py-2.5 text-xs md:text-sm text-center sticky top-0 z-50 shadow-sm">
+            <span>
+              Google Maps Platform quota reached. If you are the app owner, visit{' '}
+              <a
+                href="https://developers.google.com/maps/ai/ai-studio?utm_campaign=gmp_mcp_codeassist_v1_aistudio#quota_exceeded_errors"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="underline font-semibold text-amber-950 hover:text-amber-800"
+              >
+                maps developer site
+              </a>{' '}
+              for instructions to update your account.
+            </span>
+          </div>
+        )}
         {citizenState.showTopBar !== false && (
           <StatusBarTelemetryHud
             citizenState={citizenState}
@@ -993,49 +806,6 @@ export default function App() {
           </AnimatePresence>
         </main>
 
-        <footer className="border-t border-slate-900 pt-8 pb-[calc(5.5rem+env(safe-area-inset-bottom))] lg:pb-8 text-center text-slate-500 text-xs">
-          <div className="max-w-7xl mx-auto px-4 space-y-3">
-            <p>BlurBubble Opt-Out Shield Protocol (RFC-9402) &middot; Offline-First Zero-PII Architecture</p>
-            <div className="flex flex-wrap items-center justify-center gap-4 text-[11px] font-mono">
-              <button type="button" onClick={() => setLegalModalTab('privacy')} className="text-slate-400 hover:text-emerald-300 underline-offset-4 hover:underline cursor-pointer whitespace-nowrap">
-                Privacy Policy
-              </button>
-              <button type="button" onClick={() => setLegalModalTab('terms')} className="text-slate-400 hover:text-emerald-300 underline-offset-4 hover:underline cursor-pointer whitespace-nowrap">
-                Terms &amp; Dual License
-              </button>
-              <button type="button" onClick={() => setIsAppStoreLaunchModalOpen(true)} className="text-slate-400 hover:text-emerald-300 underline-offset-4 hover:underline cursor-pointer whitespace-nowrap">
-                Launch &amp; PWA Readiness
-              </button>
-              <button
-                type="button"
-                onClick={async () => {
-                  const shareUrl = buildAppShareUrl();
-                  try {
-                    if (navigator.share) {
-                      await navigator.share({
-                        title: 'BlurBubble Privacy Shield',
-                        text: 'Protect your face and space from unauthorized smart-camera recording with RFC-9402.',
-                        url: shareUrl,
-                      });
-                      setShareStatusMessage('Shared BlurBubble link.');
-                    } else if (navigator.clipboard) {
-                      await navigator.clipboard.writeText(shareUrl);
-                      setShareStatusMessage('Copied public share link.');
-                    }
-                  } catch {}
-                  window.setTimeout(() => setShareStatusMessage(null), 2600);
-                }}
-                className="text-emerald-400 hover:text-emerald-300 underline-offset-4 hover:underline cursor-pointer whitespace-nowrap"
-              >
-                {shareStatusMessage || 'Share App Link'}
-              </button>
-            </div>
-            <p className="text-[10px] text-slate-600">
-              Community edition licensed under GNU GPLv3 · Commercial Facility &amp; OEM tracks available in Safe-Zone Kit.
-            </p>
-          </div>
-        </footer>
-
         <QuickActionsAndToasts
           activeView={activeView}
           citizenTab={citizenTab}
@@ -1058,66 +828,18 @@ export default function App() {
           triggerAlert={triggerAlert}
         />
 
-        {!citizenState.disguiseUiActive && (
-          <nav
-            aria-label="Mobile Bottom Navigation"
-            className="mobile-bottom-nav lg:hidden fixed bottom-0 inset-x-0 z-40 bg-slate-950/95 border-t border-slate-800/90 backdrop-blur-xl px-2 pt-1.5 pb-[calc(0.375rem+env(safe-area-inset-bottom))] grid grid-cols-3 gap-1 shadow-[0_-10px_30px_rgba(0,0,0,0.65)]"
-          >
-            <button
-              id="mobile-nav-shield-btn"
-              type="button"
-              onClick={() => {
-                setActiveView('citizen');
-                setCitizenTab('overview');
-                haptics.trigger('selection');
-              }}
-              className={`min-h-[48px] flex flex-col items-center justify-center gap-0.5 rounded-xl px-1 py-1 text-[10px] font-bold transition-all cursor-pointer ${
-                activeView === 'citizen'
-                  ? 'bg-emerald-500/15 text-emerald-400 border border-emerald-500/30'
-                  : 'text-slate-400 hover:text-white border border-transparent'
-              }`}
-            >
-              <Shield className="w-4 h-4" />
-              <span className="truncate max-w-full">Shield</span>
-            </button>
-
-            <button
-              id="mobile-nav-camera-btn"
-              type="button"
-              onClick={() => {
-                setActiveView('glasses');
-                setGlassesTab('webcam');
-                haptics.trigger('selection');
-              }}
-              className={`min-h-[48px] flex flex-col items-center justify-center gap-0.5 rounded-xl px-1 py-1 text-[10px] font-bold transition-all cursor-pointer ${
-                activeView === 'glasses'
-                  ? 'bg-emerald-500/15 text-emerald-400 border border-emerald-500/30'
-                  : 'text-slate-400 hover:text-white border border-transparent'
-              }`}
-            >
-              <EyeOff className="w-4 h-4" />
-              <span className="truncate max-w-full">Blur Photo</span>
-            </button>
-
-            <button
-              id="mobile-nav-safezone-btn"
-              type="button"
-              onClick={() => {
-                setActiveView('tech');
-                setTechTab('safe_zone');
-                haptics.trigger('selection');
-              }}
-              className={`min-h-[48px] flex flex-col items-center justify-center gap-0.5 rounded-xl px-1 py-1 text-[10px] font-bold transition-all cursor-pointer ${
-                activeView === 'tech'
-                  ? 'bg-emerald-500/15 text-emerald-400 border border-emerald-500/30'
-                  : 'text-slate-400 hover:text-white border border-transparent'
-              }`}
-            >
-              <FileCode className="w-4 h-4" />
-              <span className="truncate max-w-full">Safe Zone</span>
-            </button>
-          </nav>
-        )}
+        <AppFooterAndMobileNav
+          activeView={activeView}
+          disguiseUiActive={Boolean(citizenState.disguiseUiActive)}
+          shareStatusMessage={shareStatusMessage}
+          setShareStatusMessage={setShareStatusMessage}
+          setLegalModalTab={setLegalModalTab}
+          setIsAppStoreLaunchModalOpen={setIsAppStoreLaunchModalOpen}
+          setActiveView={setActiveView}
+          setCitizenTab={setCitizenTab}
+          setGlassesTab={setGlassesTab}
+          setTechTab={setTechTab}
+        />
 
         {(isLocked || showEmergencyConfirm) && (
           <Suspense fallback={null}>

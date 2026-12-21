@@ -7,6 +7,8 @@ import { registerGeminiRoutes } from "./routes/geminiRoutes";
 import { registerOutreachRoutes } from "./routes/outreachRoutes";
 import { registerAutomationRoutes } from "./routes/automationRoutes";
 import { registerVenueRoutes } from "./routes/venueRoutes";
+import { registerTrustRoutes } from "./routes/trustRoutes";
+import { renderRobotsTxt, renderSitemapXml } from "./lib/seoMeta";
 
 export interface ApiAppOptions {
   rateLimiter?: RateLimiterOptions;
@@ -108,7 +110,9 @@ export function createApiApp(options: ApiAppOptions = {}): express.Express {
   app.get("/api/health", (_req, res) => {
     const geminiConfigured = Boolean(process.env.GEMINI_API_KEY?.trim());
     const emailConfigured = Boolean(getResendConfig());
-    const mapsConfigured = Boolean(process.env.GOOGLE_MAPS_PLATFORM_KEY?.trim());
+    const mapsConfigured = Boolean(
+      process.env.VITE_GOOGLE_MAPS_API_KEY?.trim() || process.env.GOOGLE_MAPS_PLATFORM_KEY?.trim()
+    );
     const appUrlConfigured = Boolean(process.env.APP_URL?.trim());
     res.json({
       ok: true,
@@ -120,6 +124,15 @@ export function createApiApp(options: ApiAppOptions = {}): express.Express {
     });
   });
 
+  // Dynamic APP_URL-aware robots.txt and sitemap.xml (falls back cleanly to relative paths)
+  app.get("/robots.txt", (_req, res) => {
+    res.type("text/plain").send(renderRobotsTxt(process.env.APP_URL));
+  });
+
+  app.get("/sitemap.xml", (_req, res) => {
+    res.type("application/xml").send(renderSitemapXml(process.env.APP_URL));
+  });
+
   // Per-IP sliding window rate limiter for /api/* routes
   app.use("/api", createApiRateLimiter(options.rateLimiter));
 
@@ -128,6 +141,7 @@ export function createApiApp(options: ApiAppOptions = {}): express.Express {
   registerOutreachRoutes(apiRouter);
   registerAutomationRoutes(apiRouter);
   registerVenueRoutes(apiRouter);
+  registerTrustRoutes(apiRouter);
   app.use("/api", apiRouter);
 
   // Return JSON 404 for unknown API endpoints instead of falling through to SPA HTML

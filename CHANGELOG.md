@@ -15,11 +15,15 @@ Flagship local-first release unifying consumer photo/video/voice redaction, batc
 - **Release Readiness Docs**: Updated `README.md` with honest technical boundaries and dual GPLv3/commercial OEM licensing, plus `docs/RELEASE_CHECKLIST.md` with 6-week phased rollout gates and store submission copy.
 
 ### Changed
-- **Single-Source Versioning**: Standardized `package.json` and `src/lib/appVersion.ts` to `2.6.0` (`v2.6.0` / `v2.6`), added manual Rollup vendor chunks for muxers and MediaPipe, and synced `package-lock.json` (`npm ci --dry-run` verified).
-- **Type Safety**: Removed remaining `as any` casts in `src/lib/webgpuRedactor.ts` and `src/hooks/useLiveBeaconPeer.ts` in favor of explicit browser capability interfaces.
-- **CI Release Guard**: Added version/manifest alignment verification to `.github/workflows/ci.yml` alongside `npm ci`, type check, 80-test suite, production build, and Playwright E2E.
+- **Single-Source Versioning**: Standardized `package.json` and `src/lib/appVersion.ts` to `2.6.0` (`v2.6.0` / `v2.6`), added manual Rollup vendor chunks for muxers and MediaPipe, and consolidated to a single `package-lock.json` lockfile (removed `bun.lock`).
+- **Social Launch Banners**: Added 16:9 dark preview banner (`/public/og-banner-dark.jpg`, wired into `index.html`) and light press-kit variant (`/public/og-banner-light.jpg`).
+- **Dynamic `APP_URL` SEO & Gzip Compression**: Added zero-dependency `server/lib/seoMeta.ts` to inject absolute `canonical`, `og:url`, `og:image`, and `twitter:image` tags when `APP_URL` is configured (relative fallback locally), serve `/robots.txt` and `/sitemap.xml` dynamically, and gzip-stream built `.js/.css/.svg/.json/.webmanifest/.wasm/.tflite` assets (`>1 KB`) with immutable caching for `.wasm`/`.tflite`.
+- **Full Component Modularization**: Split all 11 oversized UI modules (`>1,000` lines — `PhotoPrivacyRedactor`, `GoogleMapsPrivacyRadar`, `App.tsx`, `SimpleCitizenShield`, `BeaconOverviewTab`, `PrivacyPassportModal`, `OemComplianceTab`, `AudioLab`, `BeaconSettingsTab`, `BeaconFacesTab`, and `BeaconConnectivityAndLockTabs`) into focused sub-components and hooks while preserving DOM IDs, props, exports, and local storage schemas.
+- **Type Safety**: Removed remaining `as any` casts across refactored modules, `src/lib/webgpuRedactor.ts`, and `src/hooks/useLiveBeaconPeer.ts` in favor of explicit TypeScript interfaces.
+- **CI Release Guard**: Added version/manifest alignment verification to `.github/workflows/ci.yml` alongside `npm ci`, type check, unit/API/SSR tests, production build, and Playwright E2E.
 
 ### Removed
+- Deleted `bun.lock` to standardize exclusively on `package-lock.json` / `npm ci`.
 - Deleted 12 mock-only/orphaned simulator modules and legacy Apple Maps radar stub to pare BlurBubble down to a lean, credible consumer + OEM core.
 
 ---

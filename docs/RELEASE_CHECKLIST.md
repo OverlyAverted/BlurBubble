@@ -10,15 +10,17 @@ Phased release tracker for shipping the **free GPLv3 consumer Web PWA** first, f
 
 ### Phase 0 — Pre-Flight Hardening (Week 1)
 - [x] Standardize version to `v2.6.0` across `package.json` and `src/lib/appVersion.ts`
-- [x] Sync `package-lock.json` (`npm ci --dry-run` verified) and standardize CI on `npm ci`
+- [x] Consolidate to single `package-lock.json` lockfile (removed `bun.lock`) and standardize CI on `npm ci`
 - [x] Rewrite `README.md` to reflect real v2.6.0 features, dual GPLv3/OEM licensing, and honest BLE/C2PA scope boundaries
 - [x] Publish `CHANGELOG.md` summarizing v2.6.0 and v2.5.0
 - [x] Update `public/privacy.html` to cover voice redaction, batch ZIP processing, and Share Sheet cache cleanup
-- [x] Enrich `index.html` OpenGraph/Twitter image metadata and `WebApplication` JSON-LD (`softwareVersion`, `license`)
+- [x] Enrich `index.html` OpenGraph/Twitter image metadata and `WebApplication` JSON-LD (`softwareVersion`, `license`, `isAccessibleForFree`)
+- [x] Generate widescreen social launch banners (`/public/og-banner-dark.jpg` wired into `index.html` and `/public/og-banner-light.jpg` press-kit variant)
+- [x] Implement dynamic `APP_URL` SEO injection (`canonical`, `og:url`, `og:image`, `twitter:image`, `/robots.txt`, `/sitemap.xml`) with local relative fallback and zero-dep gzip serving (`server/lib/seoMeta.ts`)
+- [x] Modularize all 11 oversized components (`>1,000` lines) into focused sub-components/hooks with zero `as any` casts
 - [x] Add automated version/manifest sync check to `.github/workflows/ci.yml`
-- [ ] **External**: Set final production domain (replace relative canonical/sitemap/OG URLs in `index.html`, `public/robots.txt`, and `public/sitemap.xml` once DNS is bound)
-- [ ] **External**: Confirm `public/og-banner-1200x630.png` custom social card image (currently uses `/pwa-512x512.png`)
-- [ ] **Mandatory CI Gate**: Run `npm run test:e2e` green in GitHub Actions or local machine with Playwright Chromium installed (container image does not ship Chromium binaries)
+- [x] **Chromium E2E Suite Verified**: Installed Playwright Chromium (`161.0.8219.4`) and ran `npm run test:e2e` — **8/8 passed** in 13.1s (`e2e/blurbubble.spec.ts`)
+- [ ] **External**: Set `APP_URL` environment variable on production host once final DNS domain is bound (`docs/STORE_SIGNING_AND_CREDENTIALS.md`)
 - [ ] **External**: Decide whether commercial OEM pricing shows indicative tiers or stays "Request Quote" only
 - [ ] **External**: Optionally configure `RESEND_API_KEY` + `OUTREACH_FROM_EMAIL` (and `GOOGLE_MAPS_PLATFORM_KEY` if live maps tiles are desired at launch); otherwise keep local download fallback copy honest
 

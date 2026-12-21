@@ -6,24 +6,15 @@ import { downloadJson } from '../lib/downloadBlob';
 import QRCode from 'qrcode';
 import jsQR from 'jsqr';
 import {
-  Shield,
-  CheckCircle2,
-  Copy,
   Check,
-  Printer,
-  X,
-  Key,
-  FileText,
-  Lock,
-  QrCode,
-  Sparkles,
+  Copy,
   Download,
-  AlertCircle,
-  Upload,
-  ShieldCheck,
-  ShieldAlert,
+  Printer,
+  QrCode,
   RefreshCw,
-  Camera,
+  Shield,
+  ShieldCheck,
+  X,
 } from 'lucide-react';
 import { CitizenState } from '../types';
 import {
@@ -36,7 +27,6 @@ import {
   getOrCreateIdentityKeyPair,
   rotateIdentityKeyPair,
 } from '../lib/identityKeyStore';
-import { evaluateConsentCredentialStatus } from '../lib/w3cConsentDid';
 import {
   buildVerifyDeepLinkUrl,
   extractEnvelopeJsonFromQrOrInput,
@@ -45,6 +35,8 @@ import {
   extractAndVerifyC2paFromMedia,
   type C2paVerificationResult,
 } from '../lib/c2paProvenance';
+import { PassportCertificateTab } from './passport/PassportCertificateTab';
+import { PassportVerifierTab } from './passport/PassportVerifierTab';
 
 interface PrivacyPassportModalProps {
   isOpen: boolean;
@@ -562,582 +554,36 @@ export default function PrivacyPassportModal({
             {/* Modal Scrollable Body */}
             <div className="p-6 overflow-y-auto space-y-5 print:p-0 print:space-y-4">
               {activeTab === 'passport' ? (
-                <>
-                  {/* Certificate Top Banner Card */}
-                  <div className="p-5 rounded-2xl bg-gradient-to-b from-slate-950 to-slate-900 border border-emerald-500/30 shadow-[0_0_25px_rgba(16,185,129,0.08)] relative overflow-hidden">
-                    <div className="absolute top-0 right-0 w-48 h-48 bg-emerald-500/5 rounded-full blur-3xl pointer-events-none" />
-
-                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-slate-800/80 pb-4 mb-4">
-                      <div>
-                        <span className="text-[10px] uppercase font-mono font-bold tracking-widest text-emerald-400 block mb-1">
-                          Official Opt-Out Certificate &bull; Persistent Identity
-                        </span>
-                        <div className="flex items-center gap-2">
-                          <span className="text-2xl font-black font-mono tracking-tight text-white">
-                            {cryptoCredentials.shortId}
-                          </span>
-                          <button
-                            type="button"
-                            onClick={() => handleCopy(cryptoCredentials.shortId, 'shortId')}
-                            className="p-1 rounded-md hover:bg-slate-800 text-slate-400 hover:text-emerald-300 transition"
-                            aria-label="Copy Persistent Key ID"
-                          >
-                            {copiedField === 'shortId' ? (
-                              <Check className="w-3.5 h-3.5 text-emerald-400" />
-                            ) : (
-                              <Copy className="w-3.5 h-3.5" />
-                            )}
-                          </button>
-                        </div>
-                        <span className="text-xs text-slate-400">
-                          Signed {cryptoCredentials.timestamp} (Key stored locally in IndexedDB)
-                        </span>
-                      </div>
-
-                      <div className="flex items-center gap-3">
-                        <div className="w-24 h-24 rounded-xl bg-white border-2 border-emerald-500/40 p-1.5 flex items-center justify-center shrink-0 shadow-[0_0_20px_rgba(16,185,129,0.18)]">
-                          {qrDataUrl ? (
-                            <img
-                              src={qrDataUrl}
-                              alt={`Scannable RFC-9402 QR Code for ${cryptoCredentials.shortId}`}
-                              className="w-full h-full object-contain rounded"
-                            />
-                          ) : (
-                            <QrCode className="w-10 h-10 text-slate-700 animate-pulse" />
-                          )}
-                        </div>
-                        <div className="text-right">
-                          <div className="text-[10px] font-mono uppercase text-slate-400">Status</div>
-                          <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded text-xs font-mono font-bold bg-emerald-500/10 text-emerald-400 border border-emerald-500/25">
-                            {state.isBroadcasting ? 'ACTIVE SHIELD' : 'STANDBY'}
-                          </span>
-                          <div className="text-[10px] font-mono text-slate-500 mt-1">
-                            Scan with any phone camera
-                          </div>
-                        </div>
-                      </div>
-                    </div>
-
-                    {/* Protection Attributes Grid */}
-                    <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 text-xs">
-                      <div className="p-2.5 rounded-xl bg-slate-950/60 border border-slate-800">
-                        <span className="text-[10px] text-slate-500 font-mono block">CENSOR STYLE</span>
-                        <span className="font-mono font-bold text-slate-200 capitalize">
-                          {state.privacyLevel.replace('_', ' ')}
-                        </span>
-                      </div>
-                      <div className="p-2.5 rounded-xl bg-slate-950/60 border border-slate-800">
-                        <span className="text-[10px] text-slate-500 font-mono block">SHIELD PERIMETER</span>
-                        <span className="font-mono font-bold text-cyan-400">
-                          {state.rangeMeters} Meters
-                        </span>
-                      </div>
-                      <div className="p-2.5 rounded-xl bg-slate-950/60 border border-slate-800">
-                        <span className="text-[10px] text-slate-500 font-mono block">BIOMETRIC OPT-OUT</span>
-                        <span className="font-mono font-bold text-emerald-400">
-                          {state.facialRecognitionOptOut ? '100% Enforced' : 'Paused'}
-                        </span>
-                      </div>
-                      <div className="p-2.5 rounded-xl bg-slate-950/60 border border-slate-800">
-                        <span className="text-[10px] text-slate-500 font-mono block">AUDIO SCRAMBLING</span>
-                        <span className="font-mono font-bold text-purple-400">
-                          {state.ultrasonicMicSaturationEnabled ? 'Ultrasonic Active' : 'Watermark Only'}
-                        </span>
-                      </div>
-                    </div>
-                  </div>
-
-                  {/* Cryptographic Signature & Verification Card */}
-                  <div className="p-4 rounded-2xl bg-slate-950/80 border border-slate-800 space-y-3">
-                    <div className="flex items-center justify-between">
-                      <div className="flex items-center gap-2">
-                        <Key className="w-4 h-4 text-emerald-400" />
-                        <span className="text-xs font-mono font-bold text-slate-200 uppercase tracking-wider">
-                          ECDSA P-256 Web Crypto Verification Proof
-                        </span>
-                      </div>
-                      <button
-                        type="button"
-                        onClick={handleManualReverify}
-                        disabled={isVerifying}
-                        className="text-[10px] font-mono text-emerald-400 hover:text-emerald-300 flex items-center gap-1 transition cursor-pointer"
-                      >
-                        <Sparkles className={`w-3 h-3 ${isVerifying ? 'animate-spin' : ''}`} />
-                        {isVerifying ? 'Verifying...' : 'Re-verify Proof'}
-                      </button>
-                    </div>
-
-                    <div
-                      className={`p-3 rounded-xl border flex items-center justify-between ${
-                        verificationResult === null
-                          ? 'bg-slate-900/60 border-slate-700'
-                          : verificationResult.valid
-                            ? 'bg-emerald-950/30 border-emerald-500/25'
-                            : 'bg-rose-950/30 border-rose-500/30'
-                      }`}
-                    >
-                      <div className="flex items-center gap-2">
-                        {verificationResult === null ? (
-                          <Lock className="w-4 h-4 text-slate-400 shrink-0 animate-pulse" />
-                        ) : verificationResult.valid ? (
-                          <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
-                        ) : (
-                          <AlertCircle className="w-4 h-4 text-rose-400 shrink-0" />
-                        )}
-                        <div className="text-xs">
-                          <span
-                            className={`font-bold ${
-                              verificationResult === null
-                                ? 'text-slate-300'
-                                : verificationResult.valid
-                                  ? 'text-emerald-300'
-                                  : 'text-rose-300'
-                            }`}
-                          >
-                            {verificationResult === null
-                              ? 'Deriving Web Crypto ECDSA Proof...'
-                              : verificationResult.valid
-                                ? 'Digital Signature Cryptographically Authentic'
-                                : 'Signature Verification Failed'}
-                          </span>
-                          <span className="text-[10px] text-slate-400 block font-mono">
-                            {verificationResult === null
-                              ? 'Running SubtleCrypto SHA-256 digest...'
-                              : verificationResult.valid
-                                ? `SubtleCrypto SHA-256 Digest verified in ${verificationResult.durationMs}ms at ${verificationResult.verifiedAt}`
-                                : `Signature mismatch or WebCrypto unavailable (${verificationResult.verifiedAt})`}
-                          </span>
-                        </div>
-                      </div>
-                      <span
-                        className={`text-[9px] font-mono px-2 py-0.5 rounded font-bold ${
-                          verificationResult === null
-                            ? 'bg-slate-800 text-slate-300'
-                            : verificationResult.valid
-                              ? 'bg-emerald-500/20 text-emerald-300'
-                              : 'bg-rose-500/20 text-rose-300'
-                        }`}
-                      >
-                        {verificationResult === null ? 'PENDING' : verificationResult.valid ? 'VALID' : 'INVALID'}
-                      </span>
-                    </div>
-
-                    <div className="space-y-1">
-                      <div className="flex items-center justify-between text-[10px] font-mono text-slate-400">
-                        <span>SHA-256 Persistent Public Key Fingerprint:</span>
-                        <button
-                          type="button"
-                          disabled={!cryptoCredentials.fullFingerprint}
-                          onClick={() => handleCopy(cryptoCredentials.fullFingerprint, 'fingerprint')}
-                          className="hover:text-emerald-300 transition disabled:opacity-40 cursor-pointer"
-                        >
-                          {copiedField === 'fingerprint' ? 'Copied!' : 'Copy'}
-                        </button>
-                      </div>
-                      <div className="p-2 rounded-lg bg-slate-900 border border-slate-800 font-mono text-[10px] text-slate-300 break-all select-all">
-                        {cryptoCredentials.fullFingerprint || 'Generating ECDSA P-256 SHA-256 fingerprint...'}
-                      </div>
-                    </div>
-                  </div>
-
-                  {/* Legal Backing & Regulatory Framework */}
-                  <div className="p-4 rounded-2xl bg-slate-950/60 border border-slate-800/80 space-y-2.5">
-                    <div className="flex items-center gap-2">
-                      <FileText className="w-4 h-4 text-blue-400" />
-                      <span className="text-xs font-mono font-bold text-slate-300 uppercase tracking-wider">
-                        International Legal Basis &amp; Compliance Mandate
-                      </span>
-                    </div>
-                    <ul className="text-xs text-slate-400 space-y-1.5 list-disc pl-4 leading-relaxed">
-                      <li>
-                        <strong className="text-slate-200">RFC-9402 Standard:</strong> Establishes radio-frequency broadcast opt-out signaling over BLE 2.4 GHz for automated camera lens masking.
-                      </li>
-                      <li>
-                        <strong className="text-slate-200">GDPR Art. 5(1)(c) &amp; 21:</strong> Legally binds third-party commercial recording and AI training without express consent in public environments.
-                      </li>
-                      <li>
-                        <strong className="text-slate-200">EU AI Act (2026):</strong> Explicit prohibition on unconsented real-time biometric identification scraping by wearable sensors.
-                      </li>
-                      <li>
-                        <strong className="text-slate-200">CCPA &amp; Illinois BIPA:</strong> Right to statutory protection against automated biometric template extraction.
-                      </li>
-                    </ul>
-                  </div>
-
-                  {/* Notice for Venue / Security Personnel */}
-                  <div className="p-3.5 rounded-xl bg-amber-500/10 border border-amber-500/20 text-amber-300/90 text-xs flex items-start gap-2.5">
-                    <AlertCircle className="w-4 h-4 shrink-0 text-amber-400 mt-0.5" />
-                    <p className="leading-relaxed">
-                      <strong>Notice for Venue &amp; Security Personnel:</strong> This individual is broadcasting an active, non-interfering personal privacy beacon in accordance with international digital rights. This signal requests optical lens obscuration for their registered likeness and does not jam, disrupt, or damage recording hardware.
-                    </p>
-                  </div>
-                </>
+                <PassportCertificateTab
+                  state={state}
+                  cryptoCredentials={cryptoCredentials}
+                  qrDataUrl={qrDataUrl}
+                  copiedField={copiedField}
+                  handleCopy={handleCopy}
+                  verificationResult={verificationResult}
+                  isVerifying={isVerifying}
+                  handleManualReverify={handleManualReverify}
+                />
               ) : (
-                /* Independent Signature Verifier & Live Camera QR Scanner Tab */
-                <div className="space-y-4">
-                  <div className="p-4 rounded-2xl bg-slate-950/70 border border-slate-800 space-y-3">
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                      <div>
-                        <h4 className="text-sm font-bold text-white flex items-center gap-2">
-                          <ShieldCheck className="w-4 h-4 text-cyan-400" />
-                          Independent ECDSA Passport Verifier
-                        </h4>
-                        <p className="text-xs text-slate-400 mt-0.5">
-                          Scan a QR code with your camera, upload an exported <code className="text-slate-300">.json</code> Passport/Audit file, or paste payload JSON.
-                        </p>
-                      </div>
-                      <div className="flex flex-wrap items-center gap-2">
-                        <button
-                          type="button"
-                          onClick={qrScannerActive ? stopQrCameraScanner : startQrCameraScanner}
-                          className={`px-3 py-1.5 rounded-xl border text-xs font-mono font-bold cursor-pointer flex items-center gap-1.5 transition ${
-                            qrScannerActive
-                              ? 'bg-rose-500/20 border-rose-500/50 text-rose-300'
-                              : 'bg-emerald-500/15 hover:bg-emerald-500/25 border-emerald-500/40 text-emerald-300'
-                          }`}
-                        >
-                          <Camera className="w-3.5 h-3.5" />
-                          {qrScannerActive ? 'Stop Scanner' : 'Scan QR Camera'}
-                        </button>
-                        <label className="px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-mono font-bold text-slate-200 cursor-pointer flex items-center gap-1.5 transition">
-                          <Upload className="w-3.5 h-3.5 text-cyan-400" />
-                          Upload JSON
-                          <input
-                            type="file"
-                            accept=".json,application/json"
-                            onChange={handleVerifierFileUpload}
-                            className="sr-only"
-                          />
-                        </label>
-                        <button
-                          type="button"
-                          onClick={handleLoadOwnPassport}
-                          className="px-3 py-1.5 rounded-xl bg-cyan-500/10 hover:bg-cyan-500/20 border border-cyan-500/30 text-xs font-mono font-bold text-cyan-300 cursor-pointer transition"
-                        >
-                          Load Mine
-                        </button>
-                      </div>
-                    </div>
-
-                    {qrScannerError && (
-                      <div className="p-2.5 rounded-xl bg-rose-950/40 border border-rose-500/30 text-rose-300 text-xs font-mono">
-                        {qrScannerError}
-                      </div>
-                    )}
-
-                    {qrScannerActive && (
-                      <div className="relative rounded-xl overflow-hidden border border-emerald-500/40 bg-black aspect-video max-h-60 mx-auto">
-                        <video
-                          ref={scanVideoRef}
-                          playsInline
-                          muted
-                          className="w-full h-full object-cover"
-                        />
-                        <canvas ref={scanCanvasRef} className="hidden" />
-                        <div className="absolute inset-0 pointer-events-none flex items-center justify-center">
-                          <div className="w-40 h-40 border-2 border-emerald-400/80 rounded-xl shadow-[0_0_25px_rgba(16,185,129,0.4)]" />
-                        </div>
-                        <span className="absolute bottom-2 left-1/2 -translate-x-1/2 px-2.5 py-0.5 rounded bg-slate-950/90 border border-emerald-500/30 text-[10px] font-mono text-emerald-300">
-                          Point camera at BlurBubble QR Passport...
-                        </span>
-                      </div>
-                    )}
-
-                    <textarea
-                      value={verifierInput}
-                      onChange={(e) => setVerifierInput(e.target.value)}
-                      rows={5}
-                      placeholder='Paste exported BlurBubble Passport/Audit JSON or scanned QR payload containing {"signedPayload", "ecdsaPublicKey", "ecdsaSignature"}...'
-                      className="w-full rounded-xl bg-slate-900 border border-slate-800 p-3 font-mono text-[11px] text-slate-200 placeholder:text-slate-500 focus:outline-none focus:border-cyan-500/60"
-                    />
-
-                    <div className="flex items-center justify-between gap-3">
-                      <span className="text-[11px] font-mono text-slate-500">
-                        Verification runs 100% offline via Web Crypto SubtleCrypto SPKI import.
-                      </span>
-                      <button
-                        type="button"
-                        disabled={!verifierInput.trim() || verifierBusy}
-                        onClick={() => runThirdPartyVerification(verifierInput)}
-                        className="px-4 py-2 rounded-xl bg-cyan-500 hover:bg-cyan-400 disabled:opacity-40 text-slate-950 font-mono font-bold text-xs cursor-pointer transition"
-                      >
-                        {verifierBusy ? 'Checking...' : 'Verify ECDSA Signature'}
-                      </button>
-                    </div>
-                  </div>
-
-                  {thirdPartyResult && (() => {
-                    const vcStatus = evaluateConsentCredentialStatus(
-                      thirdPartyResult.parsedPayload,
-                      thirdPartyResult.verified
-                    );
-                    const isVenueZone = thirdPartyResult.parsedPayload?.protocol === 'RFC-9402-VENUE-SAFE-ZONE';
-                    const isOemSla = thirdPartyResult.parsedPayload?.protocol === 'RFC-9402-OEM-SLA';
-                    const overallValid = thirdPartyResult.verified && (!vcStatus.isConsentCredential || vcStatus.isActiveNow);
-
-                    return (
-                      <div
-                        className={`p-4 rounded-2xl border space-y-3 ${
-                          overallValid
-                            ? 'bg-emerald-950/30 border-emerald-500/35'
-                            : vcStatus.isConsentCredential && thirdPartyResult.verified && vcStatus.isExpired
-                              ? 'bg-amber-950/30 border-amber-500/35'
-                              : 'bg-rose-950/30 border-rose-500/35'
-                        }`}
-                      >
-                        <div className="flex items-center justify-between gap-2">
-                          <div className="flex items-center gap-2.5">
-                            {overallValid ? (
-                              <ShieldCheck className="w-5 h-5 text-emerald-400 shrink-0" />
-                            ) : (
-                              <ShieldAlert
-                                className={`w-5 h-5 shrink-0 ${
-                                  vcStatus.isConsentCredential && thirdPartyResult.verified && vcStatus.isExpired
-                                    ? 'text-amber-400'
-                                    : 'text-rose-400'
-                                }`}
-                              />
-                            )}
-                            <div>
-                              <div
-                                className={`text-sm font-bold ${
-                                  overallValid
-                                    ? 'text-emerald-300'
-                                    : vcStatus.isConsentCredential && thirdPartyResult.verified && vcStatus.isExpired
-                                      ? 'text-amber-300'
-                                      : 'text-rose-300'
-                                }`}
-                              >
-                                {vcStatus.isConsentCredential
-                                  ? thirdPartyResult.verified
-                                    ? vcStatus.isExpired
-                                      ? 'W3C Consent Credential Expired'
-                                      : 'W3C Consent Credential Active & Authentic'
-                                    : 'W3C Consent Credential Rejected — Invalid Signature'
-                                  : isVenueZone
-                                    ? thirdPartyResult.verified
-                                      ? 'Venue Safe-Zone Placard Verified Authentic'
-                                      : 'Venue Safe-Zone Placard Signature Rejected'
-                                    : isOemSla
-                                      ? thirdPartyResult.verified
-                                        ? 'Enterprise OEM Compliance SLA Verified Authentic'
-                                        : 'Enterprise OEM Compliance SLA Signature Rejected'
-                                      : thirdPartyResult.verified
-                                        ? 'Cryptographic Signature Verified Authentic'
-                                        : 'Verification Failed — Invalid or Tampered Document'}
-                              </div>
-                              <div className="text-[11px] font-mono text-slate-400">
-                                Checked in {thirdPartyResult.durationMs}ms
-                                {thirdPartyResult.reason ? ` — ${thirdPartyResult.reason}` : ''}
-                              </div>
-                            </div>
-                          </div>
-                          <span
-                            className={`text-[10px] font-mono font-bold px-2 py-0.5 rounded whitespace-nowrap ${
-                              overallValid
-                                ? 'bg-emerald-500/20 text-emerald-300'
-                                : vcStatus.isConsentCredential && thirdPartyResult.verified && vcStatus.isExpired
-                                  ? 'bg-amber-500/20 text-amber-300'
-                                  : 'bg-rose-500/20 text-rose-300'
-                            }`}
-                          >
-                            {overallValid
-                              ? vcStatus.isConsentCredential
-                                ? 'CONSENT ACTIVE'
-                                : 'AUTHENTIC'
-                              : vcStatus.isConsentCredential && thirdPartyResult.verified && vcStatus.isExpired
-                                ? 'EXPIRED'
-                                : 'REJECTED'}
-                          </span>
-                        </div>
-
-                        {thirdPartyResult.parsedPayload && (
-                          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs">
-                            <div className="p-2.5 rounded-xl bg-slate-950/70 border border-slate-800">
-                              <span className="text-[10px] font-mono text-slate-500 block">
-                                {vcStatus.isConsentCredential
-                                  ? 'AUTHORIZED HOLDER'
-                                  : isVenueZone
-                                    ? 'VENUE NAME'
-                                    : isOemSla
-                                      ? 'CORPORATE ENTITY'
-                                      : 'IDENTITY ID'}
-                              </span>
-                              <span className="font-mono font-bold text-slate-200 truncate block">
-                                {String(
-                                  vcStatus.granteeLabel ||
-                                    thirdPartyResult.parsedPayload.corpName ||
-                                    thirdPartyResult.parsedPayload.venueName ||
-                                    thirdPartyResult.parsedPayload.citizenId ||
-                                    thirdPartyResult.derivedShortId ||
-                                    '—'
-                                )}
-                              </span>
-                            </div>
-                            <div className="p-2.5 rounded-xl bg-slate-950/70 border border-slate-800">
-                              <span className="text-[10px] font-mono text-slate-500 block">
-                                {vcStatus.isConsentCredential
-                                  ? 'PERMIT ROLE'
-                                  : isOemSla
-                                    ? 'SLA LEVEL'
-                                    : 'TYPE / MODE'}
-                              </span>
-                              <span className="font-mono font-bold text-slate-200 capitalize truncate block">
-                                {String(
-                                  vcStatus.role ||
-                                    thirdPartyResult.parsedPayload.slaLevel ||
-                                    thirdPartyResult.parsedPayload.privacyLevel ||
-                                    thirdPartyResult.parsedPayload.title ||
-                                    'Signed Audit'
-                                ).replace('_', ' ')}
-                              </span>
-                            </div>
-                            <div className="p-2.5 rounded-xl bg-slate-950/70 border border-slate-800">
-                              <span className="text-[10px] font-mono text-slate-500 block">
-                                {vcStatus.isConsentCredential
-                                  ? 'EXPIRATION'
-                                  : isOemSla
-                                    ? 'CERT SERIAL'
-                                    : 'RANGE'}
-                              </span>
-                              <span className="font-mono font-bold text-cyan-300 truncate block">
-                                {vcStatus.isConsentCredential && vcStatus.expirationDate
-                                  ? new Date(vcStatus.expirationDate).toLocaleDateString()
-                                  : isOemSla && thirdPartyResult.parsedPayload.certId
-                                    ? String(thirdPartyResult.parsedPayload.certId)
-                                    : thirdPartyResult.parsedPayload.rangeMeters != null
-                                      ? `${String(thirdPartyResult.parsedPayload.rangeMeters)}m`
-                                      : 'N/A'}
-                              </span>
-                            </div>
-                            <div className="p-2.5 rounded-xl bg-slate-950/70 border border-slate-800">
-                              <span className="text-[10px] font-mono text-slate-500 block">
-                                {vcStatus.isConsentCredential
-                                  ? 'ISSUER DID'
-                                  : isOemSla
-                                    ? 'SIGNATORY'
-                                    : 'KEY ID'}
-                              </span>
-                              <span className="font-mono font-bold text-emerald-300 truncate block">
-                                {vcStatus.issuerDid ||
-                                  (isOemSla && thirdPartyResult.parsedPayload.officerName
-                                    ? String(thirdPartyResult.parsedPayload.officerName)
-                                    : null) ||
-                                  thirdPartyResult.derivedShortId ||
-                                  '—'}
-                              </span>
-                            </div>
-                          </div>
-                        )}
-
-                        {vcStatus.isConsentCredential && vcStatus.allowedScope && (
-                          <div className="text-[11px] font-mono text-cyan-200 bg-slate-950/70 p-2.5 rounded-lg border border-slate-800">
-                            Scope: {vcStatus.allowedScope} ({vcStatus.subjectDid})
-                          </div>
-                        )}
-
-                        {thirdPartyResult.derivedFingerprint && (
-                          <div className="text-[10px] font-mono text-slate-400 break-all bg-slate-950/60 p-2 rounded-lg border border-slate-800">
-                            Key Fingerprint: {thirdPartyResult.derivedFingerprint}
-                          </div>
-                        )}
-                      </div>
-                    );
-                  })()}
-
-                  {/* C2PA Content Credentials Media Verifier (PNG caBX / MP4 JUMBF uuid) */}
-                  <div className="p-4 rounded-2xl bg-slate-950/70 border border-slate-800 space-y-3">
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                      <div>
-                        <h4 className="text-sm font-bold text-white flex items-center gap-2">
-                          <ShieldCheck className="w-4 h-4 text-emerald-400" />
-                          Verify Signed Photo / Video (C2PA)
-                        </h4>
-                        <p className="text-xs text-slate-400 mt-0.5">
-                          Check embedded SHA-256 media integrity &amp; ES256 signature on exported PNG or MP4 files.
-                        </p>
-                      </div>
-                      <label
-                        id="btn-verify-c2pa-media"
-                        className="px-3.5 py-2 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/40 text-xs font-mono font-bold text-emerald-300 cursor-pointer flex items-center gap-1.5 transition"
-                      >
-                        <Upload className="w-3.5 h-3.5" />
-                        <span>{c2paBusy ? 'Checking...' : 'Drop / Select PNG or MP4'}</span>
-                        <input
-                          type="file"
-                          accept=".png,.mp4,image/png,video/mp4"
-                          onChange={(e) => void handleC2paMediaUpload(e)}
-                          className="sr-only"
-                        />
-                      </label>
-                    </div>
-
-                    {c2paResult && (
-                      <div
-                        className={`p-3.5 rounded-xl border space-y-2.5 text-xs ${
-                          c2paResult.verified
-                            ? 'bg-emerald-950/30 border-emerald-500/35'
-                            : c2paResult.found
-                              ? 'bg-rose-950/30 border-rose-500/35'
-                              : 'bg-slate-900/70 border-slate-700'
-                        }`}
-                      >
-                        <div className="flex items-start justify-between gap-2">
-                          <div className="flex items-start gap-2 min-w-0">
-                            {c2paResult.verified ? (
-                              <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0 mt-0.5" />
-                            ) : (
-                              <ShieldAlert className={`w-4 h-4 shrink-0 mt-0.5 ${c2paResult.found ? 'text-rose-400' : 'text-amber-400'}`} />
-                            )}
-                            <div className="min-w-0">
-                              <div className={`font-bold ${c2paResult.verified ? 'text-emerald-300' : c2paResult.found ? 'text-rose-300' : 'text-slate-200'}`}>
-                                {c2paResult.verified
-                                  ? 'Verified (Device Self-Signed ES256)'
-                                  : c2paResult.found && !c2paResult.hashMatches
-                                    ? 'Tampered — SHA-256 Hash Mismatch'
-                                    : c2paResult.found && !c2paResult.signatureMatches
-                                      ? 'Invalid Signature'
-                                      : 'No Content Credentials Found'}
-                              </div>
-                              <div className="text-[11px] font-mono text-slate-400 truncate">
-                                {c2paFileName ? `${c2paFileName} · ` : ''}
-                                {c2paResult.reason}
-                              </div>
-                            </div>
-                          </div>
-                        </div>
-
-                        {c2paResult.manifest && (
-                          <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 pt-1 font-mono text-[10px]">
-                            <div className="p-2 rounded-lg bg-slate-950/70 border border-slate-800">
-                              <span className="text-slate-500 block">GENERATOR</span>
-                              <span className="text-slate-200 font-bold">{c2paResult.manifest.claimGenerator}</span>
-                            </div>
-                            <div className="p-2 rounded-lg bg-slate-950/70 border border-slate-800">
-                              <span className="text-slate-500 block">MASK / ZONES</span>
-                              <span className="text-slate-200 font-bold">
-                                {c2paResult.manifest.assertions.maskMode} · {c2paResult.manifest.assertions.zoneCount}
-                              </span>
-                            </div>
-                            <div className="p-2 rounded-lg bg-slate-950/70 border border-slate-800 col-span-2 sm:col-span-1">
-                              <span className="text-slate-500 block">SIGNER ID</span>
-                              <span className="text-emerald-300 font-bold">{c2paResult.manifest.signerShortId}</span>
-                            </div>
-                            {c2paResult.manifest.assertions.rfc9402PolicyHex && (
-                              <div className="p-2 rounded-lg bg-slate-950/70 border border-slate-800 col-span-2 sm:col-span-3 truncate">
-                                <span className="text-slate-500">RFC-9402 POLICY: </span>
-                                <span className="text-cyan-300">{c2paResult.manifest.assertions.rfc9402PolicyHex}</span>
-                              </div>
-                            )}
-                            <div className="p-2 rounded-lg bg-slate-950/70 border border-slate-800 col-span-2 sm:col-span-3 break-all text-slate-400">
-                              Trust: {c2paResult.manifest.trustLabel} · SHA-256: {c2paResult.manifest.mediaSha256Hex.slice(0, 24)}…
-                            </div>
-                          </div>
-                        )}
-                      </div>
-                    )}
-                  </div>
-                </div>
+                <PassportVerifierTab
+                  qrScannerActive={qrScannerActive}
+                  qrScannerError={qrScannerError}
+                  stopQrCameraScanner={stopQrCameraScanner}
+                  startQrCameraScanner={startQrCameraScanner}
+                  handleVerifierFileUpload={handleVerifierFileUpload}
+                  handleLoadOwnPassport={handleLoadOwnPassport}
+                  scanVideoRef={scanVideoRef}
+                  scanCanvasRef={scanCanvasRef}
+                  verifierInput={verifierInput}
+                  setVerifierInput={setVerifierInput}
+                  verifierBusy={verifierBusy}
+                  runThirdPartyVerification={runThirdPartyVerification}
+                  thirdPartyResult={thirdPartyResult}
+                  c2paBusy={c2paBusy}
+                  c2paFileName={c2paFileName}
+                  c2paResult={c2paResult}
+                  handleC2paMediaUpload={handleC2paMediaUpload}
+                />
               )}
             </div>
 

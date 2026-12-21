@@ -43,6 +43,8 @@ import {
 import { renderVenuePlacardPngBlob } from '../lib/venuePlacardCanvas';
 import { buildVerifyDeepLinkUrl } from '../lib/qrDeepLink';
 import { VenueW3CConsentPanel } from './venue/VenueW3CConsentPanel';
+import { HardwareEcosystemPanel } from './venue/HardwareEcosystemPanel';
+import { TrustEcosystemPanel } from './venue/TrustEcosystemPanel';
 import { VenuePilotRfqPanel } from './venue/VenuePilotRfqPanel';
 
 interface VenueComplianceStudioProps {
@@ -905,6 +907,24 @@ export function VenueComplianceStudio({
         onAddLog={onAddLog}
         onBanner={setActionBanner}
         onDownloadFile={downloadFile}
+      />
+
+      {/* Step 7: Hardware Ecosystem (Web NFC, UWB Ranging, Matter/ESP32-C6 & Glasses SDK) */}
+      <HardwareEcosystemPanel
+        venueName={venueName}
+        presetId={sectorId}
+        rangeMeters={rangeMeters}
+        privacyLevel={privacyLevel}
+        onDownloadFile={downloadFile}
+        onBanner={setActionBanner}
+      />
+
+      {/* Step 8: Trust Standards (Salted Commitments, OpenID4VP, CA C2PA Hook & OEM Status) */}
+      <TrustEcosystemPanel
+        venueName={venueName}
+        signerShortId={signerShortId}
+        onDownloadFile={downloadFile}
+        onBanner={setActionBanner}
       />
     </motion.div>
   );

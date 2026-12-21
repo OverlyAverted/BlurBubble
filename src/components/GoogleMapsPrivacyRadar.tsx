@@ -1,225 +1,51 @@
-import { AdvancedMarker,APIProvider,InfoWindow,Map,useMap,useMapsLibrary } from '@vis.gl/react-google-maps';
+import { AdvancedMarker,APIProvider,InfoWindow,Map } from '@vis.gl/react-google-maps';
 import {
 AlertTriangle,
 Camera,
 CheckCircle2,
 Compass,
 Crosshair,
-Download,
 Eye,
-Layers,
 MapPin,
 Navigation,
 Plus,
 Radio,
-RefreshCw,
 Search,
 ShieldAlert,
 ShieldCheck,
-Sliders,
 Sparkles,
 Trash2,
 Zap
 } from 'lucide-react';
-import { AnimatePresence,motion } from 'motion/react';
-import React,{ useEffect,useRef,useState } from 'react';
+import { AnimatePresence, motion } from 'motion/react';
+import React,{ useEffect,useState } from 'react';
 import { CitizenState,GeofenceZone } from '../types';
 import { evaluateGeofences,getHaversineDistanceMeters } from '../utils/geofence';
+import {
+  DEFAULT_THREATS,
+  GeofenceMapCircle,
+  INITIAL_USER_POS,
+  MapShieldCircle,
+  PlaceSearchAndOverlay,
+  type ThreatMarker,
+} from './radar/GoogleMapsRadarHelpers';
+import {
+  AddGeofenceZoneModal,
+  MapsApiSetupModal,
+  PolygonAndRssiCalibrationPanel,
+} from './radar/RadarModalsAndCalibration';
+import { SafeZoneRoutePreview } from './radar/SafeZoneRoutePreview';
 
 const API_KEY =
-  process.env.GOOGLE_MAPS_PLATFORM_KEY ||
+  import.meta.env?.VITE_GOOGLE_MAPS_API_KEY ||
   import.meta.env?.VITE_GOOGLE_MAPS_PLATFORM_KEY ||
+  process.env.GOOGLE_MAPS_PLATFORM_KEY ||
   String((globalThis as { GOOGLE_MAPS_PLATFORM_KEY?: unknown }).GOOGLE_MAPS_PLATFORM_KEY ?? '') ||
   '';
 
 const hasValidKey = Boolean(API_KEY) && API_KEY !== 'YOUR_API_KEY' && API_KEY.trim().length > 10;
 
-interface ThreatMarker {
-  id: string;
-  name: string;
-  type: 'cctv' | 'alpr' | 'glasses' | 'drone' | 'ble_beacon';
-  lat: number;
-  lng: number;
-  threatLevel: 'HIGH' | 'MED' | 'LOW';
-  distanceMeters: number;
-  status: 'MASKED' | 'EXPOSED' | 'BLOCKING';
-  lastSeen: string;
-}
 
-const INITIAL_USER_POS = { lat: 37.7749, lng: -122.4194 }; // San Francisco downtown default
-
-const DEFAULT_THREATS: ThreatMarker[] = [
-  { id: 'cam-801', name: 'Ring City-Cam #801 (Facial Rec)', type: 'cctv', lat: 37.7758, lng: -122.4180, threatLevel: 'HIGH', distanceMeters: 110, status: 'MASKED', lastSeen: '12s ago' },
-  { id: 'alpr-94', name: 'Traffic ALPR License Reader', type: 'alpr', lat: 37.7735, lng: -122.4210, threatLevel: 'MED', distanceMeters: 210, status: 'MASKED', lastSeen: '4s ago' },
-  { id: 'glasses-03', name: 'Ray-Ban Meta Smart Glasses', type: 'glasses', lat: 37.7752, lng: -122.4202, threatLevel: 'HIGH', distanceMeters: 45, status: 'MASKED', lastSeen: '1s ago' },
-  { id: 'drone-77', name: 'Commercial Aerial Drone (4K)', type: 'drone', lat: 37.7765, lng: -122.4225, threatLevel: 'MED', distanceMeters: 340, status: 'EXPOSED', lastSeen: '18s ago' },
-  { id: 'ble-beacon-12', name: 'Unidentified BLE Tracking Beacon', type: 'ble_beacon', lat: 37.7741, lng: -122.4178, threatLevel: 'LOW', distanceMeters: 160, status: 'MASKED', lastSeen: '2m ago' }
-];
-
-// Inner component for Places Search & Map Controls using Places API (New)
-function PlaceSearchAndOverlay({ 
-  onSelectPlace, 
-  userPos 
-}: { 
-  onSelectPlace: (pos: { lat: number; lng: number }, name: string) => void;
-  userPos: { lat: number; lng: number };
-}) {
-  const placesLib = useMapsLibrary('places');
-  const map = useMap();
-  const [query, setQuery] = useState('');
-  const [isSearching, setIsSearching] = useState(false);
-  const [results, setResults] = useState<Array<{ id: string; name: string; location: google.maps.LatLngLiteral; address?: string }>>([]);
-
-  const handleSearch = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!placesLib || !query.trim() || !map) return;
-    setIsSearching(true);
-    try {
-      const response = await placesLib.Place.searchByText({
-        textQuery: query,
-        fields: ['displayName', 'location', 'formattedAddress'],
-        locationBias: map.getCenter() || userPos,
-        maxResultCount: 5,
-      });
-      if (response.places) {
-        const parsed = response.places.map(p => ({
-          id: p.id || Math.random().toString(),
-          name: p.displayName || 'Selected Location',
-          location: p.location ? { lat: p.location.lat(), lng: p.location.lng() } : userPos,
-          address: p.formattedAddress || ''
-        }));
-        setResults(parsed);
-      }
-    } catch (err) {
-      console.error('Places Search error:', err);
-    } finally {
-      setIsSearching(false);
-    }
-  };
-
-  return (
-    <div className="absolute top-3 left-3 right-3 z-10 max-w-md bg-slate-950/90 backdrop-blur-md border border-emerald-500/40 rounded-xl p-2.5 shadow-2xl">
-      <form onSubmit={handleSearch} className="flex items-center gap-2">
-        <Search className="w-4 h-4 text-emerald-400 shrink-0" />
-        <input
-          type="text"
-          value={query}
-          onChange={(e) => setQuery(e.target.value)}
-          placeholder="Search location or venue for Privacy Shield..."
-          className="bg-slate-900 border border-slate-800 rounded-lg px-2.5 py-1.5 text-xs font-mono text-white placeholder-slate-500 w-full focus:outline-none focus:border-emerald-500/60"
-        />
-        <button
-          type="submit"
-          disabled={isSearching}
-          className="bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-mono font-bold text-xs px-3 py-1.5 rounded-lg transition cursor-pointer shrink-0 flex items-center gap-1"
-        >
-          {isSearching ? <RefreshCw className="w-3.5 h-3.5 animate-spin" /> : 'Search'}
-        </button>
-      </form>
-
-      {/* Results Dropdown */}
-      {results.length > 0 && (
-        <div className="mt-2 pt-2 border-t border-slate-800/80 space-y-1 max-h-48 overflow-y-auto">
-          {results.map((r) => (
-            <button
-              key={r.id}
-              type="button"
-              onClick={() => {
-                onSelectPlace(r.location, r.name);
-                map?.panTo(r.location);
-                map?.setZoom(15);
-                setResults([]);
-                setQuery('');
-              }}
-              className="w-full text-left p-1.5 hover:bg-slate-900/80 rounded border border-transparent hover:border-slate-800 transition flex items-center justify-between"
-            >
-              <div>
-                <span className="text-xs font-mono font-bold text-slate-200 block truncate">{r.name}</span>
-                {r.address && <span className="text-[10px] font-mono text-slate-500 block truncate">{r.address}</span>}
-              </div>
-              <MapPin className="w-3.5 h-3.5 text-emerald-400 shrink-0 ml-2" />
-            </button>
-          ))}
-        </div>
-      )}
-    </div>
-  );
-}
-
-// Custom Draw Circle on Map Effect
-function MapShieldCircle({ center, radiusMeters }: { center: { lat: number; lng: number }; radiusMeters: number }) {
-  const map = useMap();
-  const circleRef = useRef<google.maps.Circle | null>(null);
-
-  useEffect(() => {
-    if (!map) return;
-
-    if (!circleRef.current) {
-      circleRef.current = new google.maps.Circle({
-        strokeColor: '#10b981',
-        strokeOpacity: 0.8,
-        strokeWeight: 2,
-        fillColor: '#10b981',
-        fillOpacity: 0.15,
-        map,
-        center,
-        radius: radiusMeters,
-      });
-    } else {
-      circleRef.current.setCenter(center);
-      circleRef.current.setRadius(radiusMeters);
-    }
-
-    return () => {
-      if (circleRef.current) {
-        circleRef.current.setMap(null);
-        circleRef.current = null;
-      }
-    };
-  }, [map, center, radiusMeters]);
-
-  return null;
-}
-
-// Custom Draw Geofence Circle on Google Map
-function GeofenceMapCircle({ zone }: { zone: GeofenceZone; key?: string }) {
-  const map = useMap();
-  const circleRef = useRef<google.maps.Circle | null>(null);
-
-  useEffect(() => {
-    if (!map) return;
-
-    if (!circleRef.current) {
-      circleRef.current = new google.maps.Circle({
-        strokeColor: zone.isActive ? '#f43f5e' : '#64748b',
-        strokeOpacity: 0.9,
-        strokeWeight: 2,
-        fillColor: zone.isActive ? '#f43f5e' : '#64748b',
-        fillOpacity: zone.isActive ? 0.22 : 0.08,
-        map,
-        center: { lat: zone.lat, lng: zone.lng },
-        radius: zone.radiusMeters,
-      });
-    } else {
-      circleRef.current.setCenter({ lat: zone.lat, lng: zone.lng });
-      circleRef.current.setRadius(zone.radiusMeters);
-      circleRef.current.setOptions({
-        strokeColor: zone.isActive ? '#f43f5e' : '#64748b',
-        fillColor: zone.isActive ? '#f43f5e' : '#64748b',
-        fillOpacity: zone.isActive ? 0.22 : 0.08,
-      });
-    }
-
-    return () => {
-      if (circleRef.current) {
-        circleRef.current.setMap(null);
-        circleRef.current = null;
-      }
-    };
-  }, [map, zone.lat, zone.lng, zone.radiusMeters, zone.isActive]);
-
-  return null;
-}
 
 export function GoogleMapsPrivacyRadar({ 
   citizenState, 
@@ -544,6 +370,11 @@ export function GoogleMapsPrivacyRadar({
                   setUserPos(pos);
                   setActiveZoneName(name);
                 }}
+              />
+
+              <SafeZoneRoutePreview
+                origin={userPos}
+                geofenceZones={citizenState.geofenceZones || []}
               />
 
               {/* Active Protection Radius Circle */}
@@ -945,244 +776,34 @@ export function GoogleMapsPrivacyRadar({
         </div>
       </div>
 
-      {/* Add Custom Geofence Zone Modal */}
-      <AnimatePresence>
-        {showAddZoneModal && (
-          <motion.div
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            className="fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-md flex items-center justify-center p-4"
-          >
-            <motion.div
-              initial={{ scale: 0.95 }}
-              animate={{ scale: 1 }}
-              exit={{ scale: 0.95 }}
-              className="bg-slate-900 border border-rose-500/50 rounded-2xl p-6 max-w-md w-full space-y-4 shadow-2xl font-mono"
-            >
-              <div className="flex items-center justify-between border-b border-slate-800 pb-3">
-                <h3 className="text-sm font-bold text-white flex items-center gap-2">
-                  <ShieldAlert className="w-4 h-4 text-rose-400" />
-                  Define High-Risk Geofence Trigger Zone
-                </h3>
-                <button
-                  type="button"
-                  onClick={() => setShowAddZoneModal(false)}
-                  className="text-slate-400 hover:text-white text-xs cursor-pointer"
-                >
-                  ✕
-                </button>
-              </div>
+      <AddGeofenceZoneModal
+        isOpen={showAddZoneModal}
+        onClose={() => setShowAddZoneModal(false)}
+        onSubmit={handleAddCustomZone}
+        userPos={userPos}
+        newZoneName={newZoneName}
+        setNewZoneName={setNewZoneName}
+        newZoneRadius={newZoneRadius}
+        setNewZoneRadius={setNewZoneRadius}
+        newZoneCategory={newZoneCategory}
+        setNewZoneCategory={setNewZoneCategory}
+        onCenterOnUserGPS={handleCenterOnUserGPS}
+      />
 
-              <form onSubmit={handleAddCustomZone} className="space-y-3 text-xs">
-                <div>
-                  <label className="block text-slate-300 font-bold mb-1">Zone Name / Label</label>
-                  <input
-                    type="text"
-                    required
-                    placeholder="e.g., Downtown CCTV Ring Corridor"
-                    value={newZoneName}
-                    onChange={(e) => setNewZoneName(e.target.value)}
-                    className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-white focus:border-rose-500 outline-none"
-                  />
-                </div>
-
-                <div>
-                  <label className="block text-slate-300 font-bold mb-1">Center Coordinates (Current Map Position)</label>
-                  <div className="bg-slate-950 border border-slate-800 rounded-xl p-2.5 text-slate-300 flex items-center justify-between">
-                    <span>GPS: {userPos.lat.toFixed(5)}, {userPos.lng.toFixed(5)}</span>
-                    <button
-                      type="button"
-                      onClick={handleCenterOnUserGPS}
-                      className="text-[10px] text-emerald-400 hover:underline flex items-center gap-1"
-                    >
-                      <Crosshair className="w-3 h-3" /> Get Device GPS
-                    </button>
-                  </div>
-                </div>
-
-                <div>
-                  <div className="flex items-center justify-between mb-1">
-                    <label className="block text-slate-300 font-bold">Trigger Radius (Meters)</label>
-                    <span className="text-rose-400 font-bold">{newZoneRadius}m</span>
-                  </div>
-                  <input
-                    type="range"
-                    min="50"
-                    max="1000"
-                    step="25"
-                    value={newZoneRadius}
-                    onChange={(e) => setNewZoneRadius(Number(e.target.value))}
-                    className="w-full accent-rose-500 cursor-pointer"
-                  />
-                </div>
-
-                <div>
-                  <label className="block text-slate-300 font-bold mb-1">Risk Category</label>
-                  <select
-                    value={newZoneCategory}
-                    onChange={(e: any) => setNewZoneCategory(e.target.value)}
-                    className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-white outline-none focus:border-rose-500"
-                  >
-                    <option value="high_surveillance">High CCTV / ALPR Density</option>
-                    <option value="government">Government / Checkpoint Facility</option>
-                    <option value="corporate">Corporate Tech Campus</option>
-                    <option value="event">Private Event / Convention</option>
-                    <option value="custom">Custom Area</option>
-                  </select>
-                </div>
-
-                <div className="bg-slate-950/80 border border-slate-800 p-2.5 rounded-xl text-[10px] text-slate-400">
-                  Target Action: Automatically switches privacy shield to <strong className="text-emerald-300">STRICT BLUR</strong> upon entering radius.
-                </div>
-
-                <div className="flex items-center gap-2 pt-2">
-                  <button
-                    type="button"
-                    onClick={() => setShowAddZoneModal(false)}
-                    className="w-1/2 bg-slate-800 hover:bg-slate-700 text-slate-300 font-bold py-2 rounded-xl transition cursor-pointer text-xs"
-                  >
-                    Cancel
-                  </button>
-                  <button
-                    type="submit"
-                    className="w-1/2 bg-rose-500 hover:bg-rose-400 text-slate-950 font-bold py-2 rounded-xl transition cursor-pointer text-xs"
-                  >
-                    Create Geofence
-                  </button>
-                </div>
-              </form>
-            </motion.div>
-          </motion.div>
-        )}
-      </AnimatePresence>
-
-      {/* 📍 Multi-Point Polygon Geofencing & Dynamic RSSI Attenuation Calibration Panel */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 bg-slate-900/40 p-4 rounded-xl border border-slate-800">
-        
-        {/* Multi-Point Polygon Drawer */}
-        <div className="space-y-3">
-          <div className="flex items-center justify-between border-b border-slate-800 pb-2">
-            <div className="flex items-center gap-2">
-              <Layers className="w-4 h-4 text-emerald-400" />
-              <span className="text-xs font-mono font-bold text-white uppercase tracking-wider">
-                Multi-Point Polygon Geofence
-              </span>
-            </div>
-            <span className="text-[9px] font-mono text-emerald-400 bg-emerald-500/10 px-2 py-0.5 rounded border border-emerald-500/30">
-              {polygonVertices.length} VERTICES
-            </span>
-          </div>
-
-          <p className="text-[10px] text-slate-400 leading-relaxed font-sans">
-            Define custom property lines or complex building footprints with multi-vertex boundary coordinates.
-          </p>
-
-          <div className="space-y-2 bg-slate-950 p-2.5 rounded-lg border border-slate-850 text-[10px] font-mono">
-            <div className="flex items-center justify-between">
-              <span className="text-slate-400">Geofence Label:</span>
-              <input
-                type="text"
-                value={polygonName}
-                onChange={(e) => setPolygonName(e.target.value)}
-                className="bg-slate-900 border border-slate-800 rounded px-2 py-0.5 text-slate-200 text-[10px] focus:outline-none focus:border-emerald-500"
-              />
-            </div>
-
-            <div className="flex flex-wrap gap-1 max-h-20 overflow-y-auto pt-1">
-              {polygonVertices.map((v, idx) => (
-                <span key={idx} className="bg-slate-900 border border-slate-800 px-1.5 py-0.5 rounded text-[9px] text-slate-300">
-                  P{idx + 1}: {v.lat.toFixed(4)}, {v.lng.toFixed(4)}
-                </span>
-              ))}
-            </div>
-
-            <div className="flex items-center justify-between gap-2 pt-1 border-t border-slate-900">
-              <button
-                type="button"
-                onClick={handleAddVertex}
-                className="px-2.5 py-1 bg-emerald-500/10 border border-emerald-500/30 hover:bg-emerald-500/20 text-emerald-400 text-[10px] font-bold rounded cursor-pointer transition flex items-center gap-1"
-              >
-                <Plus className="w-3 h-3" /> Add GPS Vertex
-              </button>
-              
-              <button
-                type="button"
-                onClick={handleExportPolygonJSON}
-                className="px-2.5 py-1 bg-slate-900 hover:bg-slate-800 border border-slate-800 text-slate-300 text-[10px] font-bold rounded cursor-pointer transition flex items-center gap-1"
-              >
-                <Download className="w-3 h-3 text-cyan-400" /> Export JSON
-              </button>
-            </div>
-          </div>
-        </div>
-
-        {/* Dynamic RSSI Distance & Material Attenuation Calibration */}
-        <div className="space-y-3">
-          <div className="flex items-center justify-between border-b border-slate-800 pb-2">
-            <div className="flex items-center gap-2">
-              <Sliders className="w-4 h-4 text-cyan-400" />
-              <span className="text-xs font-mono font-bold text-white uppercase tracking-wider">
-                Dynamic RSSI Attenuation Calibration
-              </span>
-            </div>
-            <span className="text-[9px] font-mono text-cyan-400 bg-cyan-500/10 px-2 py-0.5 rounded border border-cyan-500/30 font-bold">
-              {calculatedRSSI} dBm
-            </span>
-          </div>
-
-          <p className="text-[10px] text-slate-400 leading-relaxed font-sans">
-            Simulates signal absorption through structural walls, glass, and dense crowds to dynamically calibrate BLE RSSI distance curves.
-          </p>
-
-          <div className="space-y-2 bg-slate-950 p-2.5 rounded-lg border border-slate-850 text-[10px] font-mono">
-            <div className="grid grid-cols-2 gap-2">
-              <div>
-                <label className="text-slate-400 block mb-1">Obstacle Material:</label>
-                <select
-                  value={selectedMaterial}
-                  onChange={(e: any) => setSelectedMaterial(e.target.value)}
-                  className="w-full bg-slate-900 border border-slate-800 rounded px-2 py-1 text-slate-200 text-[10px]"
-                >
-                  <option value="drywall">Drywall Wall (-3 dB)</option>
-                  <option value="glass">Reinforced Glass (-8 dB)</option>
-                  <option value="concrete">Concrete Wall (-15 dB)</option>
-                  <option value="crowd">Dense Crowd (-12 dB)</option>
-                </select>
-              </div>
-
-              <div>
-                <label className="text-slate-400 block mb-1">Distance Calibration ({calibrationDistance}m):</label>
-                <input
-                  type="range"
-                  min="1"
-                  max="50"
-                  value={calibrationDistance}
-                  onChange={(e) => setCalibrationDistance(parseInt(e.target.value))}
-                  className="w-full accent-cyan-400 cursor-pointer h-1 bg-slate-900 rounded"
-                />
-              </div>
-            </div>
-
-            <div className="space-y-1 pt-1">
-              <div className="flex justify-between text-slate-400">
-                <span>Path Loss Exponent (N):</span>
-                <span className="text-cyan-400 font-bold">{pathLossExponent}</span>
-              </div>
-              <input
-                type="range"
-                min="1.8"
-                max="4.5"
-                step="0.1"
-                value={pathLossExponent}
-                onChange={(e) => setPathLossExponent(parseFloat(e.target.value))}
-                className="w-full accent-cyan-400 cursor-pointer h-1 bg-slate-900 rounded"
-              />
-            </div>
-          </div>
-        </div>
-
-      </div>
+      <PolygonAndRssiCalibrationPanel
+        polygonName={polygonName}
+        setPolygonName={setPolygonName}
+        polygonVertices={polygonVertices}
+        onAddVertex={handleAddVertex}
+        onExportPolygonJSON={handleExportPolygonJSON}
+        calculatedRSSI={calculatedRSSI}
+        selectedMaterial={selectedMaterial}
+        setSelectedMaterial={setSelectedMaterial}
+        calibrationDistance={calibrationDistance}
+        setCalibrationDistance={setCalibrationDistance}
+        pathLossExponent={pathLossExponent}
+        setPathLossExponent={setPathLossExponent}
+      />
 
       <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
         <div className="bg-slate-900/60 border border-slate-800 p-3 rounded-xl space-y-1">
@@ -1210,74 +831,7 @@ export function GoogleMapsPrivacyRadar({
         </div>
       </div>
 
-      {/* Setup Instructions Modal */}
-      <AnimatePresence>
-        {showSetupModal && (
-          <motion.div
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            className="fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-md flex items-center justify-center p-4"
-          >
-            <motion.div
-              initial={{ scale: 0.95 }}
-              animate={{ scale: 1 }}
-              exit={{ scale: 0.95 }}
-              className="bg-slate-900 border border-emerald-500/50 rounded-2xl p-6 max-w-md w-full space-y-4 shadow-2xl font-mono"
-            >
-              <div className="flex items-center justify-between border-b border-slate-800 pb-3">
-                <h3 className="text-sm font-bold text-white flex items-center gap-2">
-                  <MapPin className="w-4 h-4 text-emerald-400" />
-                  Google Maps API Setup Instructions
-                </h3>
-                <button
-                  type="button"
-                  onClick={() => setShowSetupModal(false)}
-                  className="text-slate-400 hover:text-white text-xs cursor-pointer"
-                >
-                  ✕
-                </button>
-              </div>
-
-              <div className="space-y-3 text-xs text-slate-300 leading-relaxed">
-                <p>To enable live Google Maps satellite & roadmap tiles with real-world Places search:</p>
-                
-                <ol className="list-decimal list-inside space-y-2 bg-slate-950 p-3 rounded-xl border border-slate-800 text-[11px] text-slate-300">
-                  <li>
-                    Get an API key from the{' '}
-                    <a 
-                      href="https://console.cloud.google.com/google/maps-apis/start?utm_campaign=gmp-code-assist-ais" 
-                      target="_blank" 
-                      rel="noopener noreferrer"
-                      className="text-emerald-400 underline font-bold"
-                    >
-                      Google Maps Platform Console
-                    </a>
-                  </li>
-                  <li>Open <strong>Settings</strong> (⚙️ gear icon in the top-right corner)</li>
-                  <li>Select <strong>Secrets</strong></li>
-                  <li>Type secret name: <code className="bg-slate-800 px-1 py-0.5 rounded text-emerald-300">GOOGLE_MAPS_PLATFORM_KEY</code></li>
-                  <li>Paste your key as the secret value and press <strong>Enter</strong></li>
-                </ol>
-
-                <p className="text-[10px] text-slate-400">
-                  The application rebuilds automatically upon secret injection to render live maps!
-                </p>
-              </div>
-
-              <div className="pt-2">
-                <button
-                  type="button"
-                  onClick={() => setShowSetupModal(false)}
-                  className="w-full bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold py-2 rounded-xl transition cursor-pointer text-xs"
-                >
-                  Got It
-                </button>
-              </div>
-            </motion.div>
-          </motion.div>
-        )}
-      </AnimatePresence>
+      <MapsApiSetupModal isOpen={showSetupModal} onClose={() => setShowSetupModal(false)} />
     </div>
   );
 }

@@ -2,6 +2,7 @@ import fs from "node:fs";
 import express from "express";
 import path from "path";
 import { createApiApp, injectCspNonce } from "./server/app";
+import { applySeoOriginToHtml, tryServeGzippedAsset } from "./server/lib/seoMeta";
 import { attachBeaconSignalingServer } from "./server/signalingServer";
 
 async function startServer() {
@@ -19,7 +20,13 @@ async function startServer() {
   } else {
     const distPath = path.join(process.cwd(), "dist");
     const indexPath = path.join(distPath, "index.html");
-    const cachedIndexHtml = fs.existsSync(indexPath) ? fs.readFileSync(indexPath, "utf8") : "";
+    const cachedIndexHtml = fs.existsSync(indexPath)
+      ? applySeoOriginToHtml(fs.readFileSync(indexPath, "utf8"), process.env.APP_URL)
+      : "";
+    app.use((req, res, next) => {
+      if (tryServeGzippedAsset(req, res, distPath)) return;
+      next();
+    });
     app.use(
       express.static(distPath, {
         index: false,
@@ -35,9 +42,10 @@ async function startServer() {
       })
     );
     app.get("*", (_req, res) => {
-      const nonce = typeof res.locals.cspNonce === "string" ? res.locals.cspNonce : "";
-      if (nonce && cachedIndexHtml) {
-        return res.type("html").send(injectCspNonce(cachedIndexHtml, nonce));
+      if (cachedIndexHtml) {
+        const nonce = typeof res.locals.cspNonce === "string" ? res.locals.cspNonce : "";
+        const html = nonce ? injectCspNonce(cachedIndexHtml, nonce) : cachedIndexHtml;
+        return res.type("html").send(html);
       }
       return res.sendFile(indexPath);
     });

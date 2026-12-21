@@ -1,32 +1,27 @@
 import {
-Award,
-Battery,
-Bluetooth,
-Building2,
-Camera,
-CheckCircle2,
-ChevronDown,
-EyeOff,
-LayoutGrid,
-Radio,
-Shield,
-Sliders,
-Smartphone,
-Sparkles,
-X,
-Zap
+  Battery,
+  Camera,
+  CheckCircle2,
+  ChevronDown,
+  EyeOff,
+  Radio,
+  Shield,
+  Smartphone,
+  Sparkles,
 } from 'lucide-react';
-import { AnimatePresence,motion } from 'motion/react';
-import { lazy,Suspense,useEffect,useRef,useState } from 'react';
+import { AnimatePresence, motion } from 'motion/react';
+import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import {
-LifestylePreset,
-MASKING_OPTIONS,
-PRESETS,
-SimpleWidgetKey,
+  LifestylePreset,
+  MASKING_OPTIONS,
+  PRESETS,
+  SimpleWidgetKey,
 } from '../data/simpleCitizenPresets';
-import { CitizenState,PrivacyLevel,RegisteredEntity } from '../types';
+import { CitizenState, PrivacyLevel, RegisteredEntity } from '../types';
 import { CitizenOptionalWidgetsSection } from './app/CitizenOptionalWidgetsSection';
 import { QuickStartChecklist } from './app/QuickStartChecklist';
+import { SimpleShieldHeroDropdowns } from './citizen/SimpleShieldHeroDropdowns';
+import { type SimpleDropdownId, SimpleShieldMenusBar } from './citizen/SimpleShieldMenusBar';
 const PrivacyPassportModal = lazy(() => import('./PrivacyPassportModal'));
 
 interface SimpleCitizenShieldProps {
@@ -59,9 +54,7 @@ export default function SimpleCitizenShield({
   const [notificationBanner, setNotificationBanner] = useState<string | null>(null);
   const [blePairingBusy, setBlePairingBusy] = useState(false);
   const [bleNotice, setBleNotice] = useState<string | null>(null);
-  const [activeDropdown, setActiveDropdown] = useState<
-    'none' | 'preset' | 'masking' | 'radius' | 'devices' | 'widgets' | 'actions'
-  >('none');
+  const [activeDropdown, setActiveDropdown] = useState<SimpleDropdownId>('none');
   const topControlsRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -394,293 +387,25 @@ export default function SimpleCitizenShield({
         <div className="fixed inset-0 z-20" onClick={() => setActiveDropdown('none')} />
       )}
 
-      {/* Single Unified Compact Mode & Actions Header Bar */}
-      <div className="relative z-30 flex flex-col lg:flex-row lg:items-center justify-between p-2.5 bg-slate-900/90 border border-slate-800 rounded-2xl gap-2.5 shadow-lg">
-        <div className="grid grid-cols-2 sm:inline-flex items-center gap-1.5 p-1 bg-slate-950 rounded-xl border border-slate-800 w-full lg:w-auto">
-          <button
-            type="button"
-            onClick={() => onChange({ ...state, interfaceMode: 'simple' })}
-            className="flex items-center justify-center gap-1.5 px-3 py-2 sm:py-1.5 rounded-lg text-[11px] sm:text-xs font-mono font-black transition cursor-pointer bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 text-center leading-tight"
-          >
-            <span className="shrink-0">🌱</span>
-            <span>Simple Citizen Mode</span>
-          </button>
-          {onSwitchToProMode && (
-            <button
-              type="button"
-              onClick={onSwitchToProMode}
-              className="flex items-center justify-center gap-1.5 px-3 py-2 sm:py-1.5 rounded-lg text-[11px] sm:text-xs font-mono font-bold transition cursor-pointer text-slate-400 hover:text-white text-center leading-tight"
-              title="Switch to Tactical Pro Engineer Mode with full RF telemetry, charts, and hex registers"
-            >
-              <span className="shrink-0">⚡</span>
-              <span>Pro &amp; Simulator Lab</span>
-            </button>
-          )}
-        </div>
-
-        <div ref={topControlsRef} className="flex flex-wrap items-center justify-between lg:justify-end gap-2 w-full lg:w-auto px-0.5">
-          {/* Widgets Visibility Dropdown */}
-          <div className="relative">
-            <button
-              id="simple-widgets-dropdown-btn"
-              type="button"
-              onClick={() => setActiveDropdown(activeDropdown === 'widgets' ? 'none' : 'widgets')}
-              className={`flex items-center gap-1.5 px-3 py-2 sm:py-1.5 rounded-xl text-xs font-mono font-bold border transition cursor-pointer whitespace-nowrap ${
-                activeDropdown === 'widgets'
-                  ? 'bg-emerald-500/15 border-emerald-500/50 text-emerald-300'
-                  : 'bg-slate-950 hover:bg-slate-800 border-slate-800 text-slate-300'
-              }`}
-            >
-              <LayoutGrid className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
-              <span>Widgets</span>
-              <span className="text-[10px] px-1.5 py-0.2 rounded bg-slate-900 border border-slate-800 text-emerald-400">
-                {openWidgetsCount}/{widgetItems.length}
-              </span>
-              <ChevronDown className={`w-3.5 h-3.5 text-slate-400 transition-transform ${activeDropdown === 'widgets' ? 'rotate-180' : ''}`} />
-            </button>
-
-            {activeDropdown === 'widgets' && (
-              <div className="absolute left-0 lg:left-auto lg:right-0 mt-2 w-72 max-w-[calc(100vw-2rem)] max-h-[min(420px,calc(100dvh-10rem))] overflow-y-auto bg-slate-950 border border-slate-700/90 rounded-2xl shadow-[0_24px_50px_rgba(0,0,0,0.85)] z-50 p-3 space-y-2.5">
-                <div className="flex items-center justify-between border-b border-slate-900 pb-2">
-                  <span className="text-[10px] font-mono font-extrabold uppercase tracking-wider text-slate-400">
-                    Home Screen Widgets
-                  </span>
-                  <button
-                    type="button"
-                    onClick={() => setActiveDropdown('none')}
-                    className="text-slate-500 hover:text-white cursor-pointer"
-                    aria-label="Close widgets menu"
-                  >
-                    <X className="w-3.5 h-3.5" />
-                  </button>
-                </div>
-
-                <div className="grid grid-cols-2 gap-1.5">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      onChange({
-                        ...state,
-                        showSimplePresets: false,
-                        showSimpleMasking: false,
-                        showSimpleRadius: false,
-                        showSimpleEntities: false,
-                        showSimpleBackup: false,
-                        showSimpleEmergency: false,
-                        showControlBar: false,
-                        showMetricsBar: false,
-                      });
-                      setActiveDropdown('none');
-                      triggerFeedback('Minimal home screen enabled');
-                    }}
-                    className="py-1.5 px-2 rounded-lg text-[10px] font-mono font-bold bg-emerald-500/10 hover:bg-emerald-500/20 border border-emerald-500/30 text-emerald-300 cursor-pointer"
-                  >
-                    Clean View
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      onChange({
-                        ...state,
-                        showSimplePresets: true,
-                        showSimpleMasking: true,
-                        showSimpleRadius: true,
-                        showSimpleEntities: true,
-                        showSimpleBackup: true,
-                        showSimpleEmergency: true,
-                      });
-                      setActiveDropdown('none');
-                      triggerFeedback('All home cards opened');
-                    }}
-                    className="py-1.5 px-2 rounded-lg text-[10px] font-mono font-bold bg-slate-900 hover:bg-slate-800 border border-slate-800 text-slate-300 cursor-pointer"
-                  >
-                    Show All Cards
-                  </button>
-                </div>
-
-                <div className="space-y-1 max-h-64 overflow-y-auto pr-0.5">
-                  {widgetItems.map((item) => {
-                    const enabled = !!state[item.key];
-                    return (
-                      <button
-                        key={item.key}
-                        type="button"
-                        onClick={() => toggleWidget(item.key)}
-                        className={`w-full flex items-center justify-between gap-2 px-2.5 py-2 rounded-xl text-left border transition cursor-pointer ${
-                          enabled
-                            ? 'bg-emerald-500/10 border-emerald-500/30 text-white'
-                            : 'bg-slate-900/50 border-slate-850 text-slate-400 hover:text-slate-200'
-                        }`}
-                      >
-                        <div className="min-w-0">
-                          <div className="text-xs font-bold truncate">{item.label}</div>
-                          <div className="text-[10px] text-slate-500 truncate">{item.desc}</div>
-                        </div>
-                        <span
-                          className={`w-4 h-4 rounded flex items-center justify-center text-[10px] shrink-0 border ${
-                            enabled
-                              ? 'bg-emerald-500 border-emerald-400 text-slate-950 font-black'
-                              : 'border-slate-700 bg-slate-950'
-                          }`}
-                        >
-                          {enabled ? '✓' : ''}
-                        </span>
-                      </button>
-                    );
-                  })}
-
-                  <button
-                    type="button"
-                    onClick={() => {
-                      const next = !showQuickStart;
-                      setShowQuickStart(next);
-                      try {
-                        localStorage.setItem('bb_quickstart_done', next ? '0' : '1');
-                      } catch {}
-                    }}
-                    className={`w-full flex items-center justify-between gap-2 px-2.5 py-2 rounded-xl text-left border transition cursor-pointer ${
-                      showQuickStart
-                        ? 'bg-emerald-500/10 border-emerald-500/30 text-white'
-                        : 'bg-slate-900/50 border-slate-850 text-slate-400 hover:text-slate-200'
-                    }`}
-                  >
-                    <div className="min-w-0">
-                      <div className="text-xs font-bold truncate">Quick Privacy Setup</div>
-                      <div className="text-[10px] text-slate-500 truncate">3-choice setup wizard</div>
-                    </div>
-                    <span
-                      className={`w-4 h-4 rounded flex items-center justify-center text-[10px] shrink-0 border ${
-                        showQuickStart
-                          ? 'bg-emerald-500 border-emerald-400 text-slate-950 font-black'
-                          : 'border-slate-700 bg-slate-950'
-                      }`}
-                    >
-                      {showQuickStart ? '✓' : ''}
-                    </span>
-                  </button>
-                </div>
-              </div>
-            )}
-          </div>
-
-          {/* Quick Actions Dropdown (Passport, Safe Zone Kit, Camera Redactor, Emergency Cloak) */}
-          <div className="relative">
-            <button
-              id="simple-actions-dropdown-btn"
-              type="button"
-              onClick={() => setActiveDropdown(activeDropdown === 'actions' ? 'none' : 'actions')}
-              className={`flex items-center gap-1.5 px-3 py-2 sm:py-1.5 rounded-xl text-xs font-mono font-bold border transition cursor-pointer whitespace-nowrap ${
-                activeDropdown === 'actions'
-                  ? 'bg-emerald-500/15 border-emerald-500/50 text-emerald-300'
-                  : 'bg-emerald-500/10 hover:bg-emerald-500/20 border-emerald-500/30 text-emerald-300'
-              }`}
-            >
-              <Award className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
-              <span>Actions</span>
-              <ChevronDown className={`w-3.5 h-3.5 transition-transform ${activeDropdown === 'actions' ? 'rotate-180' : ''}`} />
-            </button>
-
-            {activeDropdown === 'actions' && (
-              <div className="absolute right-0 mt-2 w-64 max-w-[calc(100vw-2rem)] max-h-[min(420px,calc(100dvh-10rem))] overflow-y-auto bg-slate-950 border border-slate-700/90 rounded-2xl shadow-[0_24px_50px_rgba(0,0,0,0.85)] z-50 p-2 space-y-1">
-                <div className="px-2.5 py-1.5 text-[10px] font-mono font-bold uppercase tracking-wider text-slate-400 border-b border-slate-900 flex items-center justify-between">
-                  <span>Quick Tools &amp; Kits</span>
-                  <button
-                    type="button"
-                    onClick={() => setActiveDropdown('none')}
-                    className="text-slate-500 hover:text-white cursor-pointer"
-                    aria-label="Close actions menu"
-                  >
-                    <X className="w-3.5 h-3.5" />
-                  </button>
-                </div>
-
-                <button
-                  type="button"
-                  onClick={() => {
-                    setActiveDropdown('none');
-                    openPassportModal();
-                  }}
-                  className="w-full flex items-center gap-2.5 px-2.5 py-2 rounded-xl text-xs font-semibold text-emerald-300 hover:bg-slate-900 transition text-left cursor-pointer"
-                >
-                  <Award className="w-4 h-4 text-emerald-400 shrink-0" />
-                  <span>My Privacy Passport</span>
-                </button>
-
-                {onOpenWebcam && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setActiveDropdown('none');
-                      onOpenWebcam();
-                    }}
-                    className="w-full flex items-center gap-2.5 px-2.5 py-2 rounded-xl text-xs font-semibold text-slate-200 hover:bg-slate-900 hover:text-emerald-300 transition text-left cursor-pointer"
-                  >
-                    <Camera className="w-4 h-4 text-emerald-400 shrink-0" />
-                    <span>Blur Photo / Camera</span>
-                  </button>
-                )}
-
-                {onOpenCommercialKit && (
-                  <button
-                    type="button"
-                    id="btn-simple-open-safe-zone-kit"
-                    onClick={() => {
-                      setActiveDropdown('none');
-                      onOpenCommercialKit();
-                    }}
-                    className="w-full flex items-center gap-2.5 px-2.5 py-2 rounded-xl text-xs font-semibold text-cyan-300 hover:bg-slate-900 transition text-left cursor-pointer"
-                  >
-                    <Building2 className="w-4 h-4 text-cyan-400 shrink-0" />
-                    <span>Safe Zone Placard Kit</span>
-                  </button>
-                )}
-
-                {onNavigateToTab && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setActiveDropdown('none');
-                      onNavigateToTab('tags');
-                    }}
-                    className="w-full flex items-center gap-2.5 px-2.5 py-2 rounded-xl text-xs font-semibold text-slate-200 hover:bg-slate-900 transition text-left cursor-pointer"
-                  >
-                    <Smartphone className="w-4 h-4 text-blue-400 shrink-0" />
-                    <span>Manage All Devices &amp; Tags</span>
-                  </button>
-                )}
-
-                {onSwitchToProMode && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setActiveDropdown('none');
-                      onSwitchToProMode();
-                    }}
-                    className="w-full flex items-center gap-2.5 px-2.5 py-2 rounded-xl text-xs font-semibold text-slate-200 hover:bg-slate-900 transition text-left cursor-pointer"
-                  >
-                    <Sliders className="w-4 h-4 text-emerald-400 shrink-0" />
-                    <span>Pro Tools (20+ Modules)</span>
-                  </button>
-                )}
-
-                <div className="pt-1 border-t border-slate-900">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setActiveDropdown('none');
-                      handleTriggerEmergencyCloak();
-                    }}
-                    className="w-full flex items-center gap-2.5 px-2.5 py-2 rounded-xl text-xs font-bold text-rose-300 bg-red-500/10 hover:bg-red-500/20 border border-red-500/30 transition text-left cursor-pointer"
-                  >
-                    <Zap className="w-4 h-4 text-rose-400 shrink-0" />
-                    <span>Emergency Ghost Cloak (50m)</span>
-                  </button>
-                </div>
-              </div>
-            )}
-          </div>
-        </div>
-      </div>
+      <SimpleShieldMenusBar
+        state={state}
+        onChange={onChange}
+        activeDropdown={activeDropdown}
+        setActiveDropdown={setActiveDropdown}
+        topControlsRef={topControlsRef}
+        widgetItems={widgetItems}
+        openWidgetsCount={openWidgetsCount}
+        toggleWidget={toggleWidget}
+        showQuickStart={showQuickStart}
+        setShowQuickStart={setShowQuickStart}
+        triggerFeedback={triggerFeedback}
+        openPassportModal={openPassportModal}
+        onSwitchToProMode={onSwitchToProMode}
+        onNavigateToTab={onNavigateToTab}
+        onOpenWebcam={onOpenWebcam}
+        onOpenCommercialKit={onOpenCommercialKit}
+        handleTriggerEmergencyCloak={handleTriggerEmergencyCloak}
+      />
 
       {/* Dismissible Quick Start Setup & 3-Step Core Tool Launch Checklist */}
       {showQuickStart && (
@@ -928,264 +653,21 @@ export default function SimpleCitizenShield({
               activeDropdown === 'masking' ||
               activeDropdown === 'radius' ||
               activeDropdown === 'devices') && (
-              <motion.div
-                initial={{ opacity: 0, y: -6 }}
-                animate={{ opacity: 1, y: 0 }}
-                exit={{ opacity: 0, y: -6 }}
-                transition={{ duration: 0.16 }}
-                className="p-4 rounded-2xl bg-slate-950/98 border border-slate-800 shadow-2xl space-y-3"
-              >
-                {activeDropdown === 'preset' && (
-                  <div className="space-y-3">
-                    <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-900 pb-2">
-                      <span className="text-xs font-mono font-bold text-slate-300 uppercase tracking-wider">
-                        Choose Environment Preset
-                      </span>
-                      <div className="flex items-center gap-2">
-                        <button
-                          type="button"
-                          onClick={() => toggleWidget('showSimplePresets')}
-                          className="text-[10px] font-mono px-2 py-0.5 rounded bg-slate-900 border border-slate-800 text-emerald-400 hover:border-emerald-500/40 cursor-pointer"
-                        >
-                          {state.showSimplePresets ? 'Unpin Card' : 'Pin as Widget'}
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => setActiveDropdown('none')}
-                          className="text-xs font-mono text-slate-400 hover:text-white cursor-pointer"
-                        >
-                          Close ✕
-                        </button>
-                      </div>
-                    </div>
-                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2.5">
-                      {PRESETS.map((preset) => {
-                        const isSelected = state.activePreset === preset.id;
-                        return (
-                          <button
-                            key={preset.id}
-                            type="button"
-                            onClick={() => {
-                              applyPreset(preset);
-                              setActiveDropdown('none');
-                            }}
-                            className={`p-3 rounded-xl border text-left transition cursor-pointer flex flex-col justify-between ${
-                              isSelected
-                                ? 'bg-emerald-950/35 border-emerald-500/50 text-white'
-                                : 'bg-slate-900/70 hover:bg-slate-900 border-slate-800 text-slate-300'
-                            }`}
-                          >
-                            <div>
-                              <div className="flex items-center justify-between mb-1.5">
-                                {preset.icon}
-                                <span className="text-[9px] font-mono px-1.5 py-0.5 rounded bg-slate-950 text-slate-400 border border-slate-800">
-                                  {preset.rangeMeters}m
-                                </span>
-                              </div>
-                              <div className="text-xs font-bold text-white">{preset.label}</div>
-                              <p className="text-[10px] text-slate-400 mt-0.5 line-clamp-2">{preset.tagline}</p>
-                            </div>
-                          </button>
-                        );
-                      })}
-                    </div>
-                  </div>
-                )}
-
-                {activeDropdown === 'masking' && (
-                  <div className="space-y-3">
-                    <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-900 pb-2">
-                      <span className="text-xs font-mono font-bold text-slate-300 uppercase tracking-wider">
-                        Choose Camouflage Masking Style
-                      </span>
-                      <div className="flex items-center gap-2">
-                        <button
-                          type="button"
-                          onClick={() => toggleWidget('showSimpleMasking')}
-                          className="text-[10px] font-mono px-2 py-0.5 rounded bg-slate-900 border border-slate-800 text-emerald-400 hover:border-emerald-500/40 cursor-pointer"
-                        >
-                          {state.showSimpleMasking ? 'Unpin Card' : 'Pin as Widget'}
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => setActiveDropdown('none')}
-                          className="text-xs font-mono text-slate-400 hover:text-white cursor-pointer"
-                        >
-                          Close ✕
-                        </button>
-                      </div>
-                    </div>
-                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
-                      {MASKING_OPTIONS.map((opt) => {
-                        const isSelected = state.privacyLevel === opt.level;
-                        return (
-                          <button
-                            key={opt.level}
-                            type="button"
-                            onClick={() => {
-                              handleSetPrivacyLevel(opt.level);
-                              setActiveDropdown('none');
-                            }}
-                            className={`p-3 rounded-xl border text-left transition cursor-pointer flex items-start justify-between gap-2 ${
-                              isSelected
-                                ? 'bg-emerald-950/40 border-emerald-500/50 text-white'
-                                : 'bg-slate-900/70 hover:bg-slate-900 border-slate-800 text-slate-300'
-                            }`}
-                          >
-                            <div className="min-w-0">
-                              <div className="text-sm font-bold text-white flex items-center gap-1.5">
-                                <span>{opt.icon}</span>
-                                <span className="text-xs">{opt.title}</span>
-                              </div>
-                              <p className="text-[10px] text-slate-400 mt-1 leading-snug">{opt.desc}</p>
-                            </div>
-                            {isSelected && <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />}
-                          </button>
-                        );
-                      })}
-                    </div>
-                  </div>
-                )}
-
-                {activeDropdown === 'radius' && (
-                  <div className="space-y-3">
-                    <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-900 pb-2">
-                      <span className="text-xs font-mono font-bold text-slate-300 uppercase tracking-wider">
-                        Protection Bubble Radius ({state.rangeMeters}m)
-                      </span>
-                      <div className="flex items-center gap-2">
-                        <button
-                          type="button"
-                          onClick={() => toggleWidget('showSimpleRadius')}
-                          className="text-[10px] font-mono px-2 py-0.5 rounded bg-slate-900 border border-slate-800 text-cyan-400 hover:border-cyan-500/40 cursor-pointer"
-                        >
-                          {state.showSimpleRadius ? 'Unpin Card' : 'Pin as Widget'}
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => setActiveDropdown('none')}
-                          className="text-xs font-mono text-slate-400 hover:text-white cursor-pointer"
-                        >
-                          Close ✕
-                        </button>
-                      </div>
-                    </div>
-                    <div className="grid grid-cols-4 gap-2">
-                      {[
-                        { m: 5, label: '5m', desc: 'Personal' },
-                        { m: 12, label: '12m', desc: 'Room' },
-                        { m: 25, label: '25m', desc: 'Street' },
-                        { m: 50, label: '50m', desc: 'Max' },
-                      ].map((item) => (
-                        <button
-                          key={item.m}
-                          type="button"
-                          onClick={() => handleSetRange(item.m)}
-                          className={`py-2 px-2 rounded-xl border text-center transition cursor-pointer ${
-                            state.rangeMeters === item.m
-                              ? 'bg-cyan-500/15 border-cyan-500/50 text-cyan-300 font-bold'
-                              : 'bg-slate-900/70 hover:bg-slate-900 border-slate-800 text-slate-400'
-                          }`}
-                        >
-                          <div className="text-xs font-mono font-bold">{item.label}</div>
-                          <div className="text-[9px] text-slate-500">{item.desc}</div>
-                        </button>
-                      ))}
-                    </div>
-                    <input
-                      type="range"
-                      min="1"
-                      max="50"
-                      value={state.rangeMeters}
-                      aria-label="Protection bubble radius in meters"
-                      onChange={(e) => handleSetRange(parseInt(e.target.value, 10))}
-                      className="w-full h-2 bg-slate-900 rounded-lg appearance-none cursor-pointer accent-cyan-400 border border-slate-800"
-                    />
-                  </div>
-                )}
-
-                {activeDropdown === 'devices' && (
-                  <div className="space-y-3">
-                    <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-900 pb-2">
-                      <span className="text-xs font-mono font-bold text-slate-300 uppercase tracking-wider">
-                        Protected Family &amp; Belongings ({activeEntitiesCount} Online)
-                      </span>
-                      <div className="flex flex-wrap items-center gap-2">
-                        <button
-                          type="button"
-                          onClick={handlePairBleBeacon}
-                          disabled={blePairingBusy}
-                          className="text-[10px] font-mono px-2.5 py-1 rounded bg-blue-500/15 border border-blue-500/30 text-blue-300 hover:bg-blue-500/25 cursor-pointer flex items-center gap-1"
-                        >
-                          <Bluetooth className="w-3 h-3" />
-                          {blePairingBusy ? 'Scanning...' : 'Pair BLE'}
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => toggleWidget('showSimpleEntities')}
-                          className="text-[10px] font-mono px-2 py-1 rounded bg-slate-900 border border-slate-800 text-emerald-400 hover:border-emerald-500/40 cursor-pointer"
-                        >
-                          {state.showSimpleEntities ? 'Unpin Card' : 'Pin as Widget'}
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => setActiveDropdown('none')}
-                          className="text-xs font-mono text-slate-400 hover:text-white cursor-pointer"
-                        >
-                          Close ✕
-                        </button>
-                      </div>
-                    </div>
-
-                    {bleNotice && (
-                      <div className="px-3 py-2 rounded-xl bg-slate-900 border border-blue-500/30 text-[11px] font-mono text-blue-200 flex items-center justify-between gap-2">
-                        <span className="min-w-0 flex-1 break-words">{bleNotice}</span>
-                        <button type="button" onClick={() => setBleNotice(null)} className="text-slate-400 hover:text-white shrink-0">
-                          <X className="w-3.5 h-3.5" />
-                        </button>
-                      </div>
-                    )}
-
-                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
-                      {state.registeredEntities.map((entity) => (
-                        <div
-                          key={entity.id}
-                          className={`p-2.5 rounded-xl border flex items-center justify-between gap-2 min-w-0 ${
-                            entity.isActive
-                              ? 'bg-slate-900/80 border-slate-800 text-slate-200'
-                              : 'bg-slate-950/40 border-slate-900 text-slate-500 opacity-60'
-                          }`}
-                        >
-                          <div className="min-w-0 flex-1">
-                            <span className="font-bold text-xs truncate block text-white">{entity.name}</span>
-                            <span className="text-[10px] text-slate-400 font-mono block truncate">
-                              {entity.batteryPercent}% &bull; {entity.privacyLevel.replace('_', ' ')}
-                            </span>
-                          </div>
-                          <button
-                            type="button"
-                            onClick={() => {
-                              onChange({
-                                ...state,
-                                registeredEntities: state.registeredEntities.map((e) =>
-                                  e.id === entity.id ? { ...e, isActive: !e.isActive } : e
-                                ),
-                              });
-                            }}
-                            className={`px-2 py-1 rounded text-[9px] font-mono font-bold transition cursor-pointer shrink-0 ${
-                              entity.isActive
-                                ? 'bg-emerald-500/15 text-emerald-400 border border-emerald-500/30'
-                                : 'bg-slate-900 text-slate-500 border border-slate-800'
-                            }`}
-                          >
-                            {entity.isActive ? 'ACTIVE' : 'OFF'}
-                          </button>
-                        </div>
-                      ))}
-                    </div>
-                  </div>
-                )}
-              </motion.div>
+              <SimpleShieldHeroDropdowns
+                activeDropdown={activeDropdown}
+                setActiveDropdown={setActiveDropdown}
+                state={state}
+                onChange={onChange}
+                toggleWidget={toggleWidget}
+                applyPreset={applyPreset}
+                handleSetPrivacyLevel={handleSetPrivacyLevel}
+                handleSetRange={handleSetRange}
+                handlePairBleBeacon={handlePairBleBeacon}
+                blePairingBusy={blePairingBusy}
+                bleNotice={bleNotice}
+                setBleNotice={setBleNotice}
+                activeEntitiesCount={activeEntitiesCount}
+              />
             )}
           </AnimatePresence>
         </div>
