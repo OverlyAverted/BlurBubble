@@ -102,6 +102,10 @@ export default function App() {
           setTechTab('safe_zone');
           setCitizenState((prev) => ({ ...prev, interfaceMode: 'tactical' }));
           setNdaAccepted(true);
+        } else if (tabParam === 'webcam' || tabParam === 'scanner') {
+          setActiveView('glasses');
+          setGlassesTab(tabParam);
+          setNdaAccepted(true);
         }
 
         const hash = window.location.hash.toLowerCase();

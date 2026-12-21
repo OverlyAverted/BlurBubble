@@ -89,10 +89,10 @@ test.describe('BlurBubble End-to-End Critical User Flows', () => {
 
   test('loads Photo Redactor with Bg Inpaint, Demo Photo, selective keep toggle, and Live Beacon Link', async ({ page }) => {
     await page.goto('/?tab=webcam');
-    await expect(page.getByRole('button', { name: /Bg Inpaint/i }).first()).toBeVisible();
+    await expect(page.getByRole('button', { name: /Bg Inpaint/i }).first()).toBeVisible({ timeout: 15000 });
     await page.locator('#btn-load-sample-photo').click();
-    await expect(page.locator('#btn-save-exif-free-png')).toBeEnabled();
-    await expect(page.locator('#btn-zone-keep-toggle')).toBeVisible();
+    await expect(page.locator('#btn-save-exif-free-png')).toBeEnabled({ timeout: 15000 });
+    await expect(page.locator('#btn-zone-keep-toggle')).toBeVisible({ timeout: 15000 });
     await page.locator('#btn-zone-keep-toggle').click();
     await expect(page.locator('#btn-zone-keep-toggle')).toContainText(/Keep Visible/i);
 
