@@ -2,6 +2,7 @@ import fs from "node:fs";
 import express from "express";
 import path from "path";
 import { createApiApp, injectCspNonce } from "./server/app";
+import { attachBeaconSignalingServer } from "./server/signalingServer";
 
 async function startServer() {
   const app = createApiApp();
@@ -45,9 +46,11 @@ async function startServer() {
   const server = app.listen(PORT, "0.0.0.0", () => {
     console.log(`BlurBubble full-stack server active on port ${PORT}`);
   });
+  const signaling = attachBeaconSignalingServer(server);
 
   const shutdown = (signal: string) => {
     console.log(`Received ${signal}; shutting down BlurBubble server gracefully.`);
+    signaling.close();
     server.close(() => process.exit(0));
     setTimeout(() => process.exit(1), 5_000).unref();
   };

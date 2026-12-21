@@ -65,25 +65,26 @@
       <ul>
         <li><strong>Preferences &amp; Shield Rules:</strong> Saved in browser <code>localStorage</code> on your own device (privacy mode, radius, registered beacon names, schedules, and audit log events).</li>
         <li><strong>Cryptographic Signing Keys:</strong> Your ECDSA P-256 identity keypair is generated and stored locally inside your browser's IndexedDB (<code>blurbubble_crypto_keystore</code>). Private keys are never transmitted to any server.</li>
-        <li><strong>Lock PIN &amp; Encrypted Backups:</strong> Optional Lock PINs are salted and hashed locally via 100,000-iteration PBKDF2-SHA256; portable backups use passphrase-derived AES-256-GCM encryption.</li>
+        <li><strong>Lock PIN, Whitelist &amp; Encrypted Backups:</strong> Optional Lock PINs are salted and hashed locally via 100,000-iteration PBKDF2-SHA256; opt-in face whitelist descriptors stay strictly inside your browser's <code>localStorage</code>; portable backups use passphrase-derived AES-256-GCM encryption.</li>
+        <li><strong>OS Share Sheet Temporary Intake:</strong> Images shared to the installed PWA via the OS Share Sheet are placed briefly in local CacheStorage (<code>blurbubble-share-intake-v1</code>) solely to hand them off to the redactor and are deleted immediately upon intake.</li>
       </ul>
 
       <h2>2. Hardware Sensor Permissions</h2>
       <ul>
         <li><strong>Camera:</strong> Used solely for real-time on-device redaction in Smart Glasses HUD and offline QR passport scanning. Camera frames never leave device memory unless you explicitly trigger an optional AI scene check.</li>
-        <li><strong>Microphone:</strong> Used strictly for local Web Audio acoustic analysis or vocal privacy testing. Audio buffers are discarded immediately after processing.</li>
+        <li><strong>Microphone:</strong> Used strictly for local Web Audio acoustic analysis and on-device voice redaction (formant pitch shift, vocoder, or mute). Audio buffers are processed locally and never uploaded.</li>
         <li><strong>Location (GPS):</strong> Used strictly on-device to detect entry/exit across user-defined Safe-Zone geofence coordinates.</li>
-        <li><strong>Bluetooth &amp; USB Serial:</strong> Used strictly when you tap Pair/Scan to connect to BLE beacons or flash ESP32/nRF52 hardware over USB.</li>
+        <li><strong>Bluetooth &amp; USB Serial:</strong> Used strictly when you tap Pair/Scan to connect to BLE beacons or flash ESP32/nRF52 hardware over USB. Native iOS/Android wrappers add RFC-9402 BLE peripheral advertising.</li>
       </ul>
 
       <h2>3. Optional Server Endpoints</h2>
       <p>
-        Core shield protection works 100% offline without any server dependency. Only explicit user-triggered features—such as optional AI analysis endpoints or commercial venue hardware pilot RFQs (<code>POST /api/venue/pilot-request</code>)—send the specific text or redacted frame you choose to submit.
+        Core shield protection, batch photo redaction, ZIP exports, and voice masking work 100% offline without any server dependency. Only explicit user-triggered features—such as live WebRTC peer beacon signaling (<code>/ws/beacon-signal</code>), optional AI analysis endpoints, or commercial venue hardware pilot RFQs (<code>POST /api/venue/pilot-request</code>)—communicate over the network.
       </p>
 
-      <h2>4. Contact &amp; Open-Source Licensing</h2>
+      <h2>4. Contact, Security &amp; Open-Source Licensing</h2>
       <p>
-        BlurBubble community edition is published under GNU GPLv3 alongside commercial facility licensing tracks. Return to the <a href="/">BlurBubble Dashboard</a> anytime to export encrypted backups or wipe all local keys via Factory Reset.
+        BlurBubble consumer edition (v2.6.0) is published under GNU GPLv3 alongside paid commercial/OEM licensing tracks. Security and licensing inquiries: <a href="mailto:overly.averted@icloud.com">overly.averted@icloud.com</a>. Return to the <a href="/">BlurBubble Dashboard</a> anytime to export encrypted backups or wipe all local keys and whitelists via Factory Reset.
       </p>
     </main>
   </body>

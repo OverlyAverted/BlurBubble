@@ -24,7 +24,7 @@ export interface AlertToastItem {
 }
 
 export interface QuickActionsAndToastsProps {
-  activeView: 'citizen' | 'glasses' | 'tech' | 'audit';
+  activeView: 'citizen' | 'glasses' | 'tech';
   citizenTab: string;
   citizenState: CitizenState;
   setCitizenState: React.Dispatch<React.SetStateAction<CitizenState>>;

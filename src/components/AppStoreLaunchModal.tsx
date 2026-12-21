@@ -17,6 +17,8 @@ import React,{ useEffect,useState } from 'react';
 import { useModalBehavior } from '../hooks/useModalBehavior';
 import { usePWAInstall } from '../hooks/usePWAInstall';
 import { buildAppShareUrl } from '../lib/qrDeepLink';
+import { APP_BUILD_LABEL } from '../lib/appVersion';
+import { downloadText } from '../lib/downloadBlob';
 import { CitizenState } from '../types';
 
 interface AppStoreLaunchModalProps {
@@ -130,13 +132,7 @@ For questions regarding BlurBubble's open-source privacy standards, visit:
 https://github.com/blurbubble-privacy/rfc9402-standard
 `;
 
-    const blob = new Blob([text], { type: 'text/markdown' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = 'PRIVACY_POLICY_BLURBUBBLE.md';
-    a.click();
-    URL.revokeObjectURL(url);
+    downloadText(text, 'PRIVACY_POLICY_BLURBUBBLE.md', 'text/markdown');
   };
 
   const appStoreMetadata = {
@@ -437,7 +433,7 @@ https://github.com/blurbubble-privacy/rfc9402-standard
 
         {/* Footer */}
         <div className="p-4 bg-slate-900/90 border-t border-slate-800 flex items-center justify-between text-xs font-mono">
-          <span className="text-slate-400">BlurBubble Build v2.4.0 (PWA & Native Container Compatible)</span>
+          <span className="text-slate-400">{APP_BUILD_LABEL}</span>
           <button
             type="button"
             onClick={onClose}

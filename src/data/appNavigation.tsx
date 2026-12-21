@@ -1,7 +1,6 @@
 import React from 'react';
 import {
   Home,
-  Radio,
   Activity,
   Volume2,
   VolumeX,
@@ -32,7 +31,7 @@ export interface SearchItemsDeps {
   showSimulatorLab?: boolean;
   alertsMuted: boolean;
   vocalAlertsEnabled: boolean;
-  setActiveView: (v: 'citizen' | 'glasses' | 'tech' | 'audit') => void;
+  setActiveView: (v: 'citizen' | 'glasses' | 'tech') => void;
   setCitizenTab: (tab: any) => void;
   setGlassesTab: (tab: any) => void;
   setTechTab: (tab: any) => void;
@@ -65,32 +64,6 @@ export function buildSearchItems(deps: SearchItemsDeps): SearchItem[] {
       }
     },
     {
-      id: 'screen-signal-radius',
-      title: 'Signal Radius & Transmission Power',
-      description: 'Adjust physical meter broadcast radius, power levels, and RF shield range',
-      category: 'Screens',
-      keywords: ['signal', 'radius', 'power', 'range', 'meters', 'broadcast', 'rf', 'distance'],
-      icon: <Radio className="w-4 h-4 text-emerald-400" />,
-      badge: 'Simulator',
-      onSelect: () => {
-        deps.setActiveView('citizen');
-        deps.setCitizenTab('signal');
-      }
-    },
-    {
-      id: 'screen-wearable-beacons',
-      title: 'Active Wearable Beacons & Tags',
-      description: 'Manage child keyfobs, smart watch beacons, airtags, and RSSI signal telemetry',
-      category: 'Screens',
-      keywords: ['beacons', 'tags', 'child', 'fob', 'airtag', 'wearable', 'battery', 'keyfob'],
-      icon: <Radio className="w-4 h-4 text-emerald-400" />,
-      badge: 'Simulator',
-      onSelect: () => {
-        deps.setActiveView('citizen');
-        deps.setCitizenTab('tags');
-      }
-    },
-    {
       id: 'screen-vibration-engine',
       title: 'Haptic & Vibration Pattern Engine',
       description: 'Customize tactile millisecond pulse alerts, test vibration motors, and set alert patterns',
@@ -100,7 +73,7 @@ export function buildSearchItems(deps: SearchItemsDeps): SearchItem[] {
       badge: 'Haptics',
       onSelect: () => {
         deps.setActiveView('citizen');
-        deps.setCitizenTab('experimental');
+        deps.setCitizenTab('settings');
       }
     },
     {
@@ -182,19 +155,6 @@ export function buildSearchItems(deps: SearchItemsDeps): SearchItem[] {
       }
     },
     {
-      id: 'screen-tech-portal',
-      title: 'SDK Portal & B2B Sandbox',
-      description: 'Developer API key simulator, webhook event simulator & B2B integration test sandbox',
-      category: 'Screens',
-      keywords: ['tech', 'portal', 'b2b', 'sandbox', 'developer', 'api', 'webhook', 'keys', 'testing'],
-      icon: <Globe className="w-4 h-4 text-blue-400" />,
-      badge: 'Simulator',
-      onSelect: () => {
-        deps.setActiveView('tech');
-        deps.setTechTab('portal');
-      }
-    },
-    {
       id: 'screen-tech-pitch',
       title: 'Tech & Pitch Deck Presentation',
       description: 'Investment pitch presentation, startup grants roadmap, forum scout & directory submitter',
@@ -244,18 +204,6 @@ export function buildSearchItems(deps: SearchItemsDeps): SearchItem[] {
       onSelect: () => {
         deps.setActiveView('tech');
         deps.setTechTab('safe_zone');
-      }
-    },
-    {
-      id: 'screen-audit-ledger',
-      title: 'Safety Proof - RFC-9402 Compliance Audit Ledger',
-      description: 'View cryptographic compliance receipts, simulated handshake logs, and verifiable proof',
-      category: 'Screens',
-      keywords: ['audit', 'compliance', 'rfc-9402', 'ledger', 'proof', 'safety', 'logs', 'crypto', 'receipt'],
-      icon: <Shield className="w-4 h-4 text-emerald-400" />,
-      badge: 'Compliance',
-      onSelect: () => {
-        deps.setActiveView('audit');
       }
     },
     {
@@ -445,17 +393,13 @@ export function buildSearchItems(deps: SearchItemsDeps): SearchItem[] {
 
   if (showSim) return allItems;
   const simulatorIds = new Set([
-    'screen-signal-radius',
-    'screen-wearable-beacons',
     'screen-vibration-engine',
     'screen-acoustic-crawler',
     'screen-glasses-models',
     'screen-tech-hardware',
     'screen-tech-oem',
-    'screen-tech-portal',
     'screen-tech-pitch',
     'screen-tech-timeline',
-    'screen-audit-ledger',
     'action-master-autopilot',
   ]);
   return allItems.filter(item => !simulatorIds.has(item.id));

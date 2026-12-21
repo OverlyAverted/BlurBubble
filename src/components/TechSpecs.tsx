@@ -4,7 +4,6 @@ import {
   Activity,
   Code,
   Cpu,
-  Briefcase,
   Rocket,
   Layers,
   Key,
@@ -27,9 +26,6 @@ const HardwareRfAudioTab = lazy(() =>
 const OemComplianceTab = lazy(() =>
   import('./techspecs/OemComplianceTab').then((m) => ({ default: m.OemComplianceTab })),
 );
-const BigTechPortalTab = lazy(() =>
-  import('./techspecs/BigTechPortalTab').then((m) => ({ default: m.BigTechPortalTab })),
-);
 const CryptoVaultTab = lazy(() =>
   import('./techspecs/CryptoVaultTab').then((m) => ({ default: m.CryptoVaultTab })),
 );
@@ -44,7 +40,6 @@ export type TechSpecsTab =
   | 'hardware'
   | 'crypto'
   | 'oem'
-  | 'portal'
   | 'safe_zone';
 
 type JourneyLens = 'all' | 'venues' | 'protocol' | 'oem';
@@ -70,13 +65,13 @@ interface TechSpecsProps {
   onOpenPassport?: () => void;
 }
 
-const SIMULATOR_ONLY_TABS: TechSpecsTab[] = ['hardware', 'oem', 'portal', 'pitch', 'timeline'];
+const SIMULATOR_ONLY_TABS: TechSpecsTab[] = ['hardware', 'oem', 'pitch', 'timeline'];
 
 const JOURNEY_LENSES: { id: JourneyLens; label: string; tabs: TechSpecsTab[] }[] = [
-  { id: 'all', label: 'All Views', tabs: ['safe_zone', 'crypto', 'sdk_code', 'hardware', 'oem', 'portal', 'pitch', 'timeline'] },
+  { id: 'all', label: 'All Views', tabs: ['safe_zone', 'crypto', 'sdk_code', 'hardware', 'oem', 'pitch', 'timeline'] },
   { id: 'venues', label: 'Venues & Business', tabs: ['safe_zone', 'timeline', 'pitch'] },
   { id: 'protocol', label: 'Protocol & Silicon', tabs: ['crypto', 'hardware', 'sdk_code'] },
-  { id: 'oem', label: 'OEM & Investor', tabs: ['oem', 'portal', 'pitch'] },
+  { id: 'oem', label: 'OEM & Investor', tabs: ['oem', 'pitch'] },
 ];
 
 const TAB_ITEMS: {
@@ -120,13 +115,6 @@ const TAB_ITEMS: {
     label: 'OEM Compliance',
     icon: Cpu,
     activeClass: 'bg-cyan-500/15 border-cyan-500/40 text-cyan-300',
-  },
-  {
-    id: 'portal',
-    domId: 'spec-tab-portal',
-    label: 'B2B Sandbox',
-    icon: Briefcase,
-    activeClass: 'bg-emerald-500/15 border-emerald-500/40 text-emerald-300',
   },
   {
     id: 'pitch',
@@ -283,7 +271,6 @@ export default function TechSpecs({
           />
         )}
         {specsTab === 'oem' && <OemComplianceTab cryptoState={cryptoState} />}
-        {specsTab === 'portal' && <BigTechPortalTab onAddLog={onAddLog} />}
         {specsTab === 'safe_zone' && (
           <VenueComplianceStudio
             citizenState={citizenState}

@@ -1,3 +1,4 @@
+import { downloadText } from '../lib/downloadBlob';
 import {
 Activity,
 Bot,
@@ -214,13 +215,7 @@ export const AutomatedShieldEngine: React.FC<AutomatedShieldEngineProps> = ({
         2
       );
 
-      const blob = new Blob([dataStr], { type: 'application/json' });
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = `BlurBubble_Compliance_Audit_Ledger_${Date.now()}.json`;
-      a.click();
-      URL.revokeObjectURL(url);
+      downloadText(dataStr, `BlurBubble_Compliance_Audit_Ledger_${Date.now()}.json`, 'application/json');
 
       setLastAutoAction('Exported Cryptographically Signed Compliance Audit Ledger JSON.');
     } catch (e) {

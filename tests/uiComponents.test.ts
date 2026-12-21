@@ -8,10 +8,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import SimpleCitizenShield from '../src/components/SimpleCitizenShield.tsx';
 import { CitizenOptionalWidgetsSection } from '../src/components/app/CitizenOptionalWidgetsSection.tsx';
 import { BeaconOverviewWidgets } from '../src/components/beacon/BeaconOverviewWidgets.tsx';
-import { BeaconExperimentalTab } from '../src/components/beacon/BeaconExperimentalTab.tsx';
 import { BeaconRetentionTab } from '../src/components/beacon/BeaconRetentionTab.tsx';
-import { BeaconTargetedTab } from '../src/components/beacon/BeaconTargetedTab.tsx';
-import { BeaconAudioMapTab } from '../src/components/beacon/BeaconAudioMapTab.tsx';
 import { GlassesWebcamInspector } from '../src/components/glasses/GlassesWebcamTab.tsx';
 import { GlassesHudNavBar } from '../src/components/glasses/GlassesHudNavBar.tsx';
 import { GlassesHudViewportOverlays } from '../src/components/glasses/GlassesHudViewportOverlays.tsx';
@@ -190,29 +187,14 @@ test('BeaconOverviewWidgets renders impact score, signal history, battery monito
   assert.match(html, /Switch to Signal History Analytics/i);
 });
 
-test('Split beacon sub-tabs (Experimental, Retention, Targeted, AudioMap) render cleanly', () => {
+test('BeaconRetentionTab renders local data retention controls cleanly', () => {
   const state = makeCitizenState();
-
-  const experimentalHtml = renderToStaticMarkup(
-    React.createElement(BeaconExperimentalTab, { state, onChange: noop, onAddLog: noop })
-  );
-  assert.match(experimentalHtml, /Speculative &amp; Experimental Countermeasures Lab/);
 
   const retentionHtml = renderToStaticMarkup(
     React.createElement(BeaconRetentionTab, { state, onChange: noop })
   );
   assert.match(retentionHtml, /How Long My Data is Kept/);
   assert.match(retentionHtml, /Keep Absolutely No Records/);
-
-  const targetedHtml = renderToStaticMarkup(
-    React.createElement(BeaconTargetedTab, { state, onChange: noop, onAddLog: noop, onTriggerAlert: noop })
-  );
-  assert.match(targetedHtml, /Targeted Acoustic Defenses &amp; Peripheral Console/);
-
-  const audioMapHtml = renderToStaticMarkup(
-    React.createElement(BeaconAudioMapTab, { state, playLocalSoundTest: noop })
-  );
-  assert.match(audioMapHtml, /Acoustic Mapping &amp; Saturation Heatmap/);
 });
 
 test('GlassesWebcamInspector and HUD nav/overlays render offline vision copy and coercion shutdown overlays', () => {
@@ -329,10 +311,10 @@ test('GlassesWebcamInspector and HUD nav/overlays render offline vision copy and
     })
   );
   assert.match(overlayHtml, /SYSTEM ZEROED/);
-  assert.match(overlayHtml, /BLUR_BUBBLE HUD v2\.0/);
+  assert.match(overlayHtml, /BLUR_BUBBLE HUD v2\.6/);
 });
 
-test('HelpCenterModal renders v2.4 status and Real vs Simulator disclosures, and I18nProvider localizes fr/de', () => {
+test('HelpCenterModal renders v2.5 status and Real vs Simulator disclosures, and I18nProvider localizes fr/de', () => {
   const storage = ensureLocalStorageMock();
   const helpHtml = renderToStaticMarkup(
     React.createElement(HelpCenterModal, {
@@ -374,7 +356,7 @@ test('HelpCenterModal renders v2.4 status and Real vs Simulator disclosures, and
     })
   );
 
-  assert.match(helpHtml, /v2\.4 Active/);
+  assert.match(helpHtml, /v2\.6 Active/);
   assert.match(helpHtml, /Real Today vs\. Future Protocol Simulator/);
 
   const TranslatedProbe: React.FC = () => {

@@ -1,38 +1,27 @@
 import {
-ArrowLeft,
-EyeOff,
-Hash,
-HelpCircle,
-Layers,
-LayoutGrid,
-Radio,
-Settings2,
-ShieldAlert,
-Sliders,
-Smile,
-Sparkles,
-User,
-Volume2,
+  ArrowLeft,
+  HelpCircle,
+  Layers,
+  LayoutGrid,
+  Radio,
+  Settings2,
+  Sliders,
+  User,
+  Volume2,
 } from 'lucide-react';
 import { motion } from 'motion/react';
-import React,{ lazy,Suspense,useEffect,useState } from 'react';
+import { lazy, Suspense, useEffect, useState } from 'react';
 import {
-DEFAULT_ALLOWED_LIST,
-DEFAULT_AUDIO_TAKEDOWNS,
-DEFAULT_ESCROW_HOLDERS,
-DEFAULT_FAMILY_MEMBERS,
-DEFAULT_PERIMETER_SENSORS,
-DEFAULT_TAKEDOWNS,
-PrivacyModuleEntry,
+  DEFAULT_PERIMETER_SENSORS,
+  PrivacyModuleEntry,
 } from '../data/privacyBeaconMocks';
 import { exportAuditLogs } from '../lib/auditLogExport';
-import { CitizenState,DetectionLog,EscrowKeyHolder,PerimeterSensor,PrivacyLevel,WebTakedownRecord } from '../types';
+import { CitizenState, DetectionLog, PerimeterSensor } from '../types';
 import { BeaconModals } from './beacon/BeaconModals';
 import { BeaconOverviewTab } from './beacon/BeaconOverviewTab';
 import { PrivacyAuditSidebar } from './beacon/PrivacyAuditSidebar';
 
 const BeaconSettingsTab = lazy(() => import('./beacon/BeaconSettingsTab').then(m => ({ default: m.BeaconSettingsTab })));
-const BeaconSignalTab = lazy(() => import('./beacon/BeaconSignalTab').then(m => ({ default: m.BeaconSignalTab })));
 const BeaconHierarchyAndPerimeterTabs = lazy(() => import('./beacon/BeaconHierarchyAndPerimeterTabs').then(m => ({ default: m.BeaconHierarchyAndPerimeterTabs })));
 const BeaconLegalAndComplianceTabs = lazy(() => import('./beacon/BeaconLegalAndComplianceTabs').then(m => ({ default: m.BeaconLegalAndComplianceTabs })));
 const BeaconConnectivityAndLockTabs = lazy(() => import('./beacon/BeaconConnectivityAndLockTabs').then(m => ({ default: m.BeaconConnectivityAndLockTabs })));
@@ -40,14 +29,13 @@ const PrivacyToolsDirectoryModal = lazy(() => import('./beacon/PrivacyToolsDirec
 const BeaconAudioTabs = lazy(() => import('./beacon/BeaconAudioTabs').then(m => ({ default: m.BeaconAudioTabs })));
 const BeaconIdentityAndScrubTabs = lazy(() => import('./beacon/BeaconIdentityAndScrubTabs').then(m => ({ default: m.BeaconIdentityAndScrubTabs })));
 const GoogleMapsPrivacyRadar = lazy(() => import('./GoogleMapsPrivacyRadar'));
-const AppleMapsPrivacyRadar = lazy(() => import('./AppleMapsPrivacyRadar'));
 
 export type BeaconTabId =
-  | 'overview' | 'settings' | 'signal' | 'tags' | 'faces' | 'scrub'
-  | 'perimeter' | 'retention' | 'escrow' | 'licensing' | 'legal'
-  | 'pairing' | 'wifi' | 'biometric' | 'hierarchy' | 'targeted'
-  | 'audio_shield' | 'audio_scrub' | 'audio_map' | 'experimental'
-  | 'google_maps_radar' | 'apple_maps_radar';
+  | 'overview' | 'settings' | 'faces'
+  | 'perimeter' | 'retention' | 'legal'
+  | 'pairing' | 'wifi' | 'biometric' | 'hierarchy'
+  | 'audio_shield'
+  | 'google_maps_radar';
 
 type BeaconCategory = 'defense' | 'rules' | 'hardware' | 'compliance';
 type DefenseSubCategory = 'all' | 'signal' | 'acoustic' | 'identity' | 'system';
@@ -56,7 +44,7 @@ const CATEGORY_FIRST_TAB: Record<BeaconCategory, BeaconTabId> = {
   compliance: 'legal',
   rules: 'perimeter',
   defense: 'overview',
-  hardware: 'licensing',
+  hardware: 'retention',
 };
 
 interface PrivacyBeaconProps {
@@ -215,18 +203,13 @@ export default function PrivacyBeacon({ state, onChange, logs, onClearLogs, acti
     const tabToCategoryMap: Record<string, 'defense' | 'rules' | 'hardware' | 'compliance'> = {
       overview: 'defense',
       settings: 'defense',
-      signal: 'defense',
       faces: 'defense',
-      tags: 'defense',
       wifi: 'defense',
       hierarchy: 'rules',
       perimeter: 'rules',
       biometric: 'rules',
       pairing: 'hardware',
-      licensing: 'hardware',
-      escrow: 'hardware',
       retention: 'hardware',
-      scrub: 'compliance',
       legal: 'compliance'
     };
     const cat = tabToCategoryMap[activeTab];
@@ -240,47 +223,23 @@ export default function PrivacyBeacon({ state, onChange, logs, onClearLogs, acti
   const [defenseSubCategory, setDefenseSubCategory] = useState<'all' | 'signal' | 'acoustic' | 'identity' | 'system'>('all');
   const [helpTopic, setHelpTopic] = useState<string | null>(null);
 
-  // --- FAMILY SHIELD SYNC ---
-  const [familyMembers] = useState(DEFAULT_FAMILY_MEMBERS);
-
-  // --- ALLOW WHITE-LIST (PLATFORMS & ACCOUNTS) ---
-  const [allowedList, setAllowedList] = useState(DEFAULT_ALLOWED_LIST);
-
   const [activeThreatIntercept, setActiveThreatIntercept] = useState<{ id: string; target: string; type: string; distance: number } | null>(null);
   const [timeLeft, setTimeLeft] = useState(30);
-  
-  // Rotating cryptographic key BLE UUID 15-minute countdown
-  const [uuidTimeLeft, setUuidTimeLeft] = useState(900);
 
   // Emergency Coercion Purge states
   const [coercionWipeActive, setCoercionWipeActive] = useState(false);
-  const [wipeHoldSeconds, setWipeHoldSeconds] = useState(0);
   const [isHoldingWipe, setIsHoldingWipe] = useState(false);
-  
-  // Real-time signal strength noise simulation
-  const [signalNoise, setSignalNoise] = useState<Record<string, number>>({});
-  
+
   // Perimeter Security states
   const [perimeterSensors, setPerimeterSensors] = useState<PerimeterSensor[]>(DEFAULT_PERIMETER_SENSORS);
 
-  // Retroactive Web Face Scrubber States (DeleteMe for Video)
-  const [takedowns, setTakedowns] = useState<WebTakedownRecord[]>(DEFAULT_TAKEDOWNS);
-
-  // Retroactive Web Voice/Audio Scrubber States
-  const [audioTakedowns, setAudioTakedowns] = useState<any[]>(DEFAULT_AUDIO_TAKEDOWNS);
-  
-  // Law Enforcement Escrow Override states
-  const [escrowHolders, setEscrowHolders] = useState<EscrowKeyHolder[]>(DEFAULT_ESCROW_HOLDERS);
-
-  const [simulationMode, setSimulationMode] = useState<'real' | 'simulated'>('simulated');
-  const [simulatedTime, setSimulatedTime] = useState('08:00');
-  const [simulatedDay, setSimulatedDay] = useState('Mon');
-  const [activeScheduledSlotName, setActiveScheduledSlotName] = useState<string>('None (Default Behavior)');
+  const [simulationMode] = useState<'real' | 'simulated'>('simulated');
+  const [simulatedTime] = useState('08:00');
+  const [simulatedDay] = useState('Mon');
 
   // Smart Scheduling logic checking effect
   useEffect(() => {
     if (!state.smartSchedulingEnabled) {
-      setActiveScheduledSlotName('None (Scheduler Disabled)');
       return;
     }
 
@@ -319,7 +278,6 @@ export default function PrivacyBeacon({ state, onChange, logs, onClearLogs, acti
     });
 
     if (activeMatch) {
-      setActiveScheduledSlotName(activeMatch.label);
       const updates: Partial<typeof state> = {};
       let needsUpdate = false;
 
@@ -349,8 +307,6 @@ export default function PrivacyBeacon({ state, onChange, logs, onClearLogs, acti
           } 
         }));
       }
-    } else {
-      setActiveScheduledSlotName('None (No active rule matches this time)');
     }
   }, [
     state.smartSchedulingEnabled,
@@ -369,7 +325,6 @@ export default function PrivacyBeacon({ state, onChange, logs, onClearLogs, acti
 
     const timer = setInterval(() => {
       setTimeLeft((prev) => prev - 1);
-      setUuidTimeLeft((prev) => (prev <= 1 ? 900 : prev - 1));
     }, 1000);
 
     return () => clearInterval(timer);
@@ -427,23 +382,6 @@ export default function PrivacyBeacon({ state, onChange, logs, onClearLogs, acti
     return () => clearInterval(interval);
   }, [state.isBroadcasting, activeThreatIntercept, onAddLog]);
 
-  // Real-time signal strength noise simulation effect
-  useEffect(() => {
-    if (!state.isBroadcasting) return;
-
-    const interval = setInterval(() => {
-      setSignalNoise((prev) => {
-        const next: Record<string, number> = { ...prev };
-        state.registeredEntities.forEach((tag) => {
-          next[tag.id] = Math.random() * 8 - 4;
-        });
-        return next;
-      });
-    }, 1500);
-
-    return () => clearInterval(interval);
-  }, [state.isBroadcasting, state.registeredEntities]);
-
   // Coercion Purge logic
   const handleCoercionPurge = () => {
     setCoercionWipeActive(true);
@@ -468,19 +406,15 @@ export default function PrivacyBeacon({ state, onChange, logs, onClearLogs, acti
   useEffect(() => {
     let timer: NodeJS.Timeout;
     if (isHoldingWipe) {
+      let elapsed = 0;
       timer = setInterval(() => {
-        setWipeHoldSeconds((prev) => {
-          if (prev >= 2) {
-            clearInterval(timer);
-            setIsHoldingWipe(false);
-            handleCoercionPurge();
-            return 0;
-          }
-          return prev + 1;
-        });
+        elapsed += 1;
+        if (elapsed >= 3) {
+          clearInterval(timer);
+          setIsHoldingWipe(false);
+          handleCoercionPurge();
+        }
       }, 1000);
-    } else {
-      setWipeHoldSeconds(0);
     }
     return () => clearInterval(timer);
   }, [isHoldingWipe]);
@@ -489,66 +423,14 @@ export default function PrivacyBeacon({ state, onChange, logs, onClearLogs, acti
     await exportAuditLogs(format, logs, state);
   };
 
-  const privacyOptions: { value: PrivacyLevel; label: string; desc: string; icon: React.ReactNode; colorClass: string }[] = [
-    {
-      value: 'magic_removal',
-      label: 'Generative AI Removal (Magic Eraser)',
-      desc: 'Removes your face/body completely from frames using local real-time fill',
-      icon: <Sparkles className="w-5 h-5 text-emerald-400" />,
-      colorClass: 'border-emerald-500/40 bg-emerald-950/20 text-emerald-400 focus:ring-emerald-500'
-    },
-    {
-      value: 'strict_blur',
-      label: 'Strict Blur Filter',
-      desc: 'Enforces dense high-radius blur over entire body profile',
-      icon: <EyeOff className="w-5 h-5 text-red-400" />,
-      colorClass: 'border-red-500/40 bg-red-950/20 text-red-400 focus:ring-red-500'
-    },
-    {
-      value: 'pixelate',
-      label: '8-Bit Pixelation Shield',
-      desc: 'Slightly stylized 8-bit dynamic pixelation blocks over your face',
-      icon: <Layers className="w-5 h-5 text-amber-400" />,
-      colorClass: 'border-amber-500/40 bg-amber-950/20 text-amber-400 focus:ring-amber-500'
-    },
-    {
-      value: 'emoji',
-      label: 'Interactive Avatar Overlay',
-      desc: 'Overlays a dynamic privacy shield avatar above your posture',
-      icon: <ShieldAlert className="w-5 h-5 text-blue-400" />,
-      colorClass: 'border-blue-500/40 bg-blue-950/20 text-blue-400 focus:ring-blue-500'
-    },
-    {
-      value: 'black_bar',
-      label: 'Censored Eyes Bar',
-      desc: 'Traditional deep-black bar covering eye coordinates',
-      icon: <Hash className="w-5 h-5 text-purple-400" />,
-      colorClass: 'border-purple-500/40 bg-purple-950/20 text-purple-400 focus:ring-purple-500'
-    },
-    {
-      value: 'none',
-      label: 'Opt-In Discovery Active',
-      desc: 'Temporarily pauses all shields to broadcast your social discovery links',
-      icon: <Smile className="w-5 h-5 text-sky-400" />,
-      colorClass: 'border-sky-500/40 bg-sky-950/20 text-sky-400 focus:ring-sky-500'
-    }
-  ];
-
   const ALL_PRIVACY_MODULES: PrivacyModuleEntry[] = [
     // Visual Defense
     { id: "overview", label: "Main Privacy Shield", icon: "🛡️", category: "defense", subCategory: "signal", desc: "Central interactive privacy beacon and instant protection status", tier: "real", tierLabel: "ECDSA Crypto & Local State", status: state.isBroadcasting ? "ACTIVE" : "STANDBY" },
-    { id: "signal", label: "Shield Broadcast Range", icon: "📡", category: "defense", subCategory: "signal", desc: "Adjust Bluetooth/RF opt-out signal propagation distance (1-50m)", tier: "simulator", tierLabel: "RFC-9402 RF Sandbox", status: (state.rangeMeters || 12) + "m" },
     { id: "faces", label: "My Blurred Faces", icon: "👤", category: "defense", subCategory: "identity", desc: "Register face profiles for AI camera recognition opt-out", tier: "real", tierLabel: "Local Profile Vault", count: state.registeredFaces?.length || 0 },
-    { id: "tags", label: "Protected Bags & Devices", icon: "🎒", category: "defense", subCategory: "identity", desc: "Attach privacy tags to backpacks, phones, and wearables", tier: "real", tierLabel: "Local Asset Registry", count: state.registeredEntities?.length || 0 },
     { id: "google_maps_radar", label: "Google Maps Privacy Radar", icon: "🗺️", category: "defense", subCategory: "signal", desc: "Spatial Google Maps view with camera threat markers & safe perimeters", tier: "real", tierLabel: "Geolocation + Map API", status: "RADAR" },
-    { id: "apple_maps_radar", label: "Apple Maps Privacy Shield", icon: "🍏", category: "defense", subCategory: "signal", desc: "Vector Apple Maps radar with Look Around 360° street view blur", tier: "real", tierLabel: "Geolocation + Vector Map", status: "MAPKIT" },
-    { id: "experimental", label: "Experimental Countermeasures", icon: "🧪", category: "defense", subCategory: "identity", desc: "FLIR thermal pulse, retroreflective optical scramblers & LiDAR flood", tier: "simulator", tierLabel: "Optical/IR Sandbox", status: (state.thermalPulseEnabled || state.antiLipReadingEnabled) ? "ACTIVE" : "STANDBY" },
 
     // Acoustic & Audio Defense
-    { id: "targeted", label: "Targeted Audio Defenses", icon: "🔊", category: "acoustic", subCategory: "acoustic", desc: "Directional acoustic shielding to protect yourself without disrupting others", tier: "simulator", tierLabel: "Beamforming Simulator", status: state.targetedShieldingEnabled ? "TARGETED" : "BLANKET" },
     { id: "audio_shield", label: "Acoustic Shield Settings", icon: "🎙️", category: "acoustic", subCategory: "acoustic", desc: "Vocal Scrambler, inaudible watermarking & ultrasonic mic saturation", tier: "simulator", tierLabel: "Acoustic DSP Simulator", status: state.vocalScramblerEnabled ? "SCRAMBLING" : "OFF" },
-    { id: "audio_map", label: "Audio Blind Spot Map", icon: "🗺️", category: "acoustic", subCategory: "acoustic", desc: "Map acoustic coverage shadows and microphone interference spheres", tier: "simulator", tierLabel: "Propagation Simulator", status: "SCANNER" },
-    { id: "audio_scrub", label: "Podcast Voice Scrubber", icon: "📻", category: "acoustic", subCategory: "acoustic", desc: "Automated takedown requests for voice recordings on audio streams", tier: "simulator", tierLabel: "Stream Takedown Simulator", count: audioTakedowns?.length || 0 },
 
     // Rules & Spatial Policies
     { id: "perimeter", label: "Safe School Zones & Geofence", icon: "📍", category: "rules", subCategory: "signal", desc: "Automated privacy shields when entering custom map coordinates", tier: "simulator", tierLabel: "Geofence Zone Simulator", count: perimeterSensors?.length || 0 },
@@ -558,11 +440,8 @@ export default function PrivacyBeacon({ state, onChange, logs, onClearLogs, acti
     { id: "settings", label: "Alerts, Sound & Haptics", icon: "⚙️", category: "rules", subCategory: "system", desc: "Customize tactile vibrations, audible alerts, and notifications", tier: "real", tierLabel: "Web Audio + Vibration API" },
 
     // Hardware, Legal & Compliance
-    { id: "licensing", label: "Safety Lab Certificates", icon: "📋", category: "hardware", subCategory: "licensing", desc: "Official FCC/CE RF safety certificates and radiation test reports", tier: "simulator", tierLabel: "Compliance Cert Registry", count: state.hardwareLicenses?.length || 0 },
     { id: "retention", label: "Zero Data Retention", icon: "💾", category: "hardware", subCategory: "retention", desc: "Configure automatic cryptographic purging of past logs and tokens", tier: "real", tierLabel: "Local Storage Policy" },
-    { id: "escrow", label: "Warrant Escrow Keys", icon: "🔑", category: "hardware", subCategory: "escrow", desc: "Review emergency split-key cryptographic escrow under legal warrant", tier: "simulator", tierLabel: "Multi-Sig Escrow Demo", count: escrowHolders?.length || 0 },
     { id: "pairing", label: "Hardware Key Pairing", icon: "🔌", category: "hardware", subCategory: "pairing", desc: "Pair physical Bluetooth fobs, buttons, or badges to trigger sweeps", tier: "real", tierLabel: "Web Bluetooth + Web Serial", count: state.registeredEntities?.filter((e: any) => e.type === "smart_tag" || e.type === "key_fob" || e.type === "airtag" || e.type === "galaxy_tag").length || 0 },
-    { id: "scrub", label: "Video Database Takedowns", icon: "🎬", category: "hardware", subCategory: "scrub", desc: "Automated RFC-9402 face removal requests on public video databases", tier: "simulator", tierLabel: "Web Crawler Simulator", count: takedowns?.length || 0 },
     { id: "legal", label: "Privacy Rights Quiz", icon: "📖", category: "hardware", subCategory: "legal", desc: "Interactive educational quiz on camera surveillance laws and legal rights", tier: "simulator", tierLabel: "Interactive Legal Quiz" }
   ];
 
@@ -758,9 +637,9 @@ export default function PrivacyBeacon({ state, onChange, logs, onClearLogs, acti
                 {ALL_PRIVACY_MODULES
                   .filter((item) => {
                     if (!state.showSimulatorLab && item.tier !== 'real') return false;
-                    if (selectedCategory === "compliance") return item.id === "legal" || item.id === "scrub" || item.id === "audio_scrub";
+                    if (selectedCategory === "compliance") return item.id === "legal";
                     if (selectedCategory === "rules") return item.id === "perimeter" || item.id === "hierarchy" || item.id === "biometric";
-                    if (selectedCategory === "hardware") return item.id === "licensing" || item.id === "retention" || item.id === "escrow" || item.id === "pairing";
+                    if (selectedCategory === "hardware") return item.id === "retention" || item.id === "pairing";
                     if (selectedCategory === "defense") {
                       if (defenseSubCategory === "all") return true;
                       return item.subCategory === defenseSubCategory;
@@ -817,25 +696,16 @@ export default function PrivacyBeacon({ state, onChange, logs, onClearLogs, acti
                 <div className="space-y-0.5 min-w-0 flex-1">
                   <span className="text-[10px] font-extrabold uppercase tracking-widest text-emerald-400 font-sans block">Smart Assistant Tip</span>
                   <p className="text-xs text-slate-300 leading-relaxed pr-1 sm:pr-6 break-words">
-                                        {activeTab === 'targeted' && "Configure targeted sound cancellation, biometric audio watermarking, and next-gen companion wearables."}
                     {activeTab === 'audio_shield' && "Replicate visual shield rules in the acoustic domain: toggle watermarking, mic saturation, and vocal scrambling per profile or device."}
                     {activeTab === 'settings' && "Configure haptic pocket pulses, audible alarm chirps, and dynamic push notifications."}
-                    {activeTab === 'signal' && "Set your custom localized privacy boundary radius. Controls how far your refusing signal propagates."}
                     {activeTab === 'faces' && "Add face profiles for advanced optical recognition refusal to automatically apply camera-side overlays."}
-                    {activeTab === 'tags' && "Register cryptographic metadata tags for backpacks, wallets, or briefcases to keep personal items obscured."}
                     {activeTab === 'wifi' && "Automate your defense configurations. Instantly transitions shield profiles when connecting to recognized SSIDs."}
                     {activeTab === 'hierarchy' && "Sort your policy rules to resolve active priority conflicts when multiple conditions are met."}
                     {activeTab === 'perimeter' && "Mark physical coordinates on a map to establish geo-fenced safe zones where shield is automated."}
                     {activeTab === 'biometric' && "Arm local biometric credentials (TouchID/FaceID) to prevent device tampering or forced deactivation."}
                     {activeTab === 'pairing' && "Bond physical smart keychains or active buttons to trigger instantaneous privacy sweeps."}
-                    {activeTab === 'licensing' && "Verify official regulatory compliance certificates proving the safe operational standard of your device."}
-                    {activeTab === 'escrow' && "View encrypted escrow keys held under legal warrant for emergency situational safety bypasses."}
                     {activeTab === 'retention' && "Establish secure memory scrubbing policies to automatically purge localized telemetry records."}
-                    {activeTab === 'scrub' && "Initiate automatic face-obscuration requests on third-party video platforms and public streams."}
-                    {activeTab === 'audio_scrub' && "Initiate automatic voice-print scrubbing and retroactive muting requests on popular podcast and audio stream databases."}
-                    {activeTab === 'audio_map' && "Visualize local acoustic blind spots and saturation coverage spheres created by surrounding walls or interference."}
                     {activeTab === 'legal' && "Take a quick educational quiz to learn about local privacy laws, camera regulations, and legal rights."}
-                    {activeTab === 'experimental' && "Activate and simulate speculative, next-gen privacy countermeasures (FLIR masking, Retroreflective lenses, LiDAR noise) and check real-world hardware compatibility."}
                   </p>
                 </div>
               </div>
@@ -880,19 +750,13 @@ export default function PrivacyBeacon({ state, onChange, logs, onClearLogs, acti
           )}
 
           <Suspense fallback={<div className="h-64 rounded-xl bg-slate-900/60 border border-slate-800 animate-pulse" />}>
-          {(activeTab === 'targeted' || activeTab === 'audio_shield' || activeTab === 'audio_scrub' || activeTab === 'audio_map') && (
+          {activeTab === 'audio_shield' && (
             <BeaconAudioTabs
               activeTab={activeTab}
               state={state}
               onChange={onChange}
-              audioTakedowns={audioTakedowns}
-              setAudioTakedowns={setAudioTakedowns}
-              allowedList={allowedList}
-              setAllowedList={setAllowedList}
-              familyMembers={familyMembers}
               onAddLog={onAddLog}
               onTriggerAlert={onTriggerAlert}
-              playLocalSoundTest={playLocalSoundTest}
             />
           )}
 
@@ -906,59 +770,19 @@ export default function PrivacyBeacon({ state, onChange, logs, onClearLogs, acti
             />
           )}
 
-          {activeTab === 'signal' && (
-            <BeaconSignalTab
-              state={state}
-              onChange={onChange}
-              onAddLog={onAddLog}
-              setActiveTab={(tab) => setActiveTab(tab as BeaconTabId)}
-              setHelpTopic={setHelpTopic}
-              handleCoercionPurge={handleCoercionPurge}
-              isHoldingWipe={isHoldingWipe}
-              setIsHoldingWipe={setIsHoldingWipe}
-              wipeHoldSeconds={wipeHoldSeconds}
-              timeLeft={timeLeft}
-              uuidTimeLeft={uuidTimeLeft}
-              signalNoise={signalNoise}
-              privacyOptions={privacyOptions}
-              familyMembers={familyMembers}
-              simulationMode={simulationMode}
-              setSimulationMode={setSimulationMode}
-              simulatedTime={simulatedTime}
-              setSimulatedTime={setSimulatedTime}
-              simulatedDay={simulatedDay}
-              setSimulatedDay={setSimulatedDay}
-              activeScheduledSlotName={activeScheduledSlotName}
-            />
-          )}
-
           {/* Tab: Google Maps Privacy Radar */}
-          {(activeTab as string) === 'google_maps_radar' && (
+          {activeTab === 'google_maps_radar' && (
             <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} className="space-y-6">
               <GoogleMapsPrivacyRadar citizenState={state} onChange={onChange} addLog={onAddLog} onTriggerAlert={onTriggerAlert} />
             </motion.div>
           )}
 
-          {/* Tab: Apple Maps Privacy Shield */}
-          {(activeTab as string) === 'apple_maps_radar' && (
-            <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} className="space-y-6">
-              <AppleMapsPrivacyRadar citizenState={state} onChange={onChange} addLog={onAddLog} onTriggerAlert={onTriggerAlert} />
-            </motion.div>
-          )}
-
-          {(activeTab === 'experimental' || activeTab === 'tags' || activeTab === 'faces' || activeTab === 'scrub') && (
+          {activeTab === 'faces' && (
             <BeaconIdentityAndScrubTabs
               activeTab={activeTab}
               state={state}
               onChange={onChange}
-              takedowns={takedowns}
-              setTakedowns={setTakedowns}
-              allowedList={allowedList}
-              setAllowedList={setAllowedList}
-              familyMembers={familyMembers}
               onNavigateTab={(tab) => setActiveTab(tab)}
-              onAddLog={onAddLog}
-              onTriggerHelpAlert={setActiveHelpAlert}
               playLocalSoundTest={playLocalSoundTest}
             />
           )}
@@ -975,13 +799,11 @@ export default function PrivacyBeacon({ state, onChange, logs, onClearLogs, acti
             />
           )}
 
-          {(activeTab === 'retention' || activeTab === 'escrow' || activeTab === 'licensing' || activeTab === 'legal') && (
+          {(activeTab === 'retention' || activeTab === 'legal') && (
             <BeaconLegalAndComplianceTabs
               activeTab={activeTab}
               state={state}
               onChange={onChange}
-              escrowHolders={escrowHolders}
-              setEscrowHolders={setEscrowHolders}
             />
           )}
 

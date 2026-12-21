@@ -1,7 +1,7 @@
 {
   "name": "blurbubble",
   "private": true,
-  "version": "2.4.0",
+  "version": "2.6.0",
   "description": "Offline-first bystander privacy shield, live face/body redactor, ECDSA P-256 verifiable passports, and RFC-9402 BLE/USB safe-zone beacons.",
   "type": "module",
   "scripts": {
@@ -28,11 +28,14 @@
     "jsqr": "^1.4.0",
     "lucide-react": "^0.546.0",
     "motion": "^12.23.24",
+    "mp4-muxer": "^5.2.2",
     "qrcode": "^1.5.4",
     "react": "^19.0.1",
     "react-dom": "^19.0.1",
     "recharts": "^3.9.2",
     "vite-plugin-pwa": "^2.0.0",
+    "webm-muxer": "^5.1.4",
+    "ws": "^8.23.4",
     "zod": "^4.6.7"
   },
   "devDependencies": {
@@ -42,6 +45,7 @@
     "@types/qrcode": "^1.5.6",
     "@types/react": "^19.2.18",
     "@types/react-dom": "^19.2.4",
+    "@types/ws": "^8.18.2",
     "autoprefixer": "^10.4.21",
     "esbuild": "^0.25.0",
     "tailwindcss": "^4.1.14",

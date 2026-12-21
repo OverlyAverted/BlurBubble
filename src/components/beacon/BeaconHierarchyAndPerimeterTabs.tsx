@@ -2,7 +2,6 @@ import React, { Suspense, lazy, useState } from 'react';
 import { motion } from 'motion/react';
 import {
   Building,
-  Check,
   ChevronDown,
   ChevronUp,
   Compass,
@@ -25,7 +24,6 @@ import { CitizenState, PerimeterSensor } from '../../types';
 import { HIERARCHY_DETAILS } from '../../data/privacyBeaconConfig';
 
 const GoogleMapsPrivacyRadar = lazy(() => import('../GoogleMapsPrivacyRadar'));
-const AppleMapsPrivacyRadar = lazy(() => import('../AppleMapsPrivacyRadar'));
 
 interface BeaconHierarchyAndPerimeterTabsProps {
   activeTab: 'perimeter' | 'hierarchy';
@@ -109,94 +107,26 @@ export const BeaconHierarchyAndPerimeterTabs: React.FC<BeaconHierarchyAndPerimet
               <div>
                 <h4 className="text-xs font-mono font-bold text-white uppercase tracking-wider flex items-center gap-2">
                   Geofencing Visualization Map Engine
-                  <span className="text-[9px] px-2 py-0.5 rounded font-mono font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 uppercase">
-                    {state.preferredMapProvider === 'apple' ? 'Apple MapKit' : 'Google Maps'}
-                  </span>
+                  <span className="text-[10px] font-mono text-emerald-400">· Google Maps</span>
                 </h4>
                 <p className="text-[10px] font-mono text-slate-400">
-                  Select your preferred mapping provider for Safe School Zones and perimeter visualizations.
+                  Real-time Haversine geofence circles and safe-zone overlays powered by Google Maps Platform.
                 </p>
               </div>
             </div>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <button
-              type="button"
-              onClick={() => onChange({ ...state, preferredMapProvider: 'google' })}
-              className={`p-3.5 rounded-xl border text-left transition cursor-pointer space-y-2 flex flex-col justify-between ${
-                (state.preferredMapProvider || 'google') === 'google'
-                  ? 'bg-emerald-950/30 border-emerald-500/80 ring-1 ring-emerald-500/50'
-                  : 'bg-slate-900/60 border-slate-800 hover:border-slate-700 hover:bg-slate-900'
-              }`}
-            >
-              <div className="flex items-start justify-between gap-2">
-                <div className="flex items-center gap-2">
-                  <span className="w-8 h-8 rounded-lg bg-blue-500/10 border border-blue-500/30 flex items-center justify-center text-blue-400 font-bold text-xs font-mono">
-                    G
-                  </span>
-                  <div>
-                    <h5 className="text-xs font-mono font-bold text-white">Google Maps Platform</h5>
-                    <span className="text-[9px] font-mono text-slate-400">Vector Tiles &amp; Advanced Markers</span>
-                  </div>
-                </div>
-                {(state.preferredMapProvider || 'google') === 'google' && (
-                  <span className="p-1 bg-emerald-500 text-slate-950 rounded-full shrink-0">
-                    <Check className="w-3 h-3 stroke-[3]" />
-                  </span>
-                )}
-              </div>
-              <p className="text-[10px] font-mono text-slate-400 leading-relaxed">
-                High-density zone overlays with real-time Haversine distance calculations and custom geofence circles.
-              </p>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => onChange({ ...state, preferredMapProvider: 'apple' })}
-              className={`p-3.5 rounded-xl border text-left transition cursor-pointer space-y-2 flex flex-col justify-between ${
-                state.preferredMapProvider === 'apple'
-                  ? 'bg-emerald-950/30 border-emerald-500/80 ring-1 ring-emerald-500/50'
-                  : 'bg-slate-900/60 border-slate-800 hover:border-slate-700 hover:bg-slate-900'
-              }`}
-            >
-              <div className="flex items-start justify-between gap-2">
-                <div className="flex items-center gap-2">
-                  <span className="w-8 h-8 rounded-lg bg-cyan-500/10 border border-cyan-500/30 flex items-center justify-center text-cyan-400 font-bold text-xs font-mono">
-                    A
-                  </span>
-                  <div>
-                    <h5 className="text-xs font-mono font-bold text-white">Apple MapKit JS</h5>
-                    <span className="text-[9px] font-mono text-slate-400">Cupertino Vector Style</span>
-                  </div>
-                </div>
-                {state.preferredMapProvider === 'apple' && (
-                  <span className="p-1 bg-emerald-500 text-slate-950 rounded-full shrink-0">
-                    <Check className="w-3 h-3 stroke-[3]" />
-                  </span>
-                )}
-              </div>
-              <p className="text-[10px] font-mono text-slate-400 leading-relaxed">
-                Dark-mode vector rendering with AirTag rotation presets and quick location switching.
-              </p>
-            </button>
-          </div>
-
-          <div className="space-y-2 pt-2 border-t border-slate-800/80">
+          <div className="space-y-2 pt-2">
             <div className="flex items-center justify-between">
               <span className="text-[10px] font-mono text-slate-400 uppercase tracking-wider font-bold flex items-center gap-1.5">
                 <Compass className="w-3.5 h-3.5 text-emerald-400" />
-                Live Geofencing Visualization ({state.preferredMapProvider === 'apple' ? 'Apple Maps Engine' : 'Google Maps Engine'})
+                Live Geofencing Visualization
               </span>
             </div>
 
             <div className="rounded-xl overflow-hidden border border-slate-800 bg-slate-950 p-2">
               <Suspense fallback={<div className="h-72 rounded-xl bg-slate-900/60 border border-slate-800 animate-pulse" />}>
-                {state.preferredMapProvider === 'apple' ? (
-                  <AppleMapsPrivacyRadar citizenState={state} onChange={onChange} addLog={onAddLog} onTriggerAlert={onTriggerAlert} />
-                ) : (
-                  <GoogleMapsPrivacyRadar citizenState={state} onChange={onChange} addLog={onAddLog} onTriggerAlert={onTriggerAlert} />
-                )}
+                <GoogleMapsPrivacyRadar citizenState={state} onChange={onChange} addLog={onAddLog} onTriggerAlert={onTriggerAlert} />
               </Suspense>
             </div>
           </div>

@@ -1,6 +1,8 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import { useModalBehavior } from '../hooks/useModalBehavior';
+import { APP_VERSION_SHORT } from '../lib/appVersion';
+import { downloadJson } from '../lib/downloadBlob';
 import QRCode from 'qrcode';
 import jsQR from 'jsqr';
 import {
@@ -39,6 +41,10 @@ import {
   buildVerifyDeepLinkUrl,
   extractEnvelopeJsonFromQrOrInput,
 } from '../lib/qrDeepLink';
+import {
+  extractAndVerifyC2paFromMedia,
+  type C2paVerificationResult,
+} from '../lib/c2paProvenance';
 
 interface PrivacyPassportModalProps {
   isOpen: boolean;
@@ -75,6 +81,9 @@ export default function PrivacyPassportModal({
   const [verifierInput, setVerifierInput] = useState('');
   const [thirdPartyResult, setThirdPartyResult] = useState<SignedPassportVerificationResult | null>(null);
   const [verifierBusy, setVerifierBusy] = useState(false);
+  const [c2paResult, setC2paResult] = useState<C2paVerificationResult | null>(null);
+  const [c2paFileName, setC2paFileName] = useState<string | null>(null);
+  const [c2paBusy, setC2paBusy] = useState(false);
   const [qrScannerActive, setQrScannerActive] = useState(false);
   const [qrScannerError, setQrScannerError] = useState<string | null>(null);
 
@@ -368,13 +377,7 @@ export default function PrivacyPassportModal({
 
   const handleDownloadJSON = () => {
     const passportData = buildExportEnvelope();
-    const blob = new Blob([JSON.stringify(passportData, null, 2)], { type: 'application/json' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `BlurBubble_Passport_${cryptoCredentials.shortId}.json`;
-    a.click();
-    URL.revokeObjectURL(url);
+    downloadJson(passportData, `BlurBubble_Passport_${cryptoCredentials.shortId}.json`);
   };
 
   const handleManualReverify = async () => {
@@ -424,6 +427,31 @@ export default function PrivacyPassportModal({
     };
     reader.readAsText(file);
     e.target.value = '';
+  };
+
+  const handleC2paMediaUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    setC2paBusy(true);
+    setC2paFileName(file.name);
+    try {
+      const buffer = await file.arrayBuffer();
+      const res = await extractAndVerifyC2paFromMedia(new Uint8Array(buffer));
+      setC2paResult(res);
+    } catch (err) {
+      setC2paResult({
+        found: false,
+        verified: false,
+        mediaFormat: 'unknown',
+        hashMatches: false,
+        signatureMatches: false,
+        manifest: null,
+        reason: err instanceof Error ? err.message : 'Unable to inspect media file.',
+      });
+    } finally {
+      setC2paBusy(false);
+    }
   };
 
   const handleLoadOwnPassport = () => {
@@ -1016,6 +1044,99 @@ export default function PrivacyPassportModal({
                       </div>
                     );
                   })()}
+
+                  {/* C2PA Content Credentials Media Verifier (PNG caBX / MP4 JUMBF uuid) */}
+                  <div className="p-4 rounded-2xl bg-slate-950/70 border border-slate-800 space-y-3">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div>
+                        <h4 className="text-sm font-bold text-white flex items-center gap-2">
+                          <ShieldCheck className="w-4 h-4 text-emerald-400" />
+                          Verify Signed Photo / Video (C2PA)
+                        </h4>
+                        <p className="text-xs text-slate-400 mt-0.5">
+                          Check embedded SHA-256 media integrity &amp; ES256 signature on exported PNG or MP4 files.
+                        </p>
+                      </div>
+                      <label
+                        id="btn-verify-c2pa-media"
+                        className="px-3.5 py-2 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/40 text-xs font-mono font-bold text-emerald-300 cursor-pointer flex items-center gap-1.5 transition"
+                      >
+                        <Upload className="w-3.5 h-3.5" />
+                        <span>{c2paBusy ? 'Checking...' : 'Drop / Select PNG or MP4'}</span>
+                        <input
+                          type="file"
+                          accept=".png,.mp4,image/png,video/mp4"
+                          onChange={(e) => void handleC2paMediaUpload(e)}
+                          className="sr-only"
+                        />
+                      </label>
+                    </div>
+
+                    {c2paResult && (
+                      <div
+                        className={`p-3.5 rounded-xl border space-y-2.5 text-xs ${
+                          c2paResult.verified
+                            ? 'bg-emerald-950/30 border-emerald-500/35'
+                            : c2paResult.found
+                              ? 'bg-rose-950/30 border-rose-500/35'
+                              : 'bg-slate-900/70 border-slate-700'
+                        }`}
+                      >
+                        <div className="flex items-start justify-between gap-2">
+                          <div className="flex items-start gap-2 min-w-0">
+                            {c2paResult.verified ? (
+                              <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0 mt-0.5" />
+                            ) : (
+                              <ShieldAlert className={`w-4 h-4 shrink-0 mt-0.5 ${c2paResult.found ? 'text-rose-400' : 'text-amber-400'}`} />
+                            )}
+                            <div className="min-w-0">
+                              <div className={`font-bold ${c2paResult.verified ? 'text-emerald-300' : c2paResult.found ? 'text-rose-300' : 'text-slate-200'}`}>
+                                {c2paResult.verified
+                                  ? 'Verified (Device Self-Signed ES256)'
+                                  : c2paResult.found && !c2paResult.hashMatches
+                                    ? 'Tampered — SHA-256 Hash Mismatch'
+                                    : c2paResult.found && !c2paResult.signatureMatches
+                                      ? 'Invalid Signature'
+                                      : 'No Content Credentials Found'}
+                              </div>
+                              <div className="text-[11px] font-mono text-slate-400 truncate">
+                                {c2paFileName ? `${c2paFileName} · ` : ''}
+                                {c2paResult.reason}
+                              </div>
+                            </div>
+                          </div>
+                        </div>
+
+                        {c2paResult.manifest && (
+                          <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 pt-1 font-mono text-[10px]">
+                            <div className="p-2 rounded-lg bg-slate-950/70 border border-slate-800">
+                              <span className="text-slate-500 block">GENERATOR</span>
+                              <span className="text-slate-200 font-bold">{c2paResult.manifest.claimGenerator}</span>
+                            </div>
+                            <div className="p-2 rounded-lg bg-slate-950/70 border border-slate-800">
+                              <span className="text-slate-500 block">MASK / ZONES</span>
+                              <span className="text-slate-200 font-bold">
+                                {c2paResult.manifest.assertions.maskMode} · {c2paResult.manifest.assertions.zoneCount}
+                              </span>
+                            </div>
+                            <div className="p-2 rounded-lg bg-slate-950/70 border border-slate-800 col-span-2 sm:col-span-1">
+                              <span className="text-slate-500 block">SIGNER ID</span>
+                              <span className="text-emerald-300 font-bold">{c2paResult.manifest.signerShortId}</span>
+                            </div>
+                            {c2paResult.manifest.assertions.rfc9402PolicyHex && (
+                              <div className="p-2 rounded-lg bg-slate-950/70 border border-slate-800 col-span-2 sm:col-span-3 truncate">
+                                <span className="text-slate-500">RFC-9402 POLICY: </span>
+                                <span className="text-cyan-300">{c2paResult.manifest.assertions.rfc9402PolicyHex}</span>
+                              </div>
+                            )}
+                            <div className="p-2 rounded-lg bg-slate-950/70 border border-slate-800 col-span-2 sm:col-span-3 break-all text-slate-400">
+                              Trust: {c2paResult.manifest.trustLabel} · SHA-256: {c2paResult.manifest.mediaSha256Hex.slice(0, 24)}…
+                            </div>
+                          </div>
+                        )}
+                      </div>
+                    )}
+                  </div>
                 </div>
               )}
             </div>
@@ -1023,7 +1144,7 @@ export default function PrivacyPassportModal({
             {/* Footer Actions */}
             <div className="p-4 sm:p-5 bg-slate-950 border-t border-slate-800/80 flex flex-wrap items-center justify-between gap-3">
               <div className="text-[11px] text-slate-500 font-mono">
-                BlurBubble Universal Opt-Out Protocol v2.4
+                BlurBubble Universal Opt-Out Protocol {APP_VERSION_SHORT}
               </div>
 
               <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto">

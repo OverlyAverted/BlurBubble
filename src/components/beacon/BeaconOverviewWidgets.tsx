@@ -2,6 +2,8 @@ import React, { lazy, Suspense, useMemo } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import { Award, Battery, BatteryWarning, Download, Radio } from 'lucide-react';
 import { signStructuredAuditDocument } from '../../lib/identityKeyStore';
+import { APP_VERSION_SHORT } from '../../lib/appVersion';
+import { downloadBlob } from '../../lib/downloadBlob';
 import { CitizenState, DetectionLog } from '../../types';
 
 const TacticalSignalRadar = lazy(() => import('../TacticalSignalRadar'));
@@ -199,19 +201,12 @@ export const BeaconOverviewWidgets: React.FC<BeaconOverviewWidgetsProps> = ({
         },
         signalHistoryWaveforms: signalHistoryData,
         activityLogs: logs,
-        certifiedBy: 'BlurBubble Decentralized Privacy Shield Core v2.4',
+        certifiedBy: `BlurBubble Decentralized Privacy Shield Core ${APP_VERSION_SHORT}`,
       });
 
       const jsonStr = JSON.stringify(signedReport, null, 2);
       const blob = new Blob([jsonStr], { type: 'application/json' });
-      const url = URL.createObjectURL(blob);
-      const link = document.createElement('a');
-      link.href = url;
-      link.download = `blurbubble_signal_history_audit_report_${new Date().toISOString().slice(0, 10)}.json`;
-      document.body.appendChild(link);
-      link.click();
-      document.body.removeChild(link);
-      URL.revokeObjectURL(url);
+      downloadBlob(blob, `blurbubble_signal_history_audit_report_${new Date().toISOString().slice(0, 10)}.json`);
 
       if (onAddLog) {
         onAddLog({

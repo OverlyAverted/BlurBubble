@@ -1,9 +1,9 @@
 import React from 'react';
-import { Camera, Map, Mic, Radio, ShieldX, Tv } from 'lucide-react';
+import { Camera, Mic, Radio, ShieldX } from 'lucide-react';
 
 interface GlassesHudNavBarProps {
-  activeTab: 'webcam' | 'street' | 'scanner' | 'heatmap' | 'audio-lab';
-  setActiveTab: (tab: 'webcam' | 'street' | 'scanner' | 'heatmap' | 'audio-lab') => void;
+  activeTab: 'webcam' | 'scanner' | 'audio-lab';
+  setActiveTab: (tab: 'webcam' | 'scanner' | 'audio-lab') => void;
   showOpticsHud: boolean;
   setShowOpticsHud: (show: boolean) => void;
   showSimulatorLab: boolean;
@@ -83,38 +83,6 @@ export const GlassesHudNavBar: React.FC<GlassesHudNavBarProps> = ({
             >
               <Camera className="w-4 h-4 text-amber-400" />
               AR Optics HUD
-            </button>
-            <button
-              id="tab-privacy-heatmap"
-              type="button"
-              onClick={() => {
-                setActiveTab('heatmap');
-                playHudSound('beep');
-              }}
-              className={`shrink-0 whitespace-nowrap min-h-[42px] sm:min-h-0 flex items-center gap-2 px-3.5 py-2 sm:py-1.5 rounded-lg text-xs font-semibold transition-all cursor-pointer ${
-                activeTab === 'heatmap'
-                  ? 'bg-slate-800 text-white border border-slate-700'
-                  : 'text-slate-400 hover:text-white border border-transparent'
-              }`}
-            >
-              <Map className="w-4 h-4 text-emerald-400" />
-              Privacy Threat Map
-            </button>
-            <button
-              id="tab-street-sim"
-              type="button"
-              onClick={() => {
-                setActiveTab('street');
-                playHudSound('beep');
-              }}
-              className={`shrink-0 whitespace-nowrap min-h-[42px] sm:min-h-0 flex items-center gap-2 px-3.5 py-2 sm:py-1.5 rounded-lg text-xs font-semibold transition-all cursor-pointer ${
-                activeTab === 'street'
-                  ? 'bg-slate-800 text-white border border-slate-700'
-                  : 'text-slate-400 hover:text-white border border-transparent'
-              }`}
-            >
-              <Tv className="w-4 h-4" />
-              Virtual Street Sandbox
             </button>
             <button
               id="tab-audio-lab"

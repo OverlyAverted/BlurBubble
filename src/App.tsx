@@ -1,4 +1,4 @@
-import { EyeOff,FileCode,FileText,Shield } from 'lucide-react';
+import { EyeOff, FileCode, Shield } from 'lucide-react';
 import { AnimatePresence,motion,MotionConfig } from 'motion/react';
 import { lazy,Suspense,useEffect,useRef,useState } from 'react';
 import { AppNavigationHeader } from './components/app/AppNavigationHeader';
@@ -7,6 +7,7 @@ import type { SupportTicket,TourStepsState } from './components/app/HelpCenterMo
 import { AlertToastItem,QuickActionsAndToasts } from './components/app/QuickActionsAndToasts';
 import { StatusBarTelemetryHud } from './components/app/StatusBarTelemetryHud';
 import SimpleCitizenShield from './components/SimpleCitizenShield';
+import { OfflineIndicator } from './components/PWAInstallButton';
 import { INITIAL_CITIZEN_STATE,INITIAL_LOGS } from './data/appInitialState';
 import { useAppAutomation } from './hooks/useAppAutomation';
 import { isRealWebAuthnCredential } from './lib/appLockCrypto';
@@ -28,7 +29,6 @@ const NDAGatekeeper = lazy(() => import('./components/NDAGatekeeper'));
 const PrivacyBeacon = lazy(() => import('./components/PrivacyBeacon'));
 const GlassesHUD = lazy(() => import('./components/GlassesHUD'));
 const TechSpecs = lazy(() => import('./components/TechSpecs'));
-const ComplianceAudit = lazy(() => import('./components/ComplianceAudit'));
 const OSHomeLauncher = lazy(() => import('./components/OSHomeLauncher'));
 const PrivacyPassportModal = lazy(() => import('./components/PrivacyPassportModal'));
 const PublicLegalModal = lazy(() => import('./components/PublicLegalModal'));
@@ -389,14 +389,13 @@ export default function App() {
     silenceAlerts: () => {}
   });
 
-  const HAPTIC_PATTERNS: Record<'citizen' | 'glasses' | 'tech' | 'audit', number[]> = {
+  const HAPTIC_PATTERNS: Record<'citizen' | 'glasses' | 'tech', number[]> = {
     citizen: [25, 40, 25],
     glasses: [12, 15, 12, 15, 12],
     tech: [35, 20, 15],
-    audit: [60]
   };
 
-  const handleViewChangeWithHaptic = (newView: 'citizen' | 'glasses' | 'tech' | 'audit') => {
+  const handleViewChangeWithHaptic = (newView: AppView) => {
     if (newView === activeView) return;
     setActiveView(newView);
     const pattern = HAPTIC_PATTERNS[newView] || [25];
@@ -424,12 +423,9 @@ export default function App() {
 
   useEffect(() => {
     if (citizenState.showSimulatorLab) return;
-    if (activeView === 'audit') {
-      setActiveView('citizen');
-      setCitizenTab('overview');
-    } else if (
+    if (
       activeView === 'citizen' &&
-      ['signal', 'tags', 'licensing', 'escrow', 'scrub', 'audio_shield', 'audio_scrub', 'audio_map', 'experimental'].includes(citizenTab)
+      citizenTab === 'audio_shield'
     ) {
       setCitizenTab('overview');
     }
@@ -441,7 +437,6 @@ export default function App() {
     if (citizenState?.isBroadcasting) setTourSteps(prev => prev.shieldActivated ? prev : { ...prev, shieldActivated: true });
     if (citizenState?.disguiseUiActive) setTourSteps(prev => prev.osLauncherOpened ? prev : { ...prev, osLauncherOpened: true });
     if (activeView === 'glasses' && glassesTab === 'webcam') setTourSteps(prev => prev.webcamTested ? prev : { ...prev, webcamTested: true });
-    if (activeView === 'audit') setTourSteps(prev => prev.complianceChecked ? prev : { ...prev, complianceChecked: true });
   }, [citizenState?.isBroadcasting, citizenState?.disguiseUiActive, activeView, glassesTab]);
 
   const [logs, setLogs] = useState<DetectionLog[]>(() => {
@@ -710,7 +705,6 @@ export default function App() {
       } else if (e.key === '1') handleViewChangeWithHaptic('citizen');
       else if (e.key === '2') handleViewChangeWithHaptic('glasses');
       else if (e.key === '3') handleViewChangeWithHaptic('tech');
-      else if (e.key === '4' && citizenState.showSimulatorLab) handleViewChangeWithHaptic('audit');
     }
   };
 
@@ -989,15 +983,6 @@ export default function App() {
                       onOpenPassport={() => setIsPassportOpen(true)}
                     />
                   )}
-
-                  {activeView === 'audit' && (
-                    <ComplianceAudit
-                      citizenState={citizenState}
-                      logs={logs}
-                      onAddLog={addLog}
-                      onClearLogs={clearLogs}
-                    />
-                  )}
                 </Suspense>
               </motion.div>
             )}
@@ -1072,7 +1057,7 @@ export default function App() {
         {!citizenState.disguiseUiActive && (
           <nav
             aria-label="Mobile Bottom Navigation"
-            className={`mobile-bottom-nav lg:hidden fixed bottom-0 inset-x-0 z-40 bg-slate-950/95 border-t border-slate-800/90 backdrop-blur-xl px-2 pt-1.5 pb-[calc(0.375rem+env(safe-area-inset-bottom))] grid ${citizenState.showSimulatorLab ? 'grid-cols-4' : 'grid-cols-3'} gap-1 shadow-[0_-10px_30px_rgba(0,0,0,0.65)]`}
+            className="mobile-bottom-nav lg:hidden fixed bottom-0 inset-x-0 z-40 bg-slate-950/95 border-t border-slate-800/90 backdrop-blur-xl px-2 pt-1.5 pb-[calc(0.375rem+env(safe-area-inset-bottom))] grid grid-cols-3 gap-1 shadow-[0_-10px_30px_rgba(0,0,0,0.65)]"
           >
             <button
               id="mobile-nav-shield-btn"
@@ -1127,25 +1112,6 @@ export default function App() {
               <FileCode className="w-4 h-4" />
               <span className="truncate max-w-full">Safe Zone</span>
             </button>
-
-            {!!citizenState.showSimulatorLab && (
-              <button
-                id="mobile-nav-audit-btn"
-                type="button"
-                onClick={() => {
-                  setActiveView('audit');
-                  haptics.trigger('selection');
-                }}
-                className={`min-h-[48px] flex flex-col items-center justify-center gap-0.5 rounded-xl px-1 py-1 text-[10px] font-bold transition-all cursor-pointer ${
-                  activeView === 'audit'
-                    ? 'bg-amber-500/15 text-amber-300 border border-amber-500/30'
-                    : 'text-slate-400 hover:text-white border border-transparent'
-                }`}
-              >
-                <FileText className="w-4 h-4" />
-                <span className="truncate max-w-full">Sim Audit</span>
-              </button>
-            )}
           </nav>
         )}
 
@@ -1281,6 +1247,7 @@ export default function App() {
             />
           )}
         </Suspense>
+        <OfflineIndicator />
       </div>
     </MotionConfig>
   );

@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { motion } from 'motion/react';
+import { downloadJson } from '../lib/downloadBlob';
 import {
   Cpu,
   Radio,
@@ -319,15 +320,7 @@ export function ProtocolSiliconLab({
 
   const handleDownloadZkmJson = () => {
     if (!zkmCommitment) return;
-    const blob = new Blob([JSON.stringify(zkmCommitment, null, 2)], { type: 'application/json' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `blurbubble-zkm-${zkmCommitment.bleVectorTagHex}.json`;
-    document.body.appendChild(a);
-    a.click();
-    a.remove();
-    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+    downloadJson(zkmCommitment, `blurbubble-zkm-${zkmCommitment.bleVectorTagHex}.json`);
   };
 
   return (

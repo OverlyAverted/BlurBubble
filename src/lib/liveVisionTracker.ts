@@ -1,11 +1,18 @@
 import type { FaceDetector as MediaPipeFaceDetector } from '@mediapipe/tasks-vision';
 import { getNextMonotonicVideoTimestamp, type VisionEngineKind } from './offlineVisionEngine';
 import type { VisionExecutionDelegate } from './visionTelemetryProfiler';
+import {
+  assignStableSubjectSlots,
+  buildCompactPatchDescriptor,
+  type PersistentTrackSlot,
+  type WhitelistedFaceEntry,
+} from './multiPersonWhitelist';
 
 export type LiveTrackMode = 'face' | 'body' | 'manual';
 
 export interface TrackedCameraZone {
   id: string;
+  label?: string;
   x: number; // 0..100 viewport %
   y: number; // 0..100 viewport %
   wPct: number; // width in viewport %
@@ -14,11 +21,15 @@ export interface TrackedCameraZone {
   confidence?: number;
   engine?: VisionEngineKind;
   delegate?: VisionExecutionDelegate;
+  descriptor?: number[];
+  matchedWhitelistId?: string;
 }
 
 export interface TrackerInternalState {
   prevLuma: Uint8Array | null;
   smoothed: TrackedCameraZone[];
+  slots: PersistentTrackSlot[];
+  nextSlotCounter: { current: number };
   missedFrames: number;
 }
 
@@ -26,6 +37,8 @@ export function createTrackerInternalState(): TrackerInternalState {
   return {
     prevLuma: null,
     smoothed: [],
+    slots: [],
+    nextSlotCounter: { current: 0 },
     missedFrames: 0,
   };
 }
@@ -75,6 +88,7 @@ export async function trackLiveVideoSubjects(
     mediapipeDetector?: MediaPipeFaceDetector | null;
     mediapipeDelegate?: 'webgl2_gpu' | 'wasm_cpu';
     paddingMarginPct?: number;
+    whitelist?: WhitelistedFaceEntry[];
   }
 ): Promise<TrackedCameraZone[]> {
   if (!video || video.readyState < 2 || !video.videoWidth || !video.videoHeight) {
@@ -329,7 +343,7 @@ export async function trackLiveVideoSubjects(
     }
   }
 
-  // Smooth positions & preserve lock briefly across fast-motion dropouts
+  // Smooth positions & maintain persistent Subject A/B/C track IDs across dropouts
   if (detected.length === 0) {
     trackerState.missedFrames += 1;
     if (trackerState.smoothed.length > 0 && trackerState.missedFrames < 25) {
@@ -339,7 +353,8 @@ export async function trackLiveVideoSubjects(
       ? trackerState.smoothed
       : [
           {
-            id: 'track-0',
+            id: 'subject-0',
+            label: 'Subject A',
             x: 50,
             y: opts.mode === 'body' ? 54 : 42,
             wPct: opts.mode === 'body' ? 28 : 22,
@@ -350,16 +365,36 @@ export async function trackLiveVideoSubjects(
   }
 
   trackerState.missedFrames = 0;
-  const alpha = 0.34;
-  const nextSmoothed = detected.map((target, idx) => {
-    const prev = trackerState.smoothed[idx];
-    if (!prev) return target;
+
+  // Attach lightweight local patch descriptors when tracking live frames for whitelist matching
+  const withDescriptors = detected.map((target) => ({
+    ...target,
+    descriptor: buildCompactPatchDescriptor(video, target, vw, vh),
+  }));
+
+  const persistentSlots = assignStableSubjectSlots(trackerState.slots, withDescriptors, {
+    maxMissedFrames: 18,
+    smoothingAlpha: 0.34,
+    whitelist: opts.whitelist ?? [],
+    nextSlotCounterRef: trackerState.nextSlotCounter,
+  });
+
+  trackerState.slots = persistentSlots;
+  const nextSmoothed: TrackedCameraZone[] = persistentSlots.map((slot, idx) => {
+    const det = withDescriptors[idx] ?? withDescriptors[0];
     return {
-      ...target,
-      x: prev.x + (target.x - prev.x) * alpha,
-      y: prev.y + (target.y - prev.y) * alpha,
-      wPct: prev.wPct + (target.wPct - prev.wPct) * 0.25,
-      hPct: prev.hPct + (target.hPct - prev.hPct) * 0.25,
+      id: slot.trackId,
+      label: slot.label,
+      x: slot.x,
+      y: slot.y,
+      wPct: slot.wPct,
+      hPct: slot.hPct,
+      source: det?.source ?? 'cluster_motion',
+      confidence: det?.confidence,
+      engine: det?.engine,
+      delegate: det?.delegate,
+      descriptor: slot.descriptor,
+      matchedWhitelistId: slot.matchedWhitelistId,
     };
   });
 

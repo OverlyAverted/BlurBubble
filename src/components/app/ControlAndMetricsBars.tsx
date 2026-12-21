@@ -6,7 +6,7 @@ import { isRealWebAuthnCredential } from '../../lib/appLockCrypto';
 import { useI18n } from '../../lib/i18n';
 
 export interface ControlAndMetricsBarsProps {
-  activeView: 'citizen' | 'glasses' | 'tech' | 'audit';
+  activeView: 'citizen' | 'glasses' | 'tech';
   citizenState: CitizenState;
   setCitizenState: React.Dispatch<React.SetStateAction<CitizenState>>;
   privacyImpactScore: number;

@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { Archive, Download, HardDrive, Lock, ShieldCheck, Trash2 } from 'lucide-react';
 import type { CitizenState } from '../../types';
+import { downloadBlob } from '../../lib/downloadBlob';
 import {
   clearOpfsVault,
   deleteOpfsVaultEntry,
@@ -89,14 +90,7 @@ export const OpfsVaultPanel: React.FC<OpfsVaultPanelProps> = ({ citizenState, on
     try {
       const { bytes } = await readEncryptedOpfsEntry(entry.id);
       const blob = new Blob([new Uint8Array(bytes)], { type: entry.mimeType });
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = `blurbubble-${entry.id}.json`;
-      document.body.appendChild(a);
-      a.click();
-      a.remove();
-      URL.revokeObjectURL(url);
+      downloadBlob(blob, `blurbubble-${entry.id}.json`);
       setNotice(`Decrypted and downloaded "${entry.label}".`);
     } catch (err) {
       setNotice(err instanceof Error ? err.message : 'Failed to decrypt vault entry.');

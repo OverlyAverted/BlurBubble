@@ -24,7 +24,8 @@ export default defineConfig(() => {
           'apple-touch-icon.png',
           'pwa-192x192.png',
           'pwa-512x512.png',
-          'pwa-maskable-512x512.png'
+          'pwa-maskable-512x512.png',
+          'sw-share-target.js'
         ],
         manifest: {
           id: '/',
@@ -72,9 +73,23 @@ export default defineConfig(() => {
               description: 'Read BlurBubble zero-PII privacy policy',
               url: '/privacy.html'
             }
-          ]
+          ],
+          share_target: {
+            action: '/share-target',
+            method: 'POST',
+            enctype: 'multipart/form-data',
+            params: {
+              files: [
+                {
+                  name: 'images',
+                  accept: ['image/*', '.png', '.jpg', '.jpeg', '.webp']
+                }
+              ]
+            }
+          }
         },
         workbox: {
+          importScripts: ['/sw-share-target.js'],
           maximumFileSizeToCacheInBytes: 2 * 1024 * 1024,
           globPatterns: ['**/*.{js,css,html,ico,png,svg,woff2}'],
           globIgnores: [
@@ -140,6 +155,12 @@ export default defineConfig(() => {
             }
             if (/[\\/]node_modules[\\/](qrcode|jsqr)[\\/]/.test(id)) {
               return 'vendor-qr';
+            }
+            if (/[\\/]node_modules[\\/](mp4-muxer|webm-muxer)[\\/]/.test(id)) {
+              return 'vendor-muxers';
+            }
+            if (/[\\/]node_modules[\\/]@mediapipe[\\/]tasks-vision[\\/]/.test(id)) {
+              return 'vendor-mediapipe';
             }
           },
         },

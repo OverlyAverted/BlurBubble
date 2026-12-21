@@ -1,54 +1,46 @@
-import {
-Camera,
-HelpCircle,
-Radio,
-Scan,
-} from 'lucide-react';
+import { Camera, HelpCircle, Radio, Scan } from 'lucide-react';
 import { AnimatePresence } from 'motion/react';
-import React,{ lazy,Suspense,useEffect,useRef,useState } from 'react';
-import { INITIAL_PEDESTRIANS } from '../data/glassesHudData';
+import React, { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { useGlassesBlurWorker } from '../hooks/useGlassesBlurWorker';
 import { useGlassesFaceTracking } from '../hooks/useGlassesFaceTracking';
 import { useGlassesScannerAndQr } from '../hooks/useGlassesScannerAndQr';
 import { useRedactedMediaRecorder } from '../hooks/useRedactedMediaRecorder';
-import { getOverlayStyles,playHudSound } from '../lib/glassesHudHelpers';
-import { CitizenState,DetectionLog,Pedestrian,PrivacyLevel } from '../types';
+import { getOverlayStyles, playHudSound } from '../lib/glassesHudHelpers';
+import { CitizenState, DetectionLog } from '../types';
 import { GlassesHudNavBar } from './glasses/GlassesHudNavBar';
 import { GlassesHudViewportOverlays } from './glasses/GlassesHudViewportOverlays';
 import { GlassesWebcamInspector,GlassesWebcamViewport } from './glasses/GlassesWebcamTab';
 
 const GlassesScannerViewport = lazy(() => import('./glasses/GlassesScannerTab').then(m => ({ default: m.GlassesScannerViewport })));
 const GlassesScannerInspector = lazy(() => import('./glasses/GlassesScannerTab').then(m => ({ default: m.GlassesScannerInspector })));
-const GlassesHeatmapViewport = lazy(() => import('./glasses/GlassesHeatmapTab').then(m => ({ default: m.GlassesHeatmapViewport })));
-const GlassesHeatmapInspector = lazy(() => import('./glasses/GlassesHeatmapTab').then(m => ({ default: m.GlassesHeatmapInspector })));
-const GlassesStreetViewport = lazy(() => import('./glasses/GlassesStreetTab').then(m => ({ default: m.GlassesStreetViewport })));
-const GlassesStreetInspector = lazy(() => import('./glasses/GlassesStreetTab').then(m => ({ default: m.GlassesStreetInspector })));
-const GlassesSandboxDisplayToggles = lazy(() => import('./glasses/GlassesStreetTab').then(m => ({ default: m.GlassesSandboxDisplayToggles })));
-const GlassesArchitectureBento = lazy(() => import('./glasses/GlassesStreetTab').then(m => ({ default: m.GlassesArchitectureBento })));
 
 const AudioLab = lazy(() => import('./AudioLab'));
 const AiPrivacyModuleCard = lazy(() => import('./AiPrivacyModuleCard').then(m => ({ default: m.AiPrivacyModuleCard })));
 const PhotoPrivacyRedactor = lazy(() => import('./glasses/PhotoPrivacyRedactor'));
+const LiveBeaconLinkPanel = lazy(() =>
+  import('./LiveBeaconLinkPanel').then((m) => ({ default: m.LiveBeaconLinkPanel }))
+);
 
 interface GlassesHUDProps {
   citizenState: CitizenState;
   onChange?: (state: CitizenState | ((prev: CitizenState) => CitizenState)) => void;
   addLog: (log: Omit<DetectionLog, 'id' | 'timestamp'>) => void;
   logs: DetectionLog[];
-  activeTab?: 'webcam' | 'street' | 'scanner' | 'heatmap' | 'audio-lab';
-  onTabChange?: (tab: 'webcam' | 'street' | 'scanner' | 'heatmap' | 'audio-lab') => void;
+  activeTab?: 'webcam' | 'scanner' | 'audio-lab';
+  onTabChange?: (tab: 'webcam' | 'scanner' | 'audio-lab') => void;
 }
 
 export default function GlassesHUD({ citizenState, onChange, addLog, logs = [], activeTab: externalActiveTab, onTabChange: externalOnTabChange }: GlassesHUDProps) {
-  const [internalActiveTab, setInternalActiveTab] = useState<'webcam' | 'street' | 'scanner' | 'heatmap' | 'audio-lab'>('webcam');
+  const [internalActiveTab, setInternalActiveTab] = useState<'webcam' | 'scanner' | 'audio-lab'>('webcam');
   const [showOpticsHud, setShowOpticsHud] = useState(false);
+  const [showLiveBeaconLink, setShowLiveBeaconLink] = useState(false);
 
   const showSimulatorLab = !!citizenState.showSimulatorLab;
   const activeTab = externalActiveTab || internalActiveTab;
   const setActiveTab = externalOnTabChange || setInternalActiveTab;
 
   useEffect(() => {
-    if (!showSimulatorLab && (activeTab === 'street' || activeTab === 'heatmap' || activeTab === 'audio-lab')) {
+    if (!showSimulatorLab && activeTab === 'audio-lab') {
       setActiveTab('webcam');
       setShowOpticsHud(false);
     }
@@ -124,7 +116,6 @@ export default function GlassesHUD({ citizenState, onChange, addLog, logs = [], 
   const [lidarModeActive, setLidarModeActive] = useState(false);
   const [rfInterference, setRfInterference] = useState(0); // 0 to 100
   const [geofenceZone, setGeofenceZone] = useState<'commercial' | 'court' | 'sanctuary'>('commercial');
-  const [whitelistRegistry] = useState<string[]>([]); // whitelisted IDs
 
   // Blur position & tracking FPS config (webcam/recording managed below via hooks)
   const [blurPosition, setBlurPosition] = useState({ x: 50, y: 40, scale: 1.0 }); // percentage coords
@@ -202,27 +193,12 @@ export default function GlassesHUD({ citizenState, onChange, addLog, logs = [], 
   const [accelData, setAccelData] = useState({ x: 0, y: 0, z: 0 });
   const [simulatedTilt, setSimulatedTilt] = useState({ pitch: 0, roll: 0 }); // Fallback simulated tilt for desktop testing
 
-  // Virtual Street Sandbox Viewport Display Toggles
-  const [sandboxShowBlur, setSandboxShowBlur] = useState(true); // Enforce only blur active by default
-  const [sandboxShowMesh, setSandboxShowMesh] = useState(false); // Default toggles off
-  const [sandboxShowLabels, setSandboxShowLabels] = useState(false); // Default toggles off
-  const [sandboxShowTargetBrackets, setSandboxShowTargetBrackets] = useState(false); // Default toggles off
-  const [sandboxShowGlow, setSandboxShowGlow] = useState(false); // Default toggles off
-  const [sandboxShowSkyline, setSandboxShowSkyline] = useState(false); // Default toggles off
-  const [sandboxShowSidewalk, setSandboxShowSidewalk] = useState(false); // Default toggles off
-  const [sandboxShowBackgroundGrid, setSandboxShowBackgroundGrid] = useState(false); // Default toggles off
-  const [glassClarityMode, setGlassClarityMode] = useState(true); // Default to true so all windows are clear/transparent by default
+  const [glassClarityMode] = useState(true); // Default to true so all windows are clear/transparent by default
 
   // 🕶️ C. Optical HUD & AI Model Enhancements States
   const [opticalFilter, setOpticalFilter] = useState<'rgb' | 'ir_pinhole' | 'thermal' | 'lidar'>('rgb');
   const [showDepthMesh, setShowDepthMesh] = useState<boolean>(false);
   const [spatialNoiseInjector, setSpatialNoiseInjector] = useState<boolean>(false);
-
-  // 3D Perspective Rotation Simulation States
-  const [sandboxHeadYaw, setSandboxHeadYaw] = useState<number>(0);
-  const [sandboxHeadPitch, setSandboxHeadPitch] = useState<number>(0);
-  const [sandboxAutoOscillateHead, setSandboxAutoOscillateHead] = useState<boolean>(true);
-  const [sandboxShow3DBoundingCage, setSandboxShow3DBoundingCage] = useState<boolean>(true);
 
   // QR, BLE Scanner & Threat Heatmap state managed via useGlassesScannerAndQr
   const {
@@ -253,7 +229,6 @@ export default function GlassesHUD({ citizenState, onChange, addLog, logs = [], 
     selectedQrCameraId,
     setSelectedQrCameraId,
     qrVideoRef,
-    simulatedThreats,
     handleStartQrLink,
     handleBroadcastShield,
     triggerHandshakeSimulation,
@@ -364,71 +339,6 @@ export default function GlassesHUD({ citizenState, onChange, addLog, logs = [], 
 
   // (QR linking, BLE auto-discovery, and handshake logic live in useGlassesScannerAndQr)
 
-  // Default simulated pedestrians
-  const [pedestrians, setPedestrians] = useState<Pedestrian[]>(INITIAL_PEDESTRIANS);
-
-  // Merge citizen phone and registered children smart tags into active pedestrians dynamically
-  const getDynamicPedestrians = (): Pedestrian[] => {
-    const list = [...pedestrians];
-
-    // If citizen themselves is broadcasting, inject Paul
-    if (citizenState.isBroadcasting) {
-      const citizenPed: Pedestrian = {
-        id: 'citizen-alex',
-        name: 'Paul (Myself)',
-        avatarSeed: 'alexander',
-        isBroadcasting: true,
-        privacyLevel: citizenState.privacyLevel,
-        posX: 52,
-        posY: 56,
-        speed: 0.04,
-        direction: 'right',
-        signalStrength: -44,
-        socialProfile: citizenState.privacyLevel === 'none'
-          ? (citizenState.decoyPersonaBroadcast 
-              ? {
-                  username: '@anon_citizen_842',
-                  bio: 'Decoy Identity Profile. Enforced by BlurBubble Privacy Shield.',
-                  interests: ['Privacy', 'Stealth', 'Tactical'],
-                  link: '#'
-                }
-              : ((citizenState.adversarialPoisoning || citizenState.rfc9402SocialBlock || citizenState.regulatoryCeaseAndDesist) ? undefined : citizenState.socialProfile)
-            )
-          : undefined
-      };
-      // Keep alex near the center
-      list.push(citizenPed);
-    }
-
-    // Inject any active registered smart tags (e.g., child backpacks, jackets)
-    citizenState.registeredEntities.forEach((entity, index) => {
-      if (entity.isActive) {
-        // Distribute them evenly
-        const xOffset = 25 + index * 18;
-        const tagPed: Pedestrian = {
-          id: entity.id,
-          name: entity.name,
-          avatarSeed: entity.type === 'smart_tag' ? 'child' : 'wearer',
-          isBroadcasting: true,
-          privacyLevel: entity.privacyLevel,
-          isChildTag: entity.type === 'smart_tag',
-          parentName: 'Paul Stuart',
-          posX: (xOffset % 80) + 10,
-          posY: 54,
-          speed: 0.06,
-          direction: index % 2 === 0 ? 'right' : 'left',
-          signalStrength: -50 - Math.round(Math.random() * 15)
-        };
-        list.push(tagPed);
-      }
-    });
-
-    return list;
-  };
-
-  const activePedestriansList = getDynamicPedestrians();
-
-  const [selectedPedestrian, setSelectedPedestrian] = useState<string | null>(null);
   const [recordActive, setRecordActive] = useState(true);
   const [glassesTemp] = useState(36.8); // Celsius
 
@@ -569,86 +479,7 @@ export default function GlassesHUD({ citizenState, onChange, addLog, logs = [], 
     }
   }, [activeTab, webcamActive, citizenState, addLog]);
 
-  // Street Pedestrians movement loop
-  useEffect(() => {
-    if (activeTab !== 'street') return;
-
-    const interval = setInterval(() => {
-      setPedestrians((prev) =>
-        prev.map((ped) => {
-          let nextX = ped.posX + (ped.direction === 'right' ? ped.speed : -ped.speed);
-          let nextDir = ped.direction;
-          
-          if (nextX > 90) {
-            nextX = 90;
-            nextDir = 'left';
-          } else if (nextX < 10) {
-            nextX = 10;
-            nextDir = 'right';
-          }
-
-          const signalFluctuation = Math.floor(Math.random() * 5) - 2;
-          const distFromCenter = Math.abs(50 - nextX);
-          const baseSignal = -30 - Math.round(distFromCenter * 0.9);
-
-          return {
-            ...ped,
-            posX: nextX,
-            direction: nextDir,
-            signalStrength: Math.max(-95, Math.min(-30, baseSignal + signalFluctuation)),
-          };
-        })
-      );
-    }, 120);
-
-    return () => clearInterval(interval);
-  }, [activeTab]);
-
-  // Handle manual pedestrian edit
-  const togglePedestrianBroadcast = (id: string) => {
-    // Prevent overriding if it's a child smart tag or the user Paul (crypto lock)
-    if (id.startsWith('tag-') || id === 'citizen-alex') return;
-
-    const targetPed = pedestrians.find((p) => p.id === id);
-    if (!targetPed) return;
-    const nextBroadcast = !targetPed.isBroadcasting;
-
-    setPedestrians((prev) =>
-      prev.map((p) => (p.id === id ? { ...p, isBroadcasting: !p.isBroadcasting } : p))
-    );
-
-    if (nextBroadcast) {
-      addLog({
-        deviceModel: 'HUD Frame Speculator v2',
-        action: targetPed.privacyLevel === 'none' ? 'discovered' : 'censored',
-        shieldApplied: targetPed.privacyLevel.toUpperCase().replace('_', ' '),
-        distance: Math.abs(50 - targetPed.posX) * 0.3 + 1,
-        rotatedId: Math.random().toString(36).substring(2, 10).toUpperCase(),
-      });
-    }
-  };
-
-  const changePedestrianShield = (id: string, level: PrivacyLevel) => {
-    // Prevent overriding if it's a child smart tag or the user Paul (crypto lock)
-    if (id.startsWith('tag-') || id === 'citizen-alex') return;
-
-    const targetPed = pedestrians.find((p) => p.id === id);
-    if (!targetPed) return;
-
-    setPedestrians((prev) =>
-      prev.map((p) => (p.id === id ? { ...p, privacyLevel: level } : p))
-    );
-
-    if (targetPed.isBroadcasting) {
-      addLog({
-        deviceModel: 'HUD Frame Speculator v2',
-        action: level === 'none' ? 'discovered' : 'censored',
-        shieldApplied: level.toUpperCase().replace('_', ' '),
-        distance: Math.abs(50 - targetPed.posX) * 0.3 + 1,
-        rotatedId: Math.random().toString(36).substring(2, 10).toUpperCase(),
-      });
-    }
-  };
+  // Street pedestrian simulation pruned in v2.5.0 lean core
 
   // (Redacted PNG/WebM recording & export handlers managed inside useRedactedMediaRecorder)
 
@@ -677,6 +508,19 @@ export default function GlassesHUD({ citizenState, onChange, addLog, logs = [], 
               <Radio className="w-4 h-4 text-blue-400" />
               <span>Local Devices Finder</span>
             </button>
+            <button
+              id="btn-toggle-live-beacon-link"
+              type="button"
+              onClick={() => setShowLiveBeaconLink((prev) => !prev)}
+              className={`min-h-[42px] sm:min-h-0 flex items-center gap-2 px-3.5 py-2 sm:py-1.5 rounded-lg text-xs font-semibold border transition cursor-pointer ${
+                showLiveBeaconLink
+                  ? 'bg-cyan-500/15 text-cyan-300 border-cyan-500/40'
+                  : 'text-slate-400 hover:text-white border-transparent hover:bg-slate-800/60'
+              }`}
+            >
+              <Radio className="w-4 h-4 text-cyan-400" />
+              <span>Live Beacon Link</span>
+            </button>
           </div>
           {showSimulatorLab && (
             <div className="flex flex-wrap items-center gap-2">
@@ -687,16 +531,31 @@ export default function GlassesHUD({ citizenState, onChange, addLog, logs = [], 
               >
                 AR Optics HUD
               </button>
-              <button
-                type="button"
-                onClick={() => setActiveTab('street')}
-                className="min-h-[38px] px-3 py-1.5 rounded-lg text-xs font-mono font-bold bg-slate-950 hover:bg-slate-800 border border-slate-800 text-slate-300 cursor-pointer"
-              >
-                Simulator Tabs →
-              </button>
             </div>
           )}
         </div>
+
+        {showLiveBeaconLink && (
+          <Suspense fallback={<div className="p-6 text-center text-xs font-mono text-slate-400">Loading Live Beacon Link...</div>}>
+            <LiveBeaconLinkPanel
+              currentPrivacyLevel={citizenState.privacyLevel}
+              onIncomingPolicy={(decoded) => {
+                if (decoded.valid && decoded.privacyLevel && onChange) {
+                  onChange((prev) => ({ ...prev, privacyLevel: decoded.privacyLevel! }));
+                }
+              }}
+              onAddLog={(entry) =>
+                addLog({
+                  deviceModel: entry.deviceModel,
+                  action: entry.action === 'broadcast_changed' ? 'discovered' : entry.action,
+                  shieldApplied: entry.shieldApplied,
+                  distance: entry.distance,
+                  rotatedId: entry.rotatedId,
+                })
+              }
+            />
+          </Suspense>
+        )}
 
         <Suspense fallback={<div className="p-8 text-center text-xs font-mono text-slate-400">Loading Photo &amp; Camera Redactor...</div>}>
           <PhotoPrivacyRedactor
@@ -812,15 +671,7 @@ export default function GlassesHUD({ citizenState, onChange, addLog, logs = [], 
               isRecordingRedactedVideo={isRecordingRedactedVideo}
               redactedRecordSeconds={redactedRecordSeconds}
             />
-          ) : activeTab === 'heatmap' ? (
-            <Suspense fallback={<div className="h-80 rounded-xl bg-slate-900/60 border border-slate-800 animate-pulse" />}>
-              <GlassesHeatmapViewport
-                citizenState={citizenState}
-                onChange={onChange}
-                addLog={addLog}
-              />
-            </Suspense>
-          ) : activeTab === 'scanner' ? (
+          ) : (
             <Suspense fallback={<div className="h-80 rounded-xl bg-slate-900/60 border border-slate-800 animate-pulse" />}>
               <GlassesScannerViewport
                 scannerSubTab={scannerSubTab}
@@ -853,30 +704,6 @@ export default function GlassesHUD({ citizenState, onChange, addLog, logs = [], 
                 linkedQrDevices={linkedQrDevices}
               />
             </Suspense>
-          ) : (
-            <Suspense fallback={<div className="h-80 rounded-xl bg-slate-900/60 border border-slate-800 animate-pulse" />}>
-              <GlassesStreetViewport
-                lidarModeActive={lidarModeActive}
-                rfInterference={rfInterference}
-                sandboxShowBackgroundGrid={sandboxShowBackgroundGrid}
-                sandboxShowSkyline={sandboxShowSkyline}
-                sandboxShowSidewalk={sandboxShowSidewalk}
-                sandboxShowGlow={sandboxShowGlow}
-                sandboxShowMesh={sandboxShowMesh}
-                sandboxShow3DBoundingCage={sandboxShow3DBoundingCage}
-                sandboxShowBlur={sandboxShowBlur}
-                sandboxShowTargetBrackets={sandboxShowTargetBrackets}
-                sandboxShowLabels={sandboxShowLabels}
-                sandboxAutoOscillateHead={sandboxAutoOscillateHead}
-                sandboxHeadYaw={sandboxHeadYaw}
-                sandboxHeadPitch={sandboxHeadPitch}
-                activePedestriansList={activePedestriansList}
-                selectedPedestrian={selectedPedestrian}
-                setSelectedPedestrian={setSelectedPedestrian}
-                citizenState={citizenState}
-                whitelistRegistry={whitelistRegistry}
-              />
-            </Suspense>
           )}
         </div>
 
@@ -892,11 +719,9 @@ export default function GlassesHUD({ citizenState, onChange, addLog, logs = [], 
           </div>
 
           <p className="text-xs text-slate-400 leading-normal">
-            {activeTab === 'street'
-              ? "Select any pedestrian strolling in the Street Sandbox to view, edit, or override their BlurBubble compliance settings in real-time."
-              : activeTab === 'scanner'
-                ? "Select a nearby AI device from the directory or radar scanning blips, then trigger an Opt-Out Handshake to test localized signal protection."
-                : "Calibrate your own wearable options in the main panel. If your webcam is active, drag the tracking focus overlay directly over your face."}
+            {activeTab === 'scanner'
+              ? "Select a nearby AI device from the directory or radar scanning blips, then trigger an Opt-Out Handshake to test localized signal protection."
+              : "Calibrate your own wearable options in the main panel. If your webcam is active, drag the tracking focus overlay directly over your face."}
           </p>
 
           <AnimatePresence mode="wait">
@@ -914,39 +739,6 @@ export default function GlassesHUD({ citizenState, onChange, addLog, logs = [], 
                   triggerHandshakeSimulation={triggerHandshakeSimulation}
                 />
               </Suspense>
-            ) : activeTab === 'heatmap' ? (
-              <Suspense fallback={<div className="h-48 rounded-xl bg-slate-900/60 border border-slate-800 animate-pulse" />}>
-                <GlassesHeatmapInspector
-                  logs={logs}
-                  citizenState={citizenState}
-                  simulatedThreats={simulatedThreats}
-                />
-              </Suspense>
-            ) : activeTab === 'street' && selectedPedestrian ? (
-              (() => {
-                const ped = activePedestriansList.find((p) => p.id === selectedPedestrian);
-                if (!ped) return null;
-                return (
-                  <Suspense fallback={<div className="h-48 rounded-xl bg-slate-900/60 border border-slate-800 animate-pulse" />}>
-                    <GlassesStreetInspector
-                      ped={ped}
-                      glassClarityMode={glassClarityMode}
-                      setGlassClarityMode={setGlassClarityMode}
-                      togglePedestrianBroadcast={togglePedestrianBroadcast}
-                      changePedestrianShield={changePedestrianShield}
-                      sandboxAutoOscillateHead={sandboxAutoOscillateHead}
-                      setSandboxAutoOscillateHead={setSandboxAutoOscillateHead}
-                      sandboxShow3DBoundingCage={sandboxShow3DBoundingCage}
-                      setSandboxShow3DBoundingCage={setSandboxShow3DBoundingCage}
-                      sandboxHeadYaw={sandboxHeadYaw}
-                      setSandboxHeadYaw={setSandboxHeadYaw}
-                      sandboxHeadPitch={sandboxHeadPitch}
-                      setSandboxHeadPitch={setSandboxHeadPitch}
-                      playHudSound={playHudSound}
-                    />
-                  </Suspense>
-                );
-              })()
             ) : activeTab === 'webcam' ? (
               <GlassesWebcamInspector
                 citizenState={citizenState}
@@ -1036,32 +828,6 @@ export default function GlassesHUD({ citizenState, onChange, addLog, logs = [], 
               </div>
             )}
           </AnimatePresence>
-
-          {activeTab === 'street' && (
-            <GlassesSandboxDisplayToggles
-              glassClarityMode={glassClarityMode}
-              setGlassClarityMode={setGlassClarityMode}
-              sandboxShowBlur={sandboxShowBlur}
-              setSandboxShowBlur={setSandboxShowBlur}
-              sandboxShowMesh={sandboxShowMesh}
-              setSandboxShowMesh={setSandboxShowMesh}
-              sandboxShowLabels={sandboxShowLabels}
-              setSandboxShowLabels={setSandboxShowLabels}
-              sandboxShowTargetBrackets={sandboxShowTargetBrackets}
-              setSandboxShowTargetBrackets={setSandboxShowTargetBrackets}
-              sandboxShowGlow={sandboxShowGlow}
-              setSandboxShowGlow={setSandboxShowGlow}
-              sandboxShowSkyline={sandboxShowSkyline}
-              setSandboxShowSkyline={setSandboxShowSkyline}
-              sandboxShowSidewalk={sandboxShowSidewalk}
-              setSandboxShowSidewalk={setSandboxShowSidewalk}
-              sandboxShowBackgroundGrid={sandboxShowBackgroundGrid}
-              setSandboxShowBackgroundGrid={setSandboxShowBackgroundGrid}
-              playHudSound={playHudSound}
-            />
-          )}
-
-          <GlassesArchitectureBento glassClarityMode={glassClarityMode} />
         </div>
       </div>
       )}

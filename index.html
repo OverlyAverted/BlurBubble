@@ -10,11 +10,15 @@
     <meta property="og:site_name" content="BlurBubble" />
     <meta property="og:type" content="website" />
     <meta property="og:image" content="/pwa-512x512.png" />
+    <meta property="og:image:width" content="512" />
+    <meta property="og:image:height" content="512" />
+    <meta property="og:image:alt" content="BlurBubble offline-first bystander privacy shield icon" />
 
     <meta name="twitter:card" content="summary_large_image" />
     <meta name="twitter:title" content="BlurBubble — Privacy Shield &amp; Opt-Out Signal Manager" />
     <meta name="twitter:description" content="Offline-first bystander privacy shield, ECDSA P-256 verifiable passports, and RFC-9402 BLE/USB safe-zone beacons." />
     <meta name="twitter:image" content="/pwa-512x512.png" />
+    <meta name="twitter:image:alt" content="BlurBubble offline-first bystander privacy shield icon" />
 
     <!-- PWA & Mobile Web App Meta Tags -->
     <meta name="theme-color" content="#020617" />
@@ -36,9 +40,12 @@
         "@context": "https://schema.org",
         "@type": "WebApplication",
         "name": "BlurBubble",
+        "softwareVersion": "2.6.0",
         "applicationCategory": "SecurityApplication",
         "operatingSystem": "All",
-        "description": "Offline-first bystander privacy shield and RFC-9402 localized opt-out manager with ECDSA P-256 privacy passports, safe-zone doorway placards, and real-time redaction.",
+        "isAccessibleForFree": true,
+        "license": "https://www.gnu.org/licenses/gpl-3.0.en.html",
+        "description": "Zero-upload, offline-first bystander privacy shield with on-device face/body/voice redaction, batch ZIP export, ECDSA P-256 passports, C2PA-format provenance, and RFC-9402 beacon tools.",
         "offers": {
           "@type": "Offer",
           "price": "0",

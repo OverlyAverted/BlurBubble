@@ -21,6 +21,8 @@ import {
   type VisionTierPreference,
 } from '../../lib/offlineVisionEngine';
 import type { IspTelemetrySnapshot, TargetFpsBudget } from '../../lib/visionTelemetryProfiler';
+import type { ComputeBackendPreference } from '../../lib/webgpuRedactor';
+import type { WebCodecsSupportReport } from '../../lib/webcodecsExporter';
 
 export interface Rfc9402PolicyPreset {
   id: 'strict_blur' | 'blackout' | 'child_tag' | 'pixelate_lock';
@@ -39,6 +41,15 @@ export interface OpticalTelemetryRailProps {
   onDownloadModelPack: () => void;
   onCancelDownload: () => void;
   onPurgeModelPack: () => void;
+
+  computeBackend: ComputeBackendPreference;
+  activeComputeLabel: string;
+  hasWebGpu: boolean;
+  onComputeBackendChange: (backend: ComputeBackendPreference) => void;
+  webCodecsReport: WebCodecsSupportReport | null;
+  signC2pa: boolean;
+  onSignC2paChange: (sign: boolean) => void;
+  c2paLastStatus: string | null;
 
   telemetry: IspTelemetrySnapshot;
   targetFps: TargetFpsBudget;
@@ -72,6 +83,14 @@ export const OpticalTelemetryRail: React.FC<OpticalTelemetryRailProps> = ({
   onDownloadModelPack,
   onCancelDownload,
   onPurgeModelPack,
+  computeBackend,
+  activeComputeLabel,
+  hasWebGpu,
+  onComputeBackendChange,
+  webCodecsReport,
+  signC2pa,
+  onSignC2paChange,
+  c2paLastStatus,
   telemetry,
   targetFps,
   onTargetFpsChange,
@@ -210,6 +229,60 @@ export const OpticalTelemetryRail: React.FC<OpticalTelemetryRailProps> = ({
             <ShieldAlert className="w-3.5 h-3.5 shrink-0 mt-0.5" />
             <span>{downloadError}</span>
           </p>
+        )}
+      </section>
+
+      {/* Section 1B: Compute Engine, WebCodecs & C2PA Content Credentials */}
+      <section className="pt-3 border-t border-slate-800 space-y-2.5">
+        <div className="flex items-center justify-between gap-2">
+          <span className="text-[11px] font-mono font-bold uppercase tracking-wider text-slate-400">
+            Redaction Compute
+          </span>
+          <span
+            id="compute-active-backend-label"
+            className="text-[10px] font-mono font-bold text-cyan-300 tabular-nums"
+          >
+            {activeComputeLabel}
+          </span>
+        </div>
+
+        <select
+          id="select-compute-backend"
+          aria-label="Select redaction compute backend"
+          value={computeBackend}
+          onChange={(e) => onComputeBackendChange(e.target.value as ComputeBackendPreference)}
+          className="w-full min-h-[38px] px-2.5 py-1.5 rounded-lg bg-slate-950 border border-slate-800 text-xs font-mono text-slate-200 focus:outline-none focus:border-cyan-400"
+        >
+          <option value="auto">Auto (WebGPU → Offscreen Worker → Canvas2D)</option>
+          {hasWebGpu && <option value="webgpu">WebGPU Compute Shader (WGSL)</option>}
+          <option value="worker_offscreen">OffscreenCanvas Worker (Zero-Jank)</option>
+          <option value="canvas2d">Canvas2D Main Thread</option>
+        </select>
+
+        {webCodecsReport && (
+          <p className="text-[10px] font-mono text-slate-400 leading-snug">
+            Video Encoder:{' '}
+            <span className={webCodecsReport.supported ? 'text-emerald-300' : 'text-amber-300'}>
+              {webCodecsReport.supported
+                ? `WebCodecs ${webCodecsReport.preferredContainer?.toUpperCase()} (${webCodecsReport.codecString})`
+                : 'MediaRecorder Fallback'}
+            </span>
+          </p>
+        )}
+
+        <label className="flex items-center justify-between gap-2 text-xs text-slate-300 cursor-pointer pt-0.5">
+          <span>Sign exports (C2PA · ES256)</span>
+          <input
+            id="toggle-sign-c2pa"
+            type="checkbox"
+            checked={signC2pa}
+            onChange={(e) => onSignC2paChange(e.target.checked)}
+            className="w-4 h-4 accent-emerald-400"
+          />
+        </label>
+
+        {c2paLastStatus && (
+          <p className="text-[10px] font-mono text-emerald-300 leading-snug">{c2paLastStatus}</p>
         )}
       </section>
 

@@ -289,7 +289,7 @@ export function decodeRfc9402HexFrame(hexInput: string): DecodedRfc9402Frame {
 
 /**
  * Calculates realistic hardware coin-cell / LiPo endurance and RF path-loss RSSI
- * grounded in src/hardware_reference/pcb_design_and_bom.md and COMPLIANCE.md.
+ * grounded in production_assets/hardware_reference/pcb_design_and_bom.md and COMPLIANCE.md.
  */
 export function calculateHardwarePowerProfile(
   input: HardwarePowerProfileInput

@@ -1,206 +1,358 @@
 /**
- * BlurBubble Web Worker Image Processing Thread
- * Offloads high-frequency pixel transforms to a background thread.
- * Utilizes transferable ArrayBuffers to completely bypass message copying overhead.
+ * BlurBubble Zero-Jank Background Redaction Worker (v2.5.0)
+ * Supports OffscreenCanvas rendering and transferable ArrayBuffer pixel buffers
+ * with multi-zone sliding box blur, mosaic pixelate, blackout, and fast
+ * boundary-diffusion background inpainting (magic_removal).
  */
 
-// Hand-assembled WebAssembly bytecode for high-speed bitwise inversion (XOR 255)
-const WASM_BYTECODE = new Uint8Array([
-  0x00, 0x61, 0x73, 0x6d, 0x01, 0x00, 0x00, 0x00, // Magic & Version
-  0x01, 0x07, 0x01, 0x60, 0x02, 0x7f, 0x7f, 0x00, // Type Section (Function with 2 i32 params, 0 returns)
-  0x03, 0x02, 0x01, 0x00,                         // Function Section (Func 0 uses type index 0)
-  0x05, 0x03, 0x01, 0x00, 0x01,                   // Memory Section (1 page, no max)
-  0x07, 0x11, 0x02, 0x06, 0x6d, 0x65, 0x6d, 0x6f, 0x72, 0x79, 0x02, 0x00, // Export "memory"
-  0x06, 0x69, 0x6e, 0x76, 0x65, 0x72, 0x74, 0x00, 0x00,                   // Export "invert"
-  // Code Section
-  0x0a, 0x2b, 0x01, 0x29, 0x01, 0x01, 0x7f, 0x03, 0x40, 0x20, 0x00, 0x20, 0x02, 0x6a, 
-  0x20, 0x00, 0x20, 0x02, 0x6a, 0x2d, 0x00, 0x00, 0x41, 0xff, 0x01, 0x73, 0x3a, 0x00, 
-  0x00, 0x20, 0x02, 0x41, 0x01, 0x6a, 0x21, 0x02, 0x20, 0x02, 0x20, 0x01, 0x49, 0x0d, 
-  0x00, 0x0b, 0x0b
-]);
+export interface WorkerRedactionZone {
+  x: number; // pixel center X
+  y: number; // pixel center Y
+  rx: number; // pixel horizontal radius
+  ry: number; // pixel vertical radius
+}
 
-let wasmInstance: any = null;
+export interface WorkerRedactionRequest {
+  id: number;
+  pixels: ArrayBuffer;
+  width: number;
+  height: number;
+  privacyLevel: 'strict_blur' | 'pixelate' | 'black_bar' | 'magic_removal' | string;
+  radius?: number;
+  pixelSize?: number;
+  rangeMeters?: number;
+  emergencyPrivacyActive?: boolean;
+  zones?: WorkerRedactionZone[];
+}
 
-// Self-initializing WebAssembly
-async function getWasmInstance() {
-  if (wasmInstance) return wasmInstance;
-  try {
-    const { instance } = await WebAssembly.instantiate(WASM_BYTECODE);
-    wasmInstance = {
-      invert: instance.exports.invert as (ptr: number, length: number) => void,
-      memory: instance.exports.memory as WebAssembly.Memory,
-    };
-    return wasmInstance;
-  } catch (e) {
-    return null;
+export interface WorkerRedactionResponse {
+  id: number;
+  pixels: ArrayBuffer;
+  duration: number;
+  backend: 'worker_offscreen' | 'worker_cpu';
+  inpaintedZones: number;
+}
+
+const hasOffscreenCanvas = typeof OffscreenCanvas !== 'undefined';
+
+function clampInt(value: number, min: number, max: number): number {
+  return value < min ? min : value > max ? max : value;
+}
+
+function insideEllipse(px: number, py: number, zone: WorkerRedactionZone): boolean {
+  const dx = (px - zone.x) / Math.max(1, zone.rx);
+  const dy = (py - zone.y) / Math.max(1, zone.ry);
+  return dx * dx + dy * dy <= 1.0;
+}
+
+/**
+ * Separable sliding-window box blur on RGBA pixels (in-place).
+ * Optionally clipped to a bounding box for fast multi-zone processing.
+ */
+function boxBlurRegion(
+  pixels: Uint8ClampedArray,
+  width: number,
+  height: number,
+  radius: number,
+  x0: number,
+  y0: number,
+  x1: number,
+  y1: number
+): void {
+  const r = clampInt(Math.round(radius), 1, 32);
+  const rw = x1 - x0;
+  const rh = y1 - y0;
+  if (rw <= 1 || rh <= 1) return;
+
+  const temp = new Uint8ClampedArray(rw * rh * 4);
+  const diameter = r * 2 + 1;
+
+  // Horizontal pass
+  for (let ly = 0; ly < rh; ly++) {
+    const sy = y0 + ly;
+    let rSum = 0;
+    let gSum = 0;
+    let bSum = 0;
+
+    for (let dx = -r; dx <= r; dx++) {
+      const sx = clampInt(x0 + dx, 0, width - 1);
+      const idx = (sy * width + sx) * 4;
+      rSum += pixels[idx];
+      gSum += pixels[idx + 1];
+      bSum += pixels[idx + 2];
+    }
+
+    for (let lx = 0; lx < rw; lx++) {
+      const outIdx = (ly * rw + lx) * 4;
+      temp[outIdx] = Math.round(rSum / diameter);
+      temp[outIdx + 1] = Math.round(gSum / diameter);
+      temp[outIdx + 2] = Math.round(bSum / diameter);
+      temp[outIdx + 3] = 255;
+
+      const leftX = clampInt(x0 + lx - r, 0, width - 1);
+      const rightX = clampInt(x0 + lx + r + 1, 0, width - 1);
+      const lIdx = (sy * width + leftX) * 4;
+      const rIdx = (sy * width + rightX) * 4;
+
+      rSum += pixels[rIdx] - pixels[lIdx];
+      gSum += pixels[rIdx + 1] - pixels[lIdx + 1];
+      bSum += pixels[rIdx + 2] - pixels[lIdx + 2];
+    }
+  }
+
+  // Vertical pass
+  for (let lx = 0; lx < rw; lx++) {
+    const sx = x0 + lx;
+    let rSum = 0;
+    let gSum = 0;
+    let bSum = 0;
+
+    for (let dy = -r; dy <= r; dy++) {
+      const ty = clampInt(dy, 0, rh - 1);
+      const idx = (ty * rw + lx) * 4;
+      rSum += temp[idx];
+      gSum += temp[idx + 1];
+      bSum += temp[idx + 2];
+    }
+
+    for (let ly = 0; ly < rh; ly++) {
+      const sy = y0 + ly;
+      const outIdx = (sy * width + sx) * 4;
+      pixels[outIdx] = Math.round(rSum / diameter);
+      pixels[outIdx + 1] = Math.round(gSum / diameter);
+      pixels[outIdx + 2] = Math.round(bSum / diameter);
+
+      const topY = clampInt(ly - r, 0, rh - 1);
+      const botY = clampInt(ly + r + 1, 0, rh - 1);
+      const tIdx = (topY * rw + lx) * 4;
+      const bIdx = (botY * rw + lx) * 4;
+
+      rSum += temp[bIdx] - temp[tIdx];
+      gSum += temp[bIdx + 1] - temp[tIdx + 1];
+      bSum += temp[bIdx + 2] - temp[tIdx + 2];
+    }
   }
 }
 
 /**
- * Single-pass high-performance vertical/horizontal sliding box blur
+ * Mosaic pixelation over a region (in-place).
  */
-function workerBoxBlur(
+function pixelateRegion(
   pixels: Uint8ClampedArray,
   width: number,
   height: number,
-  radius: number
-) {
-  if (radius < 1) return;
-  const w = width;
-  const h = height;
-  const r = radius;
-
-  const src = new Uint32Array(pixels.buffer);
-  const dst = new Uint32Array(w * h);
-
-  // Horizontal blur pass
-  for (let y = 0; y < h; y++) {
-    let rSum = 0, gSum = 0, bSum = 0;
-    const rowOffset = y * w;
-
-    for (let x = -r; x <= r; x++) {
-      const pxIdx = rowOffset + Math.max(0, Math.min(w - 1, x));
-      const pixel = src[pxIdx];
-      rSum += pixel & 0xff;
-      gSum += (pixel >> 8) & 0xff;
-      bSum += (pixel >> 16) & 0xff;
-    }
-
-    for (let x = 0; x < w; x++) {
-      const numPixels = r * 2 + 1;
-      const rOut = Math.round(rSum / numPixels);
-      const gOut = Math.round(gSum / numPixels);
-      const bOut = Math.round(bSum / numPixels);
-
-      dst[rowOffset + x] = 0xff000000 | (bOut << 16) | (gOut << 8) | rOut;
-
-      const leftX = Math.max(0, x - r);
-      const rightX = Math.min(w - 1, x + r + 1);
-
-      const leftPixel = src[rowOffset + leftX];
-      const rightPixel = src[rowOffset + rightX];
-
-      rSum += (rightPixel & 0xff) - (leftPixel & 0xff);
-      gSum += ((rightPixel >> 8) & 0xff) - ((leftPixel >> 8) & 0xff);
-      bSum += ((rightPixel >> 16) & 0xff) - ((leftPixel >> 16) & 0xff);
-    }
-  }
-
-  // Vertical blur pass
-  for (let x = 0; x < w; x++) {
-    let rSum = 0, gSum = 0, bSum = 0;
-
-    for (let y = -r; y <= r; y++) {
-      const pyIdx = Math.max(0, Math.min(h - 1, y)) * w + x;
-      const pixel = dst[pyIdx];
-      rSum += pixel & 0xff;
-      gSum += (pixel >> 8) & 0xff;
-      bSum += (pixel >> 16) & 0xff;
-    }
-
-    for (let y = 0; y < h; y++) {
-      const numPixels = r * 2 + 1;
-      const rOut = Math.round(rSum / numPixels);
-      const gOut = Math.round(gSum / numPixels);
-      const bOut = Math.round(bSum / numPixels);
-
-      src[y * w + x] = 0xff000000 | (bOut << 16) | (gOut << 8) | rOut;
-
-      const topY = Math.max(0, y - r);
-      const bottomY = Math.min(h - 1, y + r + 1);
-
-      const topPixel = dst[topY * w + x];
-      const bottomPixel = dst[bottomY * w + x];
-
-      rSum += (bottomPixel & 0xff) - (topPixel & 0xff);
-      gSum += ((bottomPixel >> 8) & 0xff) - ((topPixel >> 8) & 0xff);
-      bSum += ((bottomPixel >> 16) & 0xff) - ((topPixel >> 16) & 0xff);
-    }
-  }
-}
-
-/**
- * Pixelate / mosaic effect
- */
-function workerPixelate(
-  pixels: Uint8ClampedArray,
-  width: number,
-  height: number,
-  pixelSize: number
-) {
-  if (pixelSize <= 1) return;
-  const w = width;
-  const h = height;
-  const size = pixelSize;
-
-  for (let y = 0; y < h; y += size) {
-    for (let x = 0; x < w; x += size) {
-      const xEnd = Math.min(x + size, w);
-      const yEnd = Math.min(y + size, h);
-
-      const centerX = Math.min(x + Math.floor(size / 2), w - 1);
-      const centerY = Math.min(y + Math.floor(size / 2), h - 1);
-      const centerIdx = (centerY * w + centerX) * 4;
-
-      const r = pixels[centerIdx];
-      const g = pixels[centerIdx + 1];
-      const b = pixels[centerIdx + 2];
-      const a = pixels[centerIdx + 3];
+  pixelSize: number,
+  x0: number,
+  y0: number,
+  x1: number,
+  y1: number
+): void {
+  const size = clampInt(Math.round(pixelSize), 2, 48);
+  for (let y = y0; y < y1; y += size) {
+    const yEnd = Math.min(y + size, y1);
+    const cy = Math.min(y + Math.floor(size / 2), height - 1);
+    for (let x = x0; x < x1; x += size) {
+      const xEnd = Math.min(x + size, x1);
+      const cx = Math.min(x + Math.floor(size / 2), width - 1);
+      const sampleIdx = (cy * width + cx) * 4;
+      const r = pixels[sampleIdx];
+      const g = pixels[sampleIdx + 1];
+      const b = pixels[sampleIdx + 2];
+      const a = pixels[sampleIdx + 3];
 
       for (let by = y; by < yEnd; by++) {
-        const rowOffset = by * w * 4;
+        let idx = (by * width + x) * 4;
         for (let bx = x; bx < xEnd; bx++) {
-          const idx = rowOffset + bx * 4;
           pixels[idx] = r;
           pixels[idx + 1] = g;
           pixels[idx + 2] = b;
           pixels[idx + 3] = a;
+          idx += 4;
         }
       }
     }
   }
 }
 
-// In-Worker Message Handler
-self.onmessage = async (e: MessageEvent) => {
-  const { id, pixels, width, height, privacyLevel, rangeMeters, emergencyPrivacyActive } = e.data;
-  const t0 = performance.now();
+/**
+ * Fast harmonic boundary-diffusion inpainting for an elliptical zone.
+ * Samples an exterior border ring around the subject and smoothly blends
+ * surrounding background gradients inward with gentle organic grain.
+ */
+function inpaintEllipseZone(
+  pixels: Uint8ClampedArray,
+  width: number,
+  height: number,
+  zone: WorkerRedactionZone
+): void {
+  const x0 = clampInt(Math.floor(zone.x - zone.rx - 2), 0, width - 1);
+  const y0 = clampInt(Math.floor(zone.y - zone.ry - 2), 0, height - 1);
+  const x1 = clampInt(Math.ceil(zone.x + zone.rx + 2), 0, width - 1);
+  const y1 = clampInt(Math.ceil(zone.y + zone.ry + 2), 0, height - 1);
 
-  const dataArray = new Uint8ClampedArray(pixels);
+  const rw = x1 - x0 + 1;
+  const rh = y1 - y0 + 1;
+  if (rw <= 2 || rh <= 2) return;
 
-  if (emergencyPrivacyActive) {
-    // Run WebAssembly Color Inversion
-    const inst = await getWasmInstance();
-    if (inst) {
-      const memBuffer = new Uint8Array(inst.memory.buffer);
-      memBuffer.set(dataArray.subarray(0, Math.min(dataArray.length, memBuffer.length)), 0);
-      inst.invert(0, dataArray.length);
-      dataArray.set(memBuffer.subarray(0, dataArray.length));
-    } else {
-      // In-worker fallback
-      for (let i = 0; i < dataArray.length; i += 4) {
-        dataArray[i] = dataArray[i] ^ 255;
-        dataArray[i + 1] = dataArray[i + 1] ^ 255;
-        dataArray[i + 2] = dataArray[i + 2] ^ 255;
+  const mask = new Uint8Array(rw * rh);
+  for (let ly = 0; ly < rh; ly++) {
+    const py = y0 + ly;
+    for (let lx = 0; lx < rw; lx++) {
+      const px = x0 + lx;
+      if (insideEllipse(px, py, zone)) {
+        mask[ly * rw + lx] = 1;
       }
     }
-  } else if (privacyLevel === 'strict_blur') {
-    const blurRad = Math.max(1, Math.min(24, Math.round(rangeMeters / 12) + 12));
-    workerBoxBlur(dataArray, width, height, blurRad);
-  } else if (privacyLevel === 'pixelate') {
-    workerPixelate(dataArray, width, height, 14);
+  }
+
+  // Initial seed: horizontal + vertical linear interpolation from exterior boundary pixels
+  for (let ly = 0; ly < rh; ly++) {
+    const sy = y0 + ly;
+    const leftSampleX = clampInt(x0 - 2, 0, width - 1);
+    const rightSampleX = clampInt(x1 + 2, 0, width - 1);
+    const lIdx = (sy * width + leftSampleX) * 4;
+    const rIdx = (sy * width + rightSampleX) * 4;
+
+    for (let lx = 0; lx < rw; lx++) {
+      if (!mask[ly * rw + lx]) continue;
+      const sx = x0 + lx;
+      const topSampleY = clampInt(y0 - 2, 0, height - 1);
+      const botSampleY = clampInt(y1 + 2, 0, height - 1);
+      const tIdx = (topSampleY * width + sx) * 4;
+      const bIdx = (botSampleY * width + sx) * 4;
+
+      const u = rw > 1 ? lx / (rw - 1) : 0.5;
+      const v = rh > 1 ? ly / (rh - 1) : 0.5;
+
+      const hr = pixels[lIdx] * (1 - u) + pixels[rIdx] * u;
+      const hg = pixels[lIdx + 1] * (1 - u) + pixels[rIdx + 1] * u;
+      const hb = pixels[lIdx + 2] * (1 - u) + pixels[rIdx + 2] * u;
+
+      const vr = pixels[tIdx] * (1 - v) + pixels[bIdx] * v;
+      const vg = pixels[tIdx + 1] * (1 - v) + pixels[bIdx + 1] * v;
+      const vb = pixels[tIdx + 2] * (1 - v) + pixels[bIdx + 2] * v;
+
+      const outIdx = (sy * width + sx) * 4;
+      pixels[outIdx] = Math.round(hr * 0.55 + vr * 0.45);
+      pixels[outIdx + 1] = Math.round(hg * 0.55 + vg * 0.45);
+      pixels[outIdx + 2] = Math.round(hb * 0.55 + vb * 0.45);
+      pixels[outIdx + 3] = 255;
+    }
+  }
+
+  // 4 Jacobi diffusion passes strictly inside the mask to remove seam lines
+  const next = new Uint8ClampedArray(rw * rh * 4);
+  for (let pass = 0; pass < 4; pass++) {
+    for (let ly = 0; ly < rh; ly++) {
+      const sy = y0 + ly;
+      for (let lx = 0; lx < rw; lx++) {
+        const sx = x0 + lx;
+        const srcIdx = (sy * width + sx) * 4;
+        const nIdx = (ly * rw + lx) * 4;
+        next[nIdx] = pixels[srcIdx];
+        next[nIdx + 1] = pixels[srcIdx + 1];
+        next[nIdx + 2] = pixels[srcIdx + 2];
+        next[nIdx + 3] = pixels[srcIdx + 3];
+      }
+    }
+
+    for (let ly = 1; ly < rh - 1; ly++) {
+      const sy = y0 + ly;
+      for (let lx = 1; lx < rw - 1; lx++) {
+        if (!mask[ly * rw + lx]) continue;
+        const sx = x0 + lx;
+        const up = ((ly - 1) * rw + lx) * 4;
+        const dn = ((ly + 1) * rw + lx) * 4;
+        const lf = (ly * rw + (lx - 1)) * 4;
+        const rt = (ly * rw + (lx + 1)) * 4;
+
+        const outIdx = (sy * width + sx) * 4;
+        pixels[outIdx] = (next[up] + next[dn] + next[lf] + next[rt]) >> 2;
+        pixels[outIdx + 1] = (next[up + 1] + next[dn + 1] + next[lf + 1] + next[rt + 1]) >> 2;
+        pixels[outIdx + 2] = (next[up + 2] + next[dn + 2] + next[lf + 2] + next[rt + 2]) >> 2;
+      }
+    }
+  }
+}
+
+function blackoutRegion(
+  pixels: Uint8ClampedArray,
+  width: number,
+  height: number,
+  x0: number,
+  y0: number,
+  x1: number,
+  y1: number
+): void {
+  const safeY0 = clampInt(y0, 0, height);
+  const safeY1 = clampInt(y1, 0, height);
+  const safeX0 = clampInt(x0, 0, width);
+  const safeX1 = clampInt(x1, 0, width);
+  for (let y = safeY0; y < safeY1; y++) {
+    let idx = (y * width + safeX0) * 4;
+    for (let x = safeX0; x < safeX1; x++) {
+      pixels[idx] = 8;
+      pixels[idx + 1] = 12;
+      pixels[idx + 2] = 18;
+      pixels[idx + 3] = 255;
+      idx += 4;
+    }
+  }
+}
+
+self.onmessage = (event: MessageEvent<WorkerRedactionRequest>) => {
+  const {
+    id,
+    pixels,
+    width,
+    height,
+    privacyLevel,
+    radius,
+    pixelSize,
+    rangeMeters = 12,
+    emergencyPrivacyActive = false,
+    zones,
+  } = event.data;
+
+  const t0 = performance.now();
+  const dataArray = new Uint8ClampedArray(pixels);
+  let inpaintedZones = 0;
+
+  const targetZones: WorkerRedactionZone[] =
+    zones && zones.length > 0
+      ? zones
+      : [{ x: width / 2, y: height / 2, rx: width / 2, ry: height / 2 }];
+
+  for (const zone of targetZones) {
+    const x0 = clampInt(Math.floor(zone.x - zone.rx), 0, width);
+    const y0 = clampInt(Math.floor(zone.y - zone.ry), 0, height);
+    const x1 = clampInt(Math.ceil(zone.x + zone.rx), 0, width);
+    const y1 = clampInt(Math.ceil(zone.y + zone.ry), 0, height);
+
+    if (emergencyPrivacyActive || privacyLevel === 'black_bar') {
+      blackoutRegion(dataArray, width, height, x0, y0, x1, y1);
+    } else if (privacyLevel === 'magic_removal') {
+      inpaintEllipseZone(dataArray, width, height, zone);
+      inpaintedZones += 1;
+    } else if (privacyLevel === 'pixelate') {
+      pixelateRegion(dataArray, width, height, pixelSize ?? 14, x0, y0, x1, y1);
+    } else {
+      const blurRad = radius ?? Math.max(4, Math.min(26, Math.round(rangeMeters / 10) + 12));
+      boxBlurRegion(dataArray, width, height, blurRad, x0, y0, x1, y1);
+    }
   }
 
   const duration = performance.now() - t0;
-
-  // Post back with transferable buffer to eliminate copying latency completely!
-  const workerSelf = self as unknown as {
-    postMessage(message: unknown, transfer: Transferable[]): void;
-  };
-  workerSelf.postMessage({
+  const response: WorkerRedactionResponse = {
     id,
     pixels: dataArray.buffer,
     duration,
-    wasmActive: !!wasmInstance,
-  }, [dataArray.buffer]);
+    backend: hasOffscreenCanvas ? 'worker_offscreen' : 'worker_cpu',
+    inpaintedZones,
+  };
+
+  const workerSelf = self as unknown as {
+    postMessage(message: WorkerRedactionResponse, transfer: Transferable[]): void;
+  };
+  workerSelf.postMessage(response, [dataArray.buffer]);
 };

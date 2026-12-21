@@ -13,6 +13,7 @@ Wifi,
 } from 'lucide-react';
 import { useEffect,useRef,useState } from 'react';
 import { vocalScramblerAudio } from '../../lib/vocalScramblerAudio';
+import { APP_VERSION_TAG } from '../../lib/appVersion';
 
 export function HardwareRfAudioTab() {
   const [rfFrequency, setRfFrequency] = useState<2.4 | 5.8>(2.4);
@@ -214,7 +215,7 @@ export function HardwareRfAudioTab() {
       type: 'tag',
       battery: 82,
       signalStrength: -62,
-      firmware: 'v2.4.1',
+      firmware: APP_VERSION_TAG,
       status: 'active',
       lastPing: '2 mins ago',
       isPinging: false,

@@ -1,4 +1,6 @@
 import { signStructuredAuditDocument } from './identityKeyStore';
+import { APP_VERSION_SHORT } from './appVersion';
+import { downloadBlob, downloadText } from './downloadBlob';
 import { CitizenState, DetectionLog } from '../types';
 
 export async function exportAuditLogs(
@@ -12,7 +14,7 @@ export async function exportAuditLogs(
     const signedEnvelope = await signStructuredAuditDocument({
       title: 'BLURBUBBLE PRIVACY COMPLIANCE HANDSHAKE LEDGER',
       export_date: new Date().toISOString(),
-      regulatory_core: 'v2.4 SECURE REGULATORY CORE',
+      regulatory_core: `${APP_VERSION_SHORT} SECURE REGULATORY CORE`,
       user_metadata: {
         primary_anonymous_id: state.anonymousId,
         active_shield_broadcast: state.isBroadcasting ? 'ACTIVE' : 'STANDBY',
@@ -21,15 +23,7 @@ export async function exportAuditLogs(
       records: logs,
     });
     const blob = new Blob([JSON.stringify(signedEnvelope, null, 2)], { type: 'application/json' });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement('a');
-    link.setAttribute('href', url);
-    link.setAttribute('download', `blurbubble_signed_ledger_${new Date().toISOString().slice(0, 10)}.json`);
-    link.style.visibility = 'hidden';
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
-    URL.revokeObjectURL(url);
+    downloadBlob(blob, `blurbubble_signed_ledger_${new Date().toISOString().slice(0, 10)}.json`);
     return;
   }
 
@@ -44,16 +38,11 @@ export async function exportAuditLogs(
       `"${log.rotatedId}"`,
     ]);
     const csvContent = [headers.join(','), ...rows.map((e) => e.join(','))].join('\n');
-    const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement('a');
-    link.setAttribute('href', url);
-    link.setAttribute('download', `blurbubble_privacy_audit_logs_${new Date().toISOString().slice(0, 10)}.csv`);
-    link.style.visibility = 'hidden';
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
-    URL.revokeObjectURL(url);
+    downloadText(
+      csvContent,
+      `blurbubble_privacy_audit_logs_${new Date().toISOString().slice(0, 10)}.csv`,
+      'text/csv;charset=utf-8;'
+    );
     return;
   }
 

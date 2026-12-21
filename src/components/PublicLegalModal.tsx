@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import { X, ShieldCheck, Lock, FileText, ExternalLink, Download } from 'lucide-react';
 import { useModalBehavior } from '../hooks/useModalBehavior';
+import { downloadText } from '../lib/downloadBlob';
 
 interface PublicLegalModalProps {
   isOpen: boolean;
@@ -24,13 +25,7 @@ export default function PublicLegalModal({
 
   const handleDownloadPolicy = () => {
     const markdown = `# BlurBubble Privacy Policy & Zero-PII Guarantee\n\n- Zero mandatory accounts or tracking SDKs.\n- Core shield state stored locally in browser localStorage and IndexedDB ECDSA P-256 keystore.\n- Camera, microphone, Bluetooth, USB Serial, and GPS permissions run locally on-device unless you explicitly submit an optional AI analysis or hardware pilot RFQ.\n- Community edition dual-licensed under GNU GPLv3 and Commercial Facility/OEM license tracks.\n`;
-    const blob = new Blob([markdown], { type: 'text/markdown' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = 'BLURBUBBLE_PRIVACY_AND_TERMS.md';
-    a.click();
-    URL.revokeObjectURL(url);
+    downloadText(markdown, 'BLURBUBBLE_PRIVACY_AND_TERMS.md', 'text/markdown');
   };
 
   return (

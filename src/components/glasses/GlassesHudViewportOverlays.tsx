@@ -1,5 +1,6 @@
 import React from 'react';
 import { Flame, Scan, ShieldAlert, ShieldX } from 'lucide-react';
+import { APP_VERSION_SHORT } from '../../lib/appVersion';
 import { CitizenState, DetectionLog } from '../../types';
 
 interface GlassesHudViewportOverlaysProps {
@@ -139,7 +140,7 @@ export const GlassesHudViewportOverlays: React.FC<GlassesHudViewportOverlaysProp
         >
           <div className="flex items-center gap-1.5 font-bold">
             <Scan className="w-3 h-3 animate-spin" style={{ animationDuration: '10s' }} />
-            BLUR_BUBBLE HUD v2.0
+            BLUR_BUBBLE HUD {APP_VERSION_SHORT}
           </div>
           <div>FPS: 60 / LATENCY: 4.1ms</div>
           <div>

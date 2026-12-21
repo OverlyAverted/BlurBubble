@@ -4,12 +4,13 @@ import {
   exportRedactedPngSnapshot,
   pickSupportedVideoMimeType,
 } from '../lib/redactedMediaExport';
-import { CitizenState, DetectionLog } from '../types';
+import { CitizenState, DetectionLog, GlassesTabId } from '../types';
+import { downloadBlob } from '../lib/downloadBlob';
 
 interface UseRedactedMediaRecorderProps {
   citizenState: CitizenState;
   addLog: (log: Omit<DetectionLog, 'id' | 'timestamp'>) => void;
-  activeTab: 'webcam' | 'street' | 'scanner' | 'heatmap' | 'audio-lab';
+  activeTab: GlassesTabId;
   blurPosition: { x: number; y: number; scale?: number };
   aiTrackingMode: 'static' | 'face' | 'body';
   playHudSound: (type: 'beep' | 'success' | 'sweep' | 'shutdown' | 'alarm' | 'static') => void;
@@ -233,14 +234,7 @@ export function useRedactedMediaRecorder({
       });
 
       const { blob, filename } = await exportRedactedPngSnapshot(exportCanvas);
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = filename;
-      document.body.appendChild(a);
-      a.click();
-      document.body.removeChild(a);
-      setTimeout(() => URL.revokeObjectURL(url), 1000);
+      downloadBlob(blob, filename);
 
       playHudSound('success');
       setMediaExportStatus(`Saved EXIF-stripped PNG (${filename})`);
@@ -328,14 +322,7 @@ export function useRedactedMediaRecorder({
         const ext = outType.includes('mp4') ? 'mp4' : 'webm';
         const filename = `blurbubble-redacted-${Date.now()}.${ext}`;
         const blob = new Blob(chunks, { type: outType });
-        const url = URL.createObjectURL(blob);
-        const a = document.createElement('a');
-        a.href = url;
-        a.download = filename;
-        document.body.appendChild(a);
-        a.click();
-        document.body.removeChild(a);
-        setTimeout(() => URL.revokeObjectURL(url), 1000);
+        downloadBlob(blob, filename);
 
         playHudSound('success');
         setMediaExportStatus(`Saved redacted video (${filename})`);

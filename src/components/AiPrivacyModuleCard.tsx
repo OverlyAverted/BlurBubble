@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { motion } from 'motion/react';
+import { downloadText } from '../lib/downloadBlob';
 import {
   Activity,
   AlertTriangle,
@@ -670,13 +671,7 @@ export const AiPrivacyModuleCard: React.FC<AiPrivacyModuleCardProps> = ({
               type="button"
               onClick={() => {
                 const text = `${complianceResult.letterTitle}\n${complianceResult.noticeHeader}\n\n${complianceResult.legalBodyText}\n\nCITED REGULATIONS:\n${complianceResult.citedRegulations.join('\n')}\n\nMANDATORY REMEDIES:\n${complianceResult.mandatoryRemedies.join('\n')}\n\nHASH: ${complianceResult.complianceHash}`;
-                const blob = new Blob([text], { type: 'text/plain' });
-                const url = URL.createObjectURL(blob);
-                const a = document.createElement('a');
-                a.href = url;
-                a.download = `BlurBubble_Legal_Notice_${Date.now()}.txt`;
-                a.click();
-                URL.revokeObjectURL(url);
+                downloadText(text, `BlurBubble_Legal_Notice_${Date.now()}.txt`, 'text/plain');
               }}
               className="px-3 py-1.5 bg-amber-500/20 hover:bg-amber-500/30 border border-amber-400 text-amber-300 rounded-lg text-[10px] font-mono font-bold flex items-center gap-1.5 cursor-pointer"
             >

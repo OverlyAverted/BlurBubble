@@ -1,17 +1,17 @@
 export type PrivacyLevel = 'strict_blur' | 'pixelate' | 'emoji' | 'black_bar' | 'magic_removal' | 'custom_avatar' | 'none';
 
-export type AppView = 'citizen' | 'glasses' | 'tech' | 'audit';
+export type AppView = 'citizen' | 'glasses' | 'tech';
 
 export type CitizenTabId =
-  | 'overview' | 'settings' | 'signal' | 'tags' | 'faces' | 'scrub'
-  | 'perimeter' | 'retention' | 'escrow' | 'licensing' | 'legal'
-  | 'pairing' | 'wifi' | 'biometric' | 'hierarchy' | 'targeted'
-  | 'audio_shield' | 'audio_scrub' | 'audio_map' | 'experimental'
-  | 'google_maps_radar' | 'apple_maps_radar';
+  | 'overview' | 'settings' | 'faces'
+  | 'perimeter' | 'retention' | 'legal'
+  | 'pairing' | 'wifi' | 'biometric' | 'hierarchy'
+  | 'audio_shield'
+  | 'google_maps_radar';
 
-export type GlassesTabId = 'webcam' | 'street' | 'scanner' | 'heatmap' | 'audio-lab';
+export type GlassesTabId = 'webcam' | 'scanner' | 'audio-lab';
 
-export type TechTabId = 'timeline' | 'sdk_code' | 'pitch' | 'hardware' | 'crypto' | 'oem' | 'portal' | 'safe_zone';
+export type TechTabId = 'timeline' | 'sdk_code' | 'pitch' | 'hardware' | 'crypto' | 'oem' | 'safe_zone';
 
 export type AlertNotificationType = 'blocking' | 'child_blocking' | 'video_found' | 'video_deleted' | 'battery_warning';
 

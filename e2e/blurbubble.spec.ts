@@ -74,4 +74,46 @@ test.describe('BlurBubble End-to-End Critical User Flows', () => {
     const body = await res.json();
     expect(body.error).toBe('API endpoint not found.');
   });
+
+  test('serves PWA manifest with OS Share Target and SW share handler', async ({ request }) => {
+    const manifestRes = await request.get('/manifest.webmanifest');
+    expect(manifestRes.status()).toBe(200);
+    const manifest = await manifestRes.json();
+    expect(manifest.display).toBe('standalone');
+    expect(manifest.share_target?.action).toBe('/share-target');
+    expect(manifest.share_target?.method).toBe('POST');
+
+    const swHandler = await request.get('/sw-share-target.js');
+    expect(swHandler.status()).toBe(200);
+  });
+
+  test('loads Photo Redactor with Bg Inpaint, Demo Photo, selective keep toggle, and Live Beacon Link', async ({ page }) => {
+    await page.goto('/?tab=webcam');
+    await expect(page.getByRole('button', { name: /Bg Inpaint/i }).first()).toBeVisible();
+    await page.locator('#btn-load-sample-photo').click();
+    await expect(page.locator('#btn-save-exif-free-png')).toBeEnabled();
+    await expect(page.locator('#btn-zone-keep-toggle')).toBeVisible();
+    await page.locator('#btn-zone-keep-toggle').click();
+    await expect(page.locator('#btn-zone-keep-toggle')).toContainText(/Keep Visible/i);
+
+    const liveLinkBtn = page.locator('#btn-toggle-live-beacon-link');
+    if (await liveLinkBtn.isVisible()) {
+      await liveLinkBtn.click();
+      await expect(page.getByText(/Live Beacon Link|Room Code/i).first()).toBeVisible();
+    }
+  });
+
+  test('maintains clean layout with zero horizontal overflow at 390px mobile viewport', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto('/');
+    await expect(page.locator('#root')).toBeVisible();
+    const metrics = await page.evaluate(() => {
+      const overflow = document.documentElement.scrollWidth > window.innerWidth + 1;
+      const header = document.querySelector('header');
+      const headerHeight = header ? header.getBoundingClientRect().height : 0;
+      return { overflow, headerHeight, vh: window.innerHeight };
+    });
+    expect(metrics.overflow).toBe(false);
+    expect(metrics.headerHeight).toBeLessThan(metrics.vh * 0.25);
+  });
 });

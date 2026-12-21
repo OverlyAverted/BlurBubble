@@ -40,6 +40,7 @@ import {
   VIEW_GROUPS,
 } from '../../data/appViewGroups';
 import { useI18n, languageNames, Language } from '../../lib/i18n';
+import { PWAInstallButton } from '../PWAInstallButton';
 import appLogo from '../../assets/images/app_logo.webp';
 
 export interface AppNavigationHeaderProps {
@@ -222,24 +223,6 @@ export const AppNavigationHeader: React.FC<AppNavigationHeaderProps> = ({
               <FileCode className="w-3.5 h-3.5 shrink-0" />
               <span>Safe Zone &amp; Vault</span>
             </button>
-
-            {!!citizenState.showSimulatorLab && (
-              <button
-                type="button"
-                onClick={() => {
-                  setActiveView('audit');
-                  setIsViewSelectorOpen(false);
-                }}
-                className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer whitespace-nowrap ${
-                  activeView === 'audit'
-                    ? 'bg-amber-500/20 text-amber-300 border border-amber-500/40 shadow-[0_0_10px_rgba(245,158,11,0.2)]'
-                    : 'text-slate-400 hover:text-slate-200 hover:bg-slate-800/60'
-                }`}
-              >
-                <FileText className="w-3.5 h-3.5 shrink-0" />
-                <span>Simulator Audit</span>
-              </button>
-            )}
           </nav>
 
           <div ref={controlsContainerRef} className="flex flex-col sm:flex-row items-stretch sm:items-center justify-end gap-2 w-full sm:w-auto sm:ml-auto min-w-0 relative">
@@ -278,6 +261,8 @@ export const AppNavigationHeader: React.FC<AppNavigationHeaderProps> = ({
                   ⌘K
                 </kbd>
               </button>
+
+              <PWAInstallButton />
             </div>
 
             <div className="flex items-center gap-2 w-full sm:w-auto min-w-0">

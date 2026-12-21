@@ -3,6 +3,7 @@ import { Lock, Download, Upload, ShieldCheck, AlertCircle, KeyRound, ChevronDown
 import { CitizenState } from '../types';
 import { encryptProfileBackup, decryptProfileBackup } from '../lib/privacyCrypto';
 import { parseAndValidateCitizenBackup } from '../lib/backupSchema';
+import { downloadText } from '../lib/downloadBlob';
 
 interface EncryptedBackupPanelProps {
   state: CitizenState;
@@ -39,13 +40,7 @@ export default function EncryptedBackupPanel({
       });
       const encryptedEnvelope = await encryptProfileBackup(payload, passphrase);
 
-      const blob = new Blob([encryptedEnvelope], { type: 'application/json' });
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = `BlurBubble_Encrypted_Backup_${state.anonymousId}.json`;
-      a.click();
-      URL.revokeObjectURL(url);
+      downloadText(encryptedEnvelope, `BlurBubble_Encrypted_Backup_${state.anonymousId}.json`, 'application/json');
 
       onAddLog({
         deviceModel: 'BACKUP_VAULT_AES256',

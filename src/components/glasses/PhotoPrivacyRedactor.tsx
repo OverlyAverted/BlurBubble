@@ -55,8 +55,50 @@ import {
   type IspTelemetrySnapshot,
   type TargetFpsBudget,
 } from '../../lib/visionTelemetryProfiler';
+import {
+  createSampleSceneDataUrl,
+  readVisionPrefs,
+  saveVisionPrefs,
+  type StoredVisionPrefs,
+} from '../../lib/redactorSampleScene';
+import { downloadBlob } from '../../lib/downloadBlob';
+import {
+  detectComputeCapabilities,
+  resolveComputeBackend,
+  runWebGpuRedaction,
+  type ComputeBackendId,
+  type ComputeBackendPreference,
+  type GpuRedactionZone,
+} from '../../lib/webgpuRedactor';
+import {
+  probeWebCodecsSupport,
+  startWebCodecsRecorder,
+  type WebCodecsRecorderSession,
+  type WebCodecsSupportReport,
+} from '../../lib/webcodecsExporter';
+import {
+  embedC2paManifestInMp4,
+  embedC2paManifestInPng,
+} from '../../lib/c2paProvenance';
+import type { WorkerRedactionRequest, WorkerRedactionResponse } from '../../lib/blur.worker';
 import type { CitizenState, DetectionLog, PrivacyLevel } from '../../types';
 import { OpticalTelemetryRail, type Rfc9402PolicyPreset } from './OpticalTelemetryRail';
+import { BatchPhotoQueueStrip } from './BatchPhotoQueueStrip';
+import { filterActiveZones, useBatchPhotoQueue } from './useBatchPhotoQueue';
+import { SubjectWhitelistBar } from './SubjectWhitelistBar';
+import { AudioAnonymizerControls } from './AudioAnonymizerControls';
+import {
+  buildCompactPatchDescriptor,
+  readFaceWhitelist,
+  saveFaceWhitelist,
+  type WhitelistedFaceEntry,
+} from '../../lib/multiPersonWhitelist';
+import {
+  DEFAULT_VOICE_REDACTION_SETTINGS,
+  startAudioAnonymizerSession,
+  type AudioAnonymizerSession,
+  type VoiceRedactionSettings,
+} from '../../lib/audioAnonymizer';
 
 interface PhotoPrivacyRedactorProps {
   citizenState: CitizenState;
@@ -65,108 +107,13 @@ interface PhotoPrivacyRedactorProps {
   onOpenAdvancedHud?: () => void;
 }
 
-const VISION_PREFS_STORAGE_KEY = 'blurbubble_vision_prefs_v1';
-
-interface StoredVisionPrefs {
-  tierPreference: VisionTierPreference;
-  targetFps: TargetFpsBudget;
-  minConfidence: number;
-  paddingMarginPct: number;
-  showGuides: boolean;
-}
-
-const DEFAULT_VISION_PREFS: StoredVisionPrefs = {
-  tierPreference: 'auto',
-  targetFps: 30,
-  minConfidence: 0.45,
-  paddingMarginPct: 25,
-  showGuides: true,
-};
-
-function readVisionPrefs(): StoredVisionPrefs {
-  if (typeof window === 'undefined') return DEFAULT_VISION_PREFS;
-  try {
-    const raw = window.localStorage.getItem(VISION_PREFS_STORAGE_KEY);
-    if (!raw) return DEFAULT_VISION_PREFS;
-    const parsed = JSON.parse(raw) as Partial<StoredVisionPrefs>;
-    return {
-      tierPreference:
-        parsed.tierPreference === 'auto' ||
-        parsed.tierPreference === 'mediapipe_blazeface' ||
-        parsed.tierPreference === 'native_face_detector' ||
-        parsed.tierPreference === 'offline_multi_cluster'
-          ? parsed.tierPreference
-          : 'auto',
-      targetFps: parsed.targetFps === 60 ? 60 : 30,
-      minConfidence:
-        typeof parsed.minConfidence === 'number' && parsed.minConfidence >= 0.2 && parsed.minConfidence <= 0.9
-          ? parsed.minConfidence
-          : 0.45,
-      paddingMarginPct:
-        typeof parsed.paddingMarginPct === 'number' && parsed.paddingMarginPct >= 0 && parsed.paddingMarginPct <= 60
-          ? parsed.paddingMarginPct
-          : 25,
-      showGuides: typeof parsed.showGuides === 'boolean' ? parsed.showGuides : true,
-    };
-  } catch {
-    return DEFAULT_VISION_PREFS;
-  }
-}
-
 const MASK_OPTIONS: { id: PrivacyLevel; label: string }[] = [
   { id: 'strict_blur', label: 'Soft Blur' },
   { id: 'pixelate', label: 'Pixelate' },
+  { id: 'magic_removal', label: 'Bg Inpaint' },
   { id: 'emoji', label: 'Shield Emoji' },
   { id: 'black_bar', label: 'Black Bar' },
 ];
-
-function createSampleSceneDataUrl(): string {
-  const c = document.createElement('canvas');
-  c.width = 960;
-  c.height = 640;
-  const ctx = c.getContext('2d');
-  if (!ctx) return '';
-
-  const grad = ctx.createLinearGradient(0, 0, 960, 640);
-  grad.addColorStop(0, '#0f172a');
-  grad.addColorStop(1, '#1e293b');
-  ctx.fillStyle = grad;
-  ctx.fillRect(0, 0, 960, 640);
-
-  // Architectural background hints
-  ctx.fillStyle = 'rgba(52, 211, 153, 0.08)';
-  ctx.fillRect(60, 80, 260, 480);
-  ctx.fillRect(640, 110, 240, 450);
-
-  // Two stylized subjects for instant blur testing
-  const drawPerson = (cx: number, cy: number, color: string) => {
-    ctx.fillStyle = '#334155';
-    ctx.beginPath();
-    ctx.roundRect(cx - 85, cy + 75, 170, 210, 45);
-    ctx.fill();
-
-    ctx.fillStyle = color;
-    ctx.beginPath();
-    ctx.ellipse(cx, cy, 58, 74, 0, 0, Math.PI * 2);
-    ctx.fill();
-
-    ctx.fillStyle = '#0f172a';
-    ctx.beginPath();
-    ctx.arc(cx - 20, cy - 10, 7, 0, Math.PI * 2);
-    ctx.arc(cx + 20, cy - 10, 7, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.strokeStyle = '#0f172a';
-    ctx.lineWidth = 4;
-    ctx.beginPath();
-    ctx.arc(cx, cy + 16, 18, 0.15 * Math.PI, 0.85 * Math.PI);
-    ctx.stroke();
-  };
-
-  drawPerson(360, 230, '#cbd5e1');
-  drawPerson(620, 255, '#94a3b8');
-
-  return c.toDataURL('image/png');
-}
 
 export const PhotoPrivacyRedactor: React.FC<PhotoPrivacyRedactorProps> = ({
   citizenState,
@@ -205,6 +152,22 @@ export const PhotoPrivacyRedactor: React.FC<PhotoPrivacyRedactorProps> = ({
   const [recordSeconds, setRecordSeconds] = useState(0);
   const [exportStatus, setExportStatus] = useState<string | null>(null);
 
+  // Selective face blur (photo) & multi-person opt-in whitelist (camera)
+  const [keptZoneIds, setKeptZoneIds] = useState<string[]>([]);
+  const [keptTrackIds, setKeptTrackIds] = useState<string[]>([]);
+  const [whitelist, setWhitelist] = useState<WhitelistedFaceEntry[]>(() => readFaceWhitelist());
+
+  // On-device Web Audio voice redaction (camera video clips)
+  const [voiceSettings, setVoiceSettings] = useState<VoiceRedactionSettings>(
+    DEFAULT_VOICE_REDACTION_SETTINGS
+  );
+  const [micLevel, setMicLevel] = useState(0);
+  const [micNotice, setMicNotice] = useState<string | null>(null);
+  const audioSessionRef = useRef<AudioAnonymizerSession | null>(null);
+  const micMeterRafRef = useRef<number | null>(null);
+  const whitelistRef = useRef<WhitelistedFaceEntry[]>(whitelist);
+  whitelistRef.current = whitelist;
+
   // Unified 3-tier vision & ISP telemetry state
   const [visionPrefs, setVisionPrefs] = useState<StoredVisionPrefs>(() => readVisionPrefs());
   const [cacheStatus, setCacheStatus] = useState<VisionCapabilityStatus>(() => ({
@@ -223,6 +186,9 @@ export const PhotoPrivacyRedactor: React.FC<PhotoPrivacyRedactorProps> = ({
   const [activePolicySummary, setActivePolicySummary] = useState<string | null>(null);
   const [signingReceipt, setSigningReceipt] = useState(false);
   const [receiptStatus, setReceiptStatus] = useState<{ fingerprint: string; filename: string } | null>(null);
+  const [computeCaps, setComputeCaps] = useState(() => detectComputeCapabilities());
+  const [webCodecsReport, setWebCodecsReport] = useState<WebCodecsSupportReport | null>(null);
+  const [c2paLastStatus, setC2paLastStatus] = useState<string | null>(null);
 
   const profilerRef = useRef<IspTelemetryProfiler>(new IspTelemetryProfiler(60));
   const [telemetry, setTelemetry] = useState<IspTelemetrySnapshot>(() =>
@@ -243,6 +209,9 @@ export const PhotoPrivacyRedactor: React.FC<PhotoPrivacyRedactorProps> = ({
   const camStageRef = useRef<HTMLDivElement | null>(null);
   const streamRef = useRef<MediaStream | null>(null);
   const mediaRecorderRef = useRef<MediaRecorder | null>(null);
+  const webCodecsSessionRef = useRef<WebCodecsRecorderSession | null>(null);
+  const redactWorkerRef = useRef<Worker | null>(null);
+  const workerReqIdRef = useRef(0);
   const recordRafRef = useRef<number | null>(null);
   const recordTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const camExportParamsRef = useRef({
@@ -266,6 +235,101 @@ export const PhotoPrivacyRedactor: React.FC<PhotoPrivacyRedactorProps> = ({
     return pixelBufferRef.current;
   };
 
+  const runWorkerRedaction = useCallback(
+    (
+      imageData: ImageData,
+      workerZones: GpuRedactionZone[],
+      mode: PrivacyLevel,
+      radius: number
+    ): Promise<{ imageData: ImageData; backend: ComputeBackendId } | null> => {
+      if (typeof Worker === 'undefined' || workerZones.length === 0) return Promise.resolve(null);
+      if (!redactWorkerRef.current) {
+        redactWorkerRef.current = new Worker(new URL('../../lib/blur.worker.ts', import.meta.url), {
+          type: 'module',
+        });
+      }
+      const worker = redactWorkerRef.current;
+      const reqId = ++workerReqIdRef.current;
+      const copyBuf = new Uint8ClampedArray(imageData.data).buffer;
+      return new Promise((resolve) => {
+        const timeout = window.setTimeout(() => {
+          worker.removeEventListener('message', onMsg);
+          resolve(null);
+        }, 4000);
+        const onMsg = (ev: MessageEvent<WorkerRedactionResponse>) => {
+          if (ev.data.id !== reqId) return;
+          window.clearTimeout(timeout);
+          worker.removeEventListener('message', onMsg);
+          resolve({
+            imageData: new ImageData(new Uint8ClampedArray(ev.data.pixels), imageData.width, imageData.height),
+            backend: ev.data.backend === 'worker_offscreen' ? 'worker_offscreen' : 'canvas2d',
+          });
+        };
+        worker.addEventListener('message', onMsg);
+        const payload: WorkerRedactionRequest = {
+          id: reqId,
+          pixels: copyBuf,
+          width: imageData.width,
+          height: imageData.height,
+          privacyLevel: mode,
+          radius: Math.max(4, Math.min(26, Math.round(radius / 2))),
+          pixelSize: Math.max(8, Math.round(radius / 2)),
+          zones: workerZones,
+        };
+        worker.postMessage(payload, [copyBuf]);
+      });
+    },
+    []
+  );
+
+  const applyComputeRedactionToCanvas = useCallback(
+    async (
+      targetCanvas: HTMLCanvasElement,
+      img: HTMLImageElement,
+      zoneList: RedactionZone[],
+      mode: PrivacyLevel,
+      strength: number,
+      preference: ComputeBackendPreference
+    ): Promise<ComputeBackendId> => {
+      const resolved = resolveComputeBackend(preference);
+      const shouldUseCompute =
+        mode === 'magic_removal' || resolved === 'webgpu' || resolved === 'worker_offscreen';
+      if (!shouldUseCompute || mode === 'emoji' || zoneList.length === 0) return 'canvas2d';
+
+      const w = targetCanvas.width;
+      const h = targetCanvas.height;
+      const ctx = targetCanvas.getContext('2d');
+      if (!ctx) return 'canvas2d';
+
+      ctx.clearRect(0, 0, w, h);
+      ctx.drawImage(img, 0, 0, w, h);
+      const sourceData = ctx.getImageData(0, 0, w, h);
+      const pxZones: GpuRedactionZone[] = zoneList.map((z) => ({
+        x: (z.xPercent / 100) * w,
+        y: (z.yPercent / 100) * h,
+        rx: (z.rxPercent / 100) * w,
+        ry: (z.ryPercent / 100) * h,
+      }));
+
+      if (resolved === 'webgpu') {
+        const gpuRes = await runWebGpuRedaction(sourceData, pxZones, mode, Math.round(strength / 2));
+        if (gpuRes) {
+          ctx.putImageData(gpuRes.imageData, 0, 0);
+          return 'webgpu';
+        }
+      }
+
+      const workerRes = await runWorkerRedaction(sourceData, pxZones, mode, strength);
+      if (workerRes) {
+        ctx.putImageData(workerRes.imageData, 0, 0);
+        return workerRes.backend;
+      }
+
+      return 'canvas2d';
+    },
+    [runWorkerRedaction]
+  );
+
   const syncTelemetry = useCallback((fps: TargetFpsBudget = visionPrefs.targetFps) => {
     setTelemetry(profilerRef.current.getSnapshot(fps));
   }, [visionPrefs.targetFps]);
@@ -273,18 +337,160 @@ export const PhotoPrivacyRedactor: React.FC<PhotoPrivacyRedactorProps> = ({
   const updateVisionPrefs = useCallback((patch: Partial<StoredVisionPrefs>) => {
     setVisionPrefs((prev) => {
       const next = { ...prev, ...patch };
-      try {
-        window.localStorage.setItem(VISION_PREFS_STORAGE_KEY, JSON.stringify(next));
-      } catch {
-        // Ignore storage write errors in restricted browsing modes
-      }
+      saveVisionPrefs(next);
       return next;
     });
   }, []);
 
-  // Inspect cached self-hosted model pack on mount and clean up on unmount
+  const detectZonesForBatchUrl = useCallback(
+    async (url: string, w: number, h: number): Promise<RedactionZone[]> => {
+      const img = new Image();
+      img.crossOrigin = 'anonymous';
+      await new Promise<void>((resolve, reject) => {
+        img.onload = () => resolve();
+        img.onerror = () => reject(new Error('Image load failed'));
+        img.src = url;
+      });
+      const padScale = 1 + visionPrefs.paddingMarginPct / 100;
+      try {
+        const result = await detectFacesWithTelemetry(img, {
+          maxFaces: 12,
+          minConfidence: visionPrefs.minConfidence,
+          preference: visionPrefs.tierPreference,
+        });
+        if (result.boxes.length > 0) {
+          return result.boxes.map((box, idx) => ({
+            id: `batch-face-${Date.now()}-${idx}-${Math.random().toString(36).slice(2, 5)}`,
+            xPercent: ((box.x + box.width / 2) / Math.max(1, w)) * 100,
+            yPercent: ((box.y + box.height / 2) / Math.max(1, h)) * 100,
+            rxPercent: Math.max(5, ((box.width / 2) / Math.max(1, w)) * 100 * padScale),
+            ryPercent: Math.max(6, ((box.height / 2) / Math.max(1, h)) * 100 * padScale * 1.08),
+            label: `Face ${idx + 1}`,
+          }));
+        }
+      } catch {
+        // Fallback starter zone
+      }
+      return [
+        {
+          id: `batch-zone-${Date.now()}`,
+          xPercent: 50,
+          yPercent: 38,
+          rxPercent: 11,
+          ryPercent: 15,
+          label: 'Zone 1',
+        },
+      ];
+    },
+    [visionPrefs.minConfidence, visionPrefs.paddingMarginPct, visionPrefs.tierPreference]
+  );
+
+  const batchQueue = useBatchPhotoQueue({
+    detectZonesForUrl: detectZonesForBatchUrl,
+    maskMode,
+    blurStrength,
+    includeStamp,
+    c2paEnabled: visionPrefs.signC2pa,
+    onStatus: (msg) => setExportStatus(msg),
+  });
+
+  // Sync active stage edits back into the batch item when one is selected
+  useEffect(() => {
+    if (batchQueue.activeItemId && zones.length > 0) {
+      batchQueue.syncActiveZones(batchQueue.activeItemId, zones, keptZoneIds);
+    }
+  }, [zones, keptZoneIds]);
+
+  const stopVoiceSession = useCallback(() => {
+    if (micMeterRafRef.current !== null) {
+      cancelAnimationFrame(micMeterRafRef.current);
+      micMeterRafRef.current = null;
+    }
+    audioSessionRef.current?.stop();
+    audioSessionRef.current = null;
+    setMicLevel(0);
+  }, []);
+
+  const handleVoiceSettingsChange = useCallback(
+    async (patch: Partial<VoiceRedactionSettings>) => {
+      const next: VoiceRedactionSettings = { ...voiceSettings, ...patch };
+      setVoiceSettings(next);
+      setMicNotice(null);
+
+      if (!next.enabled) {
+        stopVoiceSession();
+        return;
+      }
+
+      if (!audioSessionRef.current) {
+        const session = await startAudioAnonymizerSession(next);
+        if (!session) {
+          setVoiceSettings((prev) => ({ ...prev, enabled: false }));
+          setMicNotice('Microphone denied or unavailable — recording continues video-only.');
+          return;
+        }
+        audioSessionRef.current = session;
+        const tickMeter = () => {
+          if (!audioSessionRef.current) return;
+          setMicLevel(audioSessionRef.current.getLevelRms());
+          micMeterRafRef.current = requestAnimationFrame(tickMeter);
+        };
+        tickMeter();
+      } else {
+        audioSessionRef.current.updateSettings(next);
+      }
+    },
+    [voiceSettings, stopVoiceSession]
+  );
+
+  // Pull shared photos from Service Worker OS Share Target cache (if present)
+  useEffect(() => {
+    if (typeof window === 'undefined' || !('caches' in window)) return;
+    const params = new URLSearchParams(window.location.search);
+    if (params.get('share-target') !== '1') return;
+
+    let cancelled = false;
+    void (async () => {
+      try {
+        const cache = await caches.open('blurbubble-share-intake-v1');
+        const keys = await cache.keys();
+        const files: File[] = [];
+        for (const req of keys) {
+          const res = await cache.match(req);
+          if (!res) continue;
+          const blob = await res.blob();
+          if (blob.type.startsWith('image/')) {
+            const nameHeader = res.headers.get('x-share-filename') || `shared-${Date.now()}.png`;
+            files.push(new File([blob], nameHeader, { type: blob.type }));
+          }
+          await cache.delete(req);
+        }
+        if (!cancelled && files.length > 0) {
+          setSourceMode('photo');
+          await batchQueue.addFiles(files);
+          setExportStatus(`Loaded ${files.length} shared photo(s) from OS Share Sheet (local cache cleared).`);
+        }
+      } catch {
+        // Ignore cache access failures
+      } finally {
+        params.delete('share-target');
+        const nextUrl = `${window.location.pathname}${params.toString() ? `?${params.toString()}` : ''}${window.location.hash}`;
+        window.history.replaceState({}, '', nextUrl);
+      }
+    })();
+
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  // Inspect cached self-hosted model pack, WebGPU & WebCodecs on mount and clean up on unmount
   useEffect(() => {
     let mounted = true;
+    setComputeCaps(detectComputeCapabilities());
+    void probeWebCodecsSupport(960, 540, 24).then((report) => {
+      if (mounted) setWebCodecsReport(report);
+    });
     void inspectVisionCacheStatus().then((status) => {
       if (!mounted) return;
       setCacheStatus(status);
@@ -301,6 +507,11 @@ export const PhotoPrivacyRedactor: React.FC<PhotoPrivacyRedactorProps> = ({
       mounted = false;
       downloadAbortRef.current?.abort();
       window.removeEventListener('webglcontextlost', handleContextLost, true);
+      webCodecsSessionRef.current?.abort();
+      webCodecsSessionRef.current = null;
+      redactWorkerRef.current?.terminate();
+      redactWorkerRef.current = null;
+      stopVoiceSession();
       stopLiveCamera();
       disposeMediaPipeDetectors();
     };
@@ -309,10 +520,39 @@ export const PhotoPrivacyRedactor: React.FC<PhotoPrivacyRedactorProps> = ({
   // Re-render photo canvas whenever image, zones, strength, guides, or selected zone changes
   useEffect(() => {
     if (sourceMode !== 'photo' || !loadedImageRef.current || !previewCanvasRef.current) return;
+    const img = loadedImageRef.current;
+    const canvas = previewCanvasRef.current;
+    let cancelled = false;
     const t0 = performance.now();
-    renderMultiZoneRedactedImage(previewCanvasRef.current, getPixelBuffer(), {
-      image: loadedImageRef.current,
-      zones,
+
+    const activePhotoZones = filterActiveZones(zones, keptZoneIds);
+
+    if (maskMode === 'magic_removal' && activePhotoZones.length > 0) {
+      canvas.width = img.naturalWidth || img.width || 960;
+      canvas.height = img.naturalHeight || img.height || 640;
+      void applyComputeRedactionToCanvas(
+        canvas,
+        img,
+        activePhotoZones,
+        'magic_removal',
+        blurStrength,
+        visionPrefs.computeBackend
+      ).then(() => {
+        if (cancelled) return;
+        const composeMs = Math.max(0.1, performance.now() - t0);
+        if (lastDetectMsRef.current > 0) {
+          profilerRef.current.record({ detectMs: lastDetectMsRef.current, composeMs, faceCount: activePhotoZones.length });
+          syncTelemetry();
+        }
+      });
+      return () => {
+        cancelled = true;
+      };
+    }
+
+    renderMultiZoneRedactedImage(canvas, getPixelBuffer(), {
+      image: img,
+      zones: activePhotoZones,
       defaultMode: maskMode,
       blurStrength,
       showZoneOutlines: visionPrefs.showGuides,
@@ -324,7 +564,7 @@ export const PhotoPrivacyRedactor: React.FC<PhotoPrivacyRedactorProps> = ({
       profilerRef.current.record({
         detectMs: lastDetectMsRef.current,
         composeMs,
-        faceCount: zones.length,
+        faceCount: activePhotoZones.length,
       });
       syncTelemetry();
     }
@@ -332,11 +572,14 @@ export const PhotoPrivacyRedactor: React.FC<PhotoPrivacyRedactorProps> = ({
     sourceMode,
     photoUrl,
     zones,
+    keptZoneIds,
     maskMode,
     blurStrength,
     selectedZoneId,
     includeStamp,
     visionPrefs.showGuides,
+    visionPrefs.computeBackend,
+    applyComputeRedactionToCanvas,
     syncTelemetry,
   ]);
 
@@ -411,6 +654,7 @@ export const PhotoPrivacyRedactor: React.FC<PhotoPrivacyRedactorProps> = ({
         mediapipeDetector: mpDetector,
         mediapipeDelegate: mpDelegate,
         paddingMarginPct: visionPrefs.paddingMarginPct,
+        whitelist: whitelistRef.current,
       })
         .then((zonesOut) => {
           if (cancelled || zonesOut.length === 0) return;
@@ -469,6 +713,10 @@ export const PhotoPrivacyRedactor: React.FC<PhotoPrivacyRedactorProps> = ({
   ]);
 
   const stopLiveCamera = () => {
+    if (webCodecsSessionRef.current) {
+      webCodecsSessionRef.current.abort();
+      webCodecsSessionRef.current = null;
+    }
     if (mediaRecorderRef.current && mediaRecorderRef.current.state !== 'inactive') {
       try {
         mediaRecorderRef.current.stop();
@@ -763,7 +1011,7 @@ export const PhotoPrivacyRedactor: React.FC<PhotoPrivacyRedactorProps> = ({
       });
       const filename = `blurbubble-vision-benchmark-${Date.now()}.json`;
       const blob = new Blob([JSON.stringify(signed, null, 2)], { type: 'application/json' });
-      triggerBlobDownload(blob, filename);
+      downloadBlob(blob, filename);
       setReceiptStatus({ fingerprint: signed.fullFingerprint, filename });
       setExportStatus(`Exported signed benchmark receipt (${filename}).`);
       addLog({
@@ -798,6 +1046,7 @@ export const PhotoPrivacyRedactor: React.FC<PhotoPrivacyRedactorProps> = ({
 
   const handleFilePicked = (file: File | undefined) => {
     if (!file || !file.type.startsWith('image/')) return;
+    setKeptZoneIds([]);
     const reader = new FileReader();
     reader.onload = () => {
       if (typeof reader.result === 'string') {
@@ -805,6 +1054,16 @@ export const PhotoPrivacyRedactor: React.FC<PhotoPrivacyRedactorProps> = ({
       }
     };
     reader.readAsDataURL(file);
+  };
+
+  const handleMultipleFilesPicked = (fileList: File[]) => {
+    const imgs = fileList.filter((f) => f.type.startsWith('image/'));
+    if (imgs.length === 0) return;
+    if (imgs.length === 1 && batchQueue.items.length === 0) {
+      handleFilePicked(imgs[0]);
+      return;
+    }
+    void batchQueue.addFiles(imgs);
   };
 
   const handleCanvasPointerDown = (e: React.PointerEvent<HTMLCanvasElement>) => {
@@ -861,64 +1120,93 @@ export const PhotoPrivacyRedactor: React.FC<PhotoPrivacyRedactorProps> = ({
     }
   };
 
-  const triggerBlobDownload = (blob: Blob, filename: string) => {
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = filename;
-    document.body.appendChild(a);
-    a.click();
-    document.body.removeChild(a);
-    window.setTimeout(() => URL.revokeObjectURL(url), 1200);
-  };
-
   const handleSaveCleanPhoto = async (shareInstead = false) => {
     try {
       const exportCanvas = document.createElement('canvas');
+      let usedBackend: ComputeBackendId = 'canvas2d';
       if (sourceMode === 'photo') {
         if (!loadedImageRef.current) return;
-        renderMultiZoneRedactedImage(exportCanvas, getPixelBuffer(), {
-          image: loadedImageRef.current,
-          zones,
-          defaultMode: maskMode,
+        const img = loadedImageRef.current;
+        const activePhotoZones = filterActiveZones(zones, keptZoneIds);
+        exportCanvas.width = img.naturalWidth || img.width || 960;
+        exportCanvas.height = img.naturalHeight || img.height || 640;
+        usedBackend = await applyComputeRedactionToCanvas(
+          exportCanvas,
+          img,
+          activePhotoZones,
+          maskMode,
           blurStrength,
-          showZoneOutlines: false,
-          includeStamp,
-        });
+          visionPrefs.computeBackend
+        );
+        if (usedBackend === 'canvas2d') {
+          renderMultiZoneRedactedImage(exportCanvas, getPixelBuffer(), {
+            image: img,
+            zones: activePhotoZones,
+            defaultMode: maskMode,
+            blurStrength,
+            showZoneOutlines: false,
+            includeStamp,
+          });
+        }
       } else {
         exportCanvas.width = videoRef.current?.videoWidth || 960;
         exportCanvas.height = videoRef.current?.videoHeight || 540;
         const ctx = exportCanvas.getContext('2d');
         if (!ctx) return;
-        const primary = trackedZones[0] || { x: 50, y: 42 };
+        const activeCamZones = trackedZones.filter(
+          (z) => !keptTrackIds.includes(z.id) && !z.matchedWhitelistId
+        );
+        const primary = activeCamZones[0] || { x: 50, y: 42 };
         drawRedactedCompositeFrame(ctx, videoRef.current, getPixelBuffer(), {
           width: exportCanvas.width,
           height: exportCanvas.height,
           isMirrored: facingMode === 'user',
-          shouldRedact: true,
+          shouldRedact: activeCamZones.length > 0,
           privacyLevel: maskMode,
           emergencyActive: false,
           trackingMode: trackMode === 'body' ? 'body' : 'face',
           blurXPercent: primary.x,
           blurYPercent: primary.y,
-          trackedZones,
+          trackedZones: activeCamZones,
           anonymousId: citizenState.anonymousId,
         });
       }
 
-      const { blob, filename } = await exportRedactedPngSnapshot(exportCanvas);
+      const exported = await exportRedactedPngSnapshot(exportCanvas);
+      let finalBlob = exported.blob;
+      const filename = exported.filename;
+      let c2paNote = '';
+
+      if (visionPrefs.signC2pa) {
+        try {
+          const rawBytes = new Uint8Array(await exported.blob.arrayBuffer());
+          const { signedBytes, manifest } = await embedC2paManifestInPng(rawBytes, {
+            action: 'c2pa.redacted',
+            maskMode,
+            zoneCount: sourceMode === 'photo' ? zones.length : trackedZones.length || 1,
+            exifStripped: true,
+            rfc9402PolicyHex: activePolicyHex,
+          });
+          finalBlob = new Blob([signedBytes], { type: 'image/png' });
+          c2paNote = ` · C2PA ES256 (${manifest.signerShortId})`;
+          setC2paLastStatus(`Signed PNG · ${manifest.signerShortId} (Device Self-Signed ES256)`);
+        } catch {
+          setC2paLastStatus('C2PA signing skipped (crypto unavailable).');
+        }
+      }
 
       if (shareInstead && navigator.share) {
-        const file = new File([blob], filename, { type: 'image/png' });
+        const file = new File([finalBlob], filename, { type: 'image/png' });
         if (!navigator.canShare || navigator.canShare({ files: [file] })) {
           await navigator.share({ files: [file], title: 'Blurred EXIF-Free Photo' });
-          setExportStatus('Shared clean photo (0 bytes EXIF metadata).');
+          setExportStatus(`Shared clean photo (0 bytes EXIF${c2paNote}).`);
           return;
         }
       }
 
-      triggerBlobDownload(blob, filename);
-      setExportStatus(`Saved ${filename} (${zones.length || trackedZones.length || 1} redacted zone${(sourceMode === 'photo' ? zones.length : trackedZones.length) > 1 ? 's' : ''}, EXIF stripped).`);
+      downloadBlob(finalBlob, filename);
+      const count = sourceMode === 'photo' ? zones.length : trackedZones.length || 1;
+      setExportStatus(`Saved ${filename} (${count} zone${count > 1 ? 's' : ''}, ${usedBackend}, EXIF stripped${c2paNote}).`);
       addLog({
         deviceModel: sourceMode === 'photo' ? 'ZERO_EXIF_PHOTO_REDACTOR' : 'LIVE_CAMERA_REDACTOR',
         action: 'censored',
@@ -926,13 +1214,47 @@ export const PhotoPrivacyRedactor: React.FC<PhotoPrivacyRedactorProps> = ({
         distance: 0,
         rotatedId: filename.slice(0, 22),
       });
-    } catch (err: any) {
-      setExportStatus(err?.message || 'Unable to export clean photo.');
+    } catch (err: unknown) {
+      setExportStatus(err instanceof Error ? err.message : 'Unable to export clean photo.');
     }
   };
 
-  const handleToggleCameraClip = () => {
+  const handleToggleCameraClip = async () => {
     if (isRecordingClip) {
+      if (webCodecsSessionRef.current) {
+        const session = webCodecsSessionRef.current;
+        webCodecsSessionRef.current = null;
+        if (recordRafRef.current !== null) cancelAnimationFrame(recordRafRef.current);
+        if (recordTimerRef.current !== null) clearInterval(recordTimerRef.current);
+        setIsRecordingClip(false);
+        try {
+          const result = await session.finish();
+          let finalBlob = result.blob;
+          let c2paNote = '';
+          if (visionPrefs.signC2pa && session.container === 'mp4') {
+            try {
+              const { signedBytes, manifest } = await embedC2paManifestInMp4(result.bytes, {
+                action: 'c2pa.redacted',
+                maskMode,
+                zoneCount: trackedZones.length || 1,
+                exifStripped: true,
+                rfc9402PolicyHex: activePolicyHex,
+              });
+              finalBlob = new Blob([signedBytes], { type: 'video/mp4' });
+              c2paNote = ` · C2PA ES256 (${manifest.signerShortId})`;
+              setC2paLastStatus(`Signed MP4 · ${manifest.signerShortId} (Device Self-Signed ES256)`);
+            } catch {}
+          }
+          downloadBlob(finalBlob, result.filename);
+          setExportStatus(
+            `Saved WebCodecs ${session.container.toUpperCase()} (${result.frameCount} frames${c2paNote}).`
+          );
+        } catch (err) {
+          setExportStatus(err instanceof Error ? err.message : 'WebCodecs export failed.');
+        }
+        return;
+      }
+
       if (mediaRecorderRef.current && mediaRecorderRef.current.state !== 'inactive') {
         mediaRecorderRef.current.stop();
       }
@@ -945,7 +1267,7 @@ export const PhotoPrivacyRedactor: React.FC<PhotoPrivacyRedactorProps> = ({
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
 
-    const drawLoop = () => {
+    const renderFrame = () => {
       const p = camExportParamsRef.current;
       const primary = p.zones[0] || { x: 50, y: 42 };
       drawRedactedCompositeFrame(ctx, videoRef.current, getPixelBuffer(), {
@@ -961,11 +1283,45 @@ export const PhotoPrivacyRedactor: React.FC<PhotoPrivacyRedactorProps> = ({
         trackedZones: p.zones,
         anonymousId: citizenState.anonymousId,
       });
+    };
+
+    // Attempt hardware-accelerated WebCodecs first, fall back cleanly to MediaRecorder
+    if (webCodecsReport?.supported) {
+      try {
+        const session = await startWebCodecsRecorder({
+          width: canvas.width,
+          height: canvas.height,
+          fps: 24,
+        });
+        webCodecsSessionRef.current = session;
+        const loop = () => {
+          if (!webCodecsSessionRef.current) return;
+          renderFrame();
+          session.captureFrame(canvas);
+          recordRafRef.current = requestAnimationFrame(loop);
+        };
+        loop();
+        setRecordSeconds(0);
+        setIsRecordingClip(true);
+        setExportStatus(`Recording via WebCodecs (${session.container.toUpperCase()} · ${session.codec})...`);
+        recordTimerRef.current = setInterval(() => setRecordSeconds((s) => s + 1), 1000);
+        return;
+      } catch {
+        webCodecsSessionRef.current = null;
+      }
+    }
+
+    const drawLoop = () => {
+      renderFrame();
       recordRafRef.current = requestAnimationFrame(drawLoop);
     };
     drawLoop();
 
     const stream = canvas.captureStream(24);
+    // Attach real on-device anonymized microphone audio track if enabled
+    if (voiceSettings.enabled && audioSessionRef.current?.audioTrack) {
+      stream.addTrack(audioSessionRef.current.audioTrack);
+    }
     const mimeType = pickSupportedVideoMimeType();
     const recorder = mimeType ? new MediaRecorder(stream, { mimeType }) : new MediaRecorder(stream);
     const chunks: BlobPart[] = [];
@@ -982,15 +1338,15 @@ export const PhotoPrivacyRedactor: React.FC<PhotoPrivacyRedactorProps> = ({
       const outType = mimeType || 'video/webm';
       const ext = outType.includes('mp4') ? 'mp4' : 'webm';
       const filename = `blurbubble-clip-${Date.now()}.${ext}`;
-      triggerBlobDownload(new Blob(chunks, { type: outType }), filename);
-      setExportStatus(`Saved clean clip (${filename}).`);
+      downloadBlob(new Blob(chunks, { type: outType }), filename);
+      setExportStatus(`Saved clean clip (${filename} via MediaRecorder).`);
     };
 
     recorder.start(250);
     mediaRecorderRef.current = recorder;
     setRecordSeconds(0);
     setIsRecordingClip(true);
-    setExportStatus('Recording redacted clip...');
+    setExportStatus('Recording redacted clip (MediaRecorder fallback)...');
     recordTimerRef.current = setInterval(() => setRecordSeconds((s) => s + 1), 1000);
   };
 
@@ -1071,9 +1427,10 @@ export const PhotoPrivacyRedactor: React.FC<PhotoPrivacyRedactorProps> = ({
             id="photo-redactor-file-input"
             type="file"
             accept="image/*"
+            multiple
             className="hidden"
             onChange={(e) => {
-              handleFilePicked(e.target.files?.[0]);
+              handleMultipleFilesPicked(Array.from(e.target.files ?? []));
               e.target.value = '';
             }}
           />
@@ -1089,7 +1446,7 @@ export const PhotoPrivacyRedactor: React.FC<PhotoPrivacyRedactorProps> = ({
                 onDrop={(e) => {
                   e.preventDefault();
                   setIsDraggingFile(false);
-                  handleFilePicked(e.dataTransfer.files?.[0]);
+                  handleMultipleFilesPicked(Array.from(e.dataTransfer.files ?? []));
                 }}
                 className={`min-h-[340px] sm:min-h-[420px] flex flex-col items-center justify-center p-6 sm:p-10 text-center transition border-2 border-dashed m-3 rounded-2xl ${
                   isDraggingFile
@@ -1187,6 +1544,37 @@ export const PhotoPrivacyRedactor: React.FC<PhotoPrivacyRedactorProps> = ({
                 {detectNote && (
                   <p className="text-[11px] font-mono text-slate-400 px-1">{detectNote}</p>
                 )}
+
+                <BatchPhotoQueueStrip
+                  items={batchQueue.items}
+                  activeItemId={batchQueue.activeItemId}
+                  isExportingZip={batchQueue.isExportingZip}
+                  zipProgress={batchQueue.zipProgress}
+                  onSelectItem={(id) => {
+                    const target = batchQueue.items.find((it) => it.id === id);
+                    if (!target) return;
+                    batchQueue.setActiveItemId(id);
+                    const img = new Image();
+                    img.onload = () => {
+                      loadedImageRef.current = img;
+                      setPhotoDims({ w: img.naturalWidth, h: img.naturalHeight });
+                      setPhotoUrl(target.sourceBlobUrl);
+                      setPhotoFilename(target.fileName);
+                      setZones(target.zones);
+                      setKeptZoneIds(target.keptZoneIds);
+                      setSelectedZoneId(target.zones[0]?.id ?? null);
+                    };
+                    img.src = target.sourceBlobUrl;
+                  }}
+                  onAddFiles={(files) => void batchQueue.addFiles(files)}
+                  onRemoveItem={(id) => batchQueue.removeItem(id)}
+                  onClearAll={() => batchQueue.clearAll()}
+                  onExportZip={() => void batchQueue.exportZip()}
+                  onApplyRuleToAll={(rule) => {
+                    setKeptZoneIds([]);
+                    batchQueue.applyRuleToAll(rule);
+                  }}
+                />
               </div>
             )
           ) : (
@@ -1214,7 +1602,29 @@ export const PhotoPrivacyRedactor: React.FC<PhotoPrivacyRedactorProps> = ({
                   className={`w-full h-full object-cover ${facingMode === 'user' ? 'scale-x-[-1]' : ''}`}
                 />
                 {cameraActive ? (
-                  trackedZones.map((zone) => (
+                  trackedZones.map((zone) => {
+                    const isWhitelisted =
+                      keptTrackIds.includes(zone.id) || Boolean(zone.matchedWhitelistId);
+                    if (isWhitelisted) {
+                      return (
+                        <div
+                          key={zone.id}
+                          style={{
+                            left: `${zone.x}%`,
+                            top: `${zone.y}%`,
+                            width: `${zone.wPct}%`,
+                            height: `${zone.hPct}%`,
+                            transform: 'translate(-50%, -50%)',
+                          }}
+                          className="absolute border border-dashed border-cyan-400/70 rounded-full flex items-end justify-center pb-1 pointer-events-none"
+                        >
+                          <span className="px-1.5 py-0.5 rounded bg-slate-950/85 text-[10px] font-mono text-cyan-300">
+                            {zone.label ?? 'Subject'} · Visible
+                          </span>
+                        </div>
+                      );
+                    }
+                    return (
                     <div
                       key={zone.id}
                       onPointerDown={(e) => {
@@ -1255,7 +1665,8 @@ export const PhotoPrivacyRedactor: React.FC<PhotoPrivacyRedactorProps> = ({
                         />
                       )}
                     </div>
-                  ))
+                    );
+                  })
                 ) : (
                   <div className="absolute inset-0 flex flex-col items-center justify-center p-6 text-center gap-3 bg-slate-950/90">
                     <Camera className="w-8 h-8 text-slate-500" />
@@ -1300,6 +1711,44 @@ export const PhotoPrivacyRedactor: React.FC<PhotoPrivacyRedactorProps> = ({
                   </div>
                 )}
               </div>
+
+              <SubjectWhitelistBar
+                trackedZones={trackedZones}
+                keptTrackIds={keptTrackIds}
+                whitelist={whitelist}
+                onToggleKeepTrack={(trackId) => {
+                  setKeptTrackIds((prev) =>
+                    prev.includes(trackId)
+                      ? prev.filter((id) => id !== trackId)
+                      : [...prev, trackId]
+                  );
+                }}
+                onEnrollTrack={(zone, label) => {
+                  const video = videoRef.current;
+                  const desc =
+                    zone.descriptor ??
+                    (video && video.videoWidth > 0
+                      ? buildCompactPatchDescriptor(video, zone, video.videoWidth, video.videoHeight)
+                      : [zone.wPct / 100, zone.hPct / 100, 0.5, 0.5]);
+                  const entry: WhitelistedFaceEntry = {
+                    id: `wl-${Date.now()}`,
+                    label,
+                    createdAt: new Date().toISOString(),
+                    descriptorVector: desc,
+                    consentNote: 'Opt-in consent granted on this device',
+                  };
+                  const next = [entry, ...whitelist].slice(0, 24);
+                  setWhitelist(next);
+                  saveFaceWhitelist(next);
+                  setKeptTrackIds((prev) => (prev.includes(zone.id) ? prev : [...prev, zone.id]));
+                  setExportStatus(`Saved "${label}" to local opt-in whitelist.`);
+                }}
+                onDeleteWhitelistEntry={(id) => {
+                  const next = whitelist.filter((w) => w.id !== id);
+                  setWhitelist(next);
+                  saveFaceWhitelist(next);
+                }}
+              />
             </div>
           )}
         </div>
@@ -1381,6 +1830,13 @@ export const PhotoPrivacyRedactor: React.FC<PhotoPrivacyRedactorProps> = ({
                   ? 'Drag the blur zone anywhere on the video. Tap Face Track or Full Body to resume following.'
                   : 'Automatically follows movement on-device. Drag the blur zone anytime to lock a spot.'}
               </p>
+
+              <AudioAnonymizerControls
+                settings={voiceSettings}
+                micLevel={micLevel}
+                micNotice={micNotice}
+                onChange={(patch) => void handleVoiceSettingsChange(patch)}
+              />
             </div>
           )}
 
@@ -1431,19 +1887,40 @@ export const PhotoPrivacyRedactor: React.FC<PhotoPrivacyRedactorProps> = ({
 
                 {selectedZone && (
                   <div className="p-3 rounded-xl bg-slate-950 border border-slate-800 space-y-2">
-                    <div className="flex items-center justify-between text-xs">
-                      <span className="font-bold text-slate-200">{selectedZone.label || 'Selected Zone'}</span>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setZones((prev) => prev.filter((z) => z.id !== selectedZone.id));
-                          setSelectedZoneId(null);
-                        }}
-                        className="text-rose-400 hover:text-rose-300 text-xs flex items-center gap-1 cursor-pointer"
-                      >
-                        <Trash2 className="w-3.5 h-3.5" />
-                        <span>Remove</span>
-                      </button>
+                    <div className="flex items-center justify-between gap-2 text-xs">
+                      <span className="font-bold text-slate-200 truncate">{selectedZone.label || 'Selected Zone'}</span>
+                      <div className="flex items-center gap-2 shrink-0">
+                        <button
+                          id="btn-zone-keep-toggle"
+                          type="button"
+                          onClick={() => {
+                            setKeptZoneIds((prev) =>
+                              prev.includes(selectedZone.id)
+                                ? prev.filter((id) => id !== selectedZone.id)
+                                : [...prev, selectedZone.id]
+                            );
+                          }}
+                          className={`px-2 py-1 rounded border text-[11px] font-medium cursor-pointer ${
+                            keptZoneIds.includes(selectedZone.id)
+                              ? 'border-cyan-400/60 bg-cyan-500/15 text-cyan-200'
+                              : 'border-slate-700 bg-slate-900 text-slate-300 hover:border-slate-500'
+                          }`}
+                        >
+                          {keptZoneIds.includes(selectedZone.id) ? 'Keep Visible' : 'Redact'}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setZones((prev) => prev.filter((z) => z.id !== selectedZone.id));
+                            setKeptZoneIds((prev) => prev.filter((id) => id !== selectedZone.id));
+                            setSelectedZoneId(null);
+                          }}
+                          className="text-rose-400 hover:text-rose-300 text-xs flex items-center gap-1 cursor-pointer"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                          <span>Remove</span>
+                        </button>
+                      </div>
                     </div>
                     <div className="flex items-center justify-between text-[11px] font-mono text-slate-400">
                       <span>Zone Size</span>
@@ -1556,6 +2033,20 @@ export const PhotoPrivacyRedactor: React.FC<PhotoPrivacyRedactorProps> = ({
             onDownloadModelPack={() => void handleDownloadModelPack()}
             onCancelDownload={() => downloadAbortRef.current?.abort()}
             onPurgeModelPack={() => void handlePurgeModelPack()}
+            computeBackend={visionPrefs.computeBackend}
+            activeComputeLabel={
+              resolveComputeBackend(visionPrefs.computeBackend) === 'webgpu'
+                ? 'WebGPU WGSL'
+                : resolveComputeBackend(visionPrefs.computeBackend) === 'worker_offscreen'
+                  ? 'Offscreen Worker'
+                  : 'Canvas2D'
+            }
+            hasWebGpu={computeCaps.hasWebGpu}
+            onComputeBackendChange={(backend) => updateVisionPrefs({ computeBackend: backend })}
+            webCodecsReport={webCodecsReport}
+            signC2pa={visionPrefs.signC2pa}
+            onSignC2paChange={(sign) => updateVisionPrefs({ signC2pa: sign })}
+            c2paLastStatus={c2paLastStatus}
             telemetry={telemetry}
             targetFps={visionPrefs.targetFps}
             onTargetFpsChange={(fps) => {

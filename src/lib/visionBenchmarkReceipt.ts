@@ -7,6 +7,7 @@
  */
 
 import { signStructuredAuditDocument } from './identityKeyStore';
+import { APP_VERSION } from './appVersion';
 import type { PrivacyLevel } from '../types';
 import type { IspTelemetrySnapshot } from './visionTelemetryProfiler';
 
@@ -31,7 +32,7 @@ export interface VisionBenchmarkReceiptInput {
 
 export interface VisionBenchmarkReceiptBody {
   documentType: 'BLURBUBBLE_OEM_VISION_BENCHMARK_V1';
-  appVersion: '2.5.0';
+  appVersion: typeof APP_VERSION;
   sourceMode: VisionBenchmarkReceiptInput['sourceMode'];
   activeTier: VisionBenchmarkReceiptInput['activeTier'];
   activeTierLabel: string;
@@ -64,7 +65,7 @@ export function buildVisionBenchmarkReceiptBody(
   const nav = typeof navigator !== 'undefined' ? navigator : null;
   return {
     documentType: 'BLURBUBBLE_OEM_VISION_BENCHMARK_V1',
-    appVersion: '2.5.0',
+    appVersion: APP_VERSION,
     sourceMode: input.sourceMode,
     activeTier: input.activeTier,
     activeTierLabel: input.activeTierLabel,

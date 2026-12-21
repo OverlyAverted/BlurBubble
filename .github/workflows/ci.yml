@@ -21,8 +21,28 @@ jobs:
           node-version: "22"
           cache: npm
 
-      - name: Install dependencies
+      - name: Install dependencies (canonical lockfile)
         run: npm ci
+
+      - name: Verify release version & PWA manifest alignment
+        run: |
+          node -e '
+            const fs = require("node:fs");
+            const pkg = JSON.parse(fs.readFileSync("package.json", "utf8"));
+            const appVersionSrc = fs.readFileSync("src/lib/appVersion.ts", "utf8");
+            const manifest = JSON.parse(fs.readFileSync("public/manifest.webmanifest", "utf8"));
+            const indexHtml = fs.readFileSync("index.html", "utf8");
+            if (!appVersionSrc.includes(`APP_VERSION = \x27${pkg.version}\x27`)) {
+              throw new Error(`Version drift: package.json=${pkg.version} missing in src/lib/appVersion.ts`);
+            }
+            if (!indexHtml.includes(`"softwareVersion": "${pkg.version}"`)) {
+              throw new Error(`Version drift: package.json=${pkg.version} missing in index.html JSON-LD`);
+            }
+            if (!manifest.share_target || manifest.share_target.action !== "/share-target") {
+              throw new Error("PWA manifest missing expected /share-target declaration");
+            }
+            console.log(`Release metadata verified for v${pkg.version}`);
+          '
 
       - name: TypeScript strict check
         run: npm run lint

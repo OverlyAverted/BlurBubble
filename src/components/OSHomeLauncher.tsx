@@ -19,7 +19,7 @@ import { CitizenState } from '../types';
 interface OSHomeLauncherProps {
   citizenState: CitizenState;
   setCitizenState: React.Dispatch<React.SetStateAction<CitizenState>>;
-  onLaunchApp: (view: 'citizen' | 'glasses' | 'tech' | 'audit', tab?: string) => void;
+  onLaunchApp: (view: 'citizen' | 'glasses' | 'tech', tab?: string) => void;
   logs: any[];
 }
 

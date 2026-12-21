@@ -22,6 +22,7 @@ import {
   RefreshCw,
 } from 'lucide-react';
 import { CitizenState } from '../../types';
+import { APP_VERSION_SHORT } from '../../lib/appVersion';
 import { useModalBehavior } from '../../hooks/useModalBehavior';
 
 export interface SupportTicket {
@@ -69,7 +70,7 @@ export interface HelpCenterModalProps {
   diagnosticsProgress: number;
   runSystemDiagnostics: () => void;
   onSystemFactoryReset: () => void;
-  onLaunchApp: (view: 'citizen' | 'glasses' | 'tech' | 'audit', tab?: string) => void;
+  onLaunchApp: (view: 'citizen' | 'glasses' | 'tech', tab?: string) => void;
   addLog: (newLog: any) => void;
   triggerAlert: (title: string, body: string, type: 'blocking' | 'child_blocking' | 'video_found' | 'video_deleted' | 'battery_warning') => void;
 }
@@ -135,7 +136,7 @@ export const HelpCenterModal: React.FC<HelpCenterModalProps> = ({
                     Interactive User Guide
                   </span>
                   <span className="text-[10px] uppercase font-bold tracking-widest text-emerald-400 bg-emerald-500/10 border border-emerald-500/20 px-2.5 py-0.5 rounded-full font-mono">
-                    v2.4 Active
+                    {APP_VERSION_SHORT} Active
                   </span>
                 </div>
                 <h3 className="text-base font-bold flex items-center gap-2">
@@ -482,8 +483,8 @@ export const HelpCenterModal: React.FC<HelpCenterModalProps> = ({
                             id: 'complianceChecked' as const,
                             label: '🔍 Check Official Audit Proof',
                             desc: 'Inspect compliance receipts and protocol verification state.',
-                            actionLabel: 'Open Audit Page ➔',
-                            target: () => { onLaunchApp('audit', 'main'); setShowHelpCenter(false); }
+                            actionLabel: 'Open Activity Log ➔',
+                            target: () => { onLaunchApp('citizen', 'logs'); setShowHelpCenter(false); }
                           },
                           {
                             id: 'ticketSubmitted' as const,

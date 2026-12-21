@@ -10,7 +10,7 @@ interface LazySearchOverlayProps {
   showSimulatorLab?: boolean;
   alertsMuted: boolean;
   vocalAlertsEnabled: boolean;
-  setActiveView: (v: 'citizen' | 'glasses' | 'tech' | 'audit') => void;
+  setActiveView: (v: 'citizen' | 'glasses' | 'tech') => void;
   setCitizenTab: (tab: any) => void;
   setGlassesTab: (tab: any) => void;
   setTechTab: (tab: any) => void;

@@ -8,6 +8,7 @@ PLATFORMIO_INI_CONFIG,
 } from '../data/esp32BeaconFirmware';
 import { DecodedRfc9402Frame,extractRfc9402HexFromSerialLine } from '../lib/rfc9402WireProtocol';
 import type { CitizenState } from '../types';
+import { downloadText } from '../lib/downloadBlob';
 
 interface WebSerialProvisionerProps {
   state: CitizenState;
@@ -217,28 +218,12 @@ export default function WebSerialProvisioner({ state, onAddLog }: WebSerialProvi
   };
 
   const handleDownloadSketch = () => {
-    const blob = new Blob([ESP32_BEACON_ARDUINO_INO], { type: 'text/plain;charset=utf-8' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = 'BlurBubble_ESP32_RFC9402.ino';
-    document.body.appendChild(a);
-    a.click();
-    document.body.removeChild(a);
-    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    downloadText(ESP32_BEACON_ARDUINO_INO, 'BlurBubble_ESP32_RFC9402.ino');
     appendSerialLog('Downloaded BlurBubble_ESP32_RFC9402.ino sketch.');
   };
 
   const handleDownloadPlatformIo = () => {
-    const blob = new Blob([PLATFORMIO_INI_CONFIG], { type: 'text/plain;charset=utf-8' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = 'platformio.ini';
-    document.body.appendChild(a);
-    a.click();
-    document.body.removeChild(a);
-    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    downloadText(PLATFORMIO_INI_CONFIG, 'platformio.ini');
     appendSerialLog('Downloaded PlatformIO multi-target build config (platformio.ini).');
   };
 

@@ -107,7 +107,7 @@ test('signVisionBenchmarkReceipt produces ECDSA P-256 envelope verifiable offlin
   });
 
   assert.equal(signed.documentType, 'BLURBUBBLE_OEM_VISION_BENCHMARK_V1');
-  assert.equal(signed.appVersion, '2.5.0');
+  assert.equal(signed.appVersion, '2.6.0');
 
   const validCheck = await verifySignedPassportEnvelope({
     signedPayload: signed.signedPayload,
