@@ -1,0 +1,392 @@
+import { useEffect, useState } from 'react';
+import {
+  AlertCircle,
+  Check,
+  Copy,
+  Download,
+  ExternalLink,
+  FileSearch,
+  Globe,
+  Image as ImageIcon,
+  ShieldAlert,
+  Trash2,
+} from 'lucide-react';
+import {
+  buildTakedownNotice,
+  classifyDHashMatch,
+  computeImageFileDHash,
+  hammingDistanceHex64,
+  type TakedownCase,
+  type TakedownCaseStatus,
+  type TakedownJurisdiction,
+  type UrlInspectionResult,
+} from '../../lib/uploadDiscovery';
+import { downloadText } from '../../lib/downloadBlob';
+import { readLocalJson, writeLocalJson } from '../../lib/persistenceAdapter';
+
+const TAKEDOWN_STORAGE_KEY = 'bb_discovery_cases_v1';
+
+export function UploadDiscoveryPanel() {
+  const [statusNote, setStatusNote] = useState<string | null>(null);
+  const [urlInput, setUrlInput] = useState('');
+  const [inspecting, setInspecting] = useState(false);
+  const [inspectError, setInspectError] = useState<string | null>(null);
+  const [inspectResult, setInspectResult] = useState<UrlInspectionResult | null>(null);
+
+  const [refHash, setRefHash] = useState<string | null>(null);
+  const [candHash, setCandHash] = useState<string | null>(null);
+  const [matchError, setMatchError] = useState<string | null>(null);
+
+  const [cases, setCases] = useState<TakedownCase[]>(() =>
+    readLocalJson<TakedownCase[]>(TAKEDOWN_STORAGE_KEY, [])
+  );
+  const [requesterName, setRequesterName] = useState('');
+  const [jurisdiction, setJurisdiction] = useState<TakedownJurisdiction>('gdpr_eu');
+  const [reason, setReason] = useState('');
+  const [copiedId, setCopiedId] = useState<string | null>(null);
+
+  useEffect(() => {
+    writeLocalJson(TAKEDOWN_STORAGE_KEY, cases);
+  }, [cases]);
+
+  useEffect(() => {
+    let active = true;
+    void fetch('/api/discovery/status')
+      .then((r) => (r.ok ? r.json() : null))
+      .then((data) => {
+        if (active && data?.note) {
+          setStatusNote(String(data.note));
+        }
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const handleInspectUrl = async () => {
+    const trimmed = urlInput.trim();
+    if (!trimmed) return;
+    setInspecting(true);
+    setInspectError(null);
+    setInspectResult(null);
+    try {
+      const res = await fetch('/api/discovery/inspect-url', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ url: trimmed }),
+      });
+      const data = await res.json();
+      if (!res.ok || !data?.ok) {
+        setInspectError(data?.error || 'Could not inspect URL.');
+      } else {
+        setInspectResult(data as UrlInspectionResult);
+      }
+    } catch {
+      setInspectError('Unable to reach URL inspection service.');
+    } finally {
+      setInspecting(false);
+    }
+  };
+
+  const handleHashFile = async (file: File | undefined, slot: 'ref' | 'cand') => {
+    if (!file) return;
+    setMatchError(null);
+    try {
+      const hash = await computeImageFileDHash(file);
+      if (slot === 'ref') setRefHash(hash);
+      else setCandHash(hash);
+    } catch (err) {
+      setMatchError(err instanceof Error ? err.message : 'Unable to hash image locally.');
+    }
+  };
+
+  const matchOutcome =
+    refHash && candHash
+      ? {
+          distance: hammingDistanceHex64(refHash, candHash),
+          ...classifyDHashMatch(hammingDistanceHex64(refHash, candHash)),
+        }
+      : null;
+
+  const handleCreateTakedownCase = () => {
+    const targetUrl = inspectResult?.url || urlInput.trim();
+    if (!targetUrl) return;
+    const platformLabel = inspectResult?.platformLabel || 'Public Host';
+    const noticeText = buildTakedownNotice({
+      targetUrl,
+      platformLabel,
+      jurisdiction,
+      requesterName,
+      reason,
+    });
+    const next: TakedownCase = {
+      id: `td-${Date.now().toString(36)}`,
+      targetUrl,
+      platformLabel,
+      jurisdiction,
+      status: 'draft',
+      reason: reason.trim() || 'Recorded without consent.',
+      noticeText,
+      createdAt: new Date().toISOString(),
+    };
+    setCases((prev) => [next, ...prev].slice(0, 50));
+    setReason('');
+  };
+
+  const handleCopyNotice = async (item: TakedownCase) => {
+    try {
+      await navigator.clipboard.writeText(item.noticeText);
+      setCopiedId(item.id);
+      setTimeout(() => setCopiedId((prev) => (prev === item.id ? null : prev)), 1800);
+    } catch {
+      // Clipboard may be unavailable
+    }
+  };
+
+  const cycleCaseStatus = (id: string, nextStatus: TakedownCaseStatus) => {
+    setCases((prev) => prev.map((c) => (c.id === id ? { ...c, status: nextStatus } : c)));
+  };
+
+  return (
+    <div className="space-y-6 animate-fadeIn">
+      {/* Honest Public Discovery Scope */}
+      <div className="bg-slate-950/75 border border-slate-800 rounded-2xl p-5 space-y-3">
+        <div className="flex items-start gap-3">
+          <Globe className="w-5 h-5 text-emerald-400 shrink-0 mt-0.5" />
+          <div className="space-y-1">
+            <h3 className="text-sm font-bold text-white">
+              Public Upload Discovery &amp; Takedown Manager
+            </h3>
+            <p className="text-xs text-slate-400 leading-relaxed">
+              {statusNote ||
+                'Inspect public URLs safely, compare frames locally with perceptual hashing (no facial uploads), and draft ready-to-send takedown notices. Closed social platforms forbid automated scraping, so we surface their official privacy reporting links instead.'}
+            </p>
+          </div>
+        </div>
+
+        {/* Public URL Inspector */}
+        <div className="flex flex-col sm:flex-row gap-2 pt-1">
+          <input
+            id="discovery-url-input"
+            type="url"
+            value={urlInput}
+            onChange={(e) => setUrlInput(e.target.value)}
+            placeholder="https://example.com/public-clip or social post URL"
+            className="flex-1 px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-xs text-white placeholder:text-slate-600 focus:outline-none focus:border-emerald-500"
+          />
+          <button
+            type="button"
+            id="btn-inspect-discovery-url"
+            disabled={inspecting || !urlInput.trim()}
+            onClick={handleInspectUrl}
+            className="px-4 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 disabled:opacity-40 text-slate-950 text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer shrink-0"
+          >
+            <FileSearch className="w-3.5 h-3.5" />
+            <span>{inspecting ? 'Checking...' : 'Inspect URL'}</span>
+          </button>
+        </div>
+
+        {inspectError && (
+          <div className="rounded-xl bg-rose-500/10 border border-rose-500/35 px-3 py-2 text-xs text-rose-300 flex items-center gap-2">
+            <AlertCircle className="w-4 h-4 shrink-0" />
+            <span>{inspectError}</span>
+          </div>
+        )}
+
+        {inspectResult && (
+          <div className="rounded-xl bg-slate-900/70 border border-slate-700 p-4 space-y-2 text-xs">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span className="font-bold text-white">{inspectResult.platformLabel}</span>
+              <span className="font-mono text-[10px] text-slate-400">
+                {inspectResult.sourceType === 'walled_garden_manual'
+                  ? 'Official Form Required'
+                  : `HTTP ${inspectResult.httpStatus ?? '—'}`}
+              </span>
+            </div>
+            {inspectResult.title && (
+              <div className="text-slate-200 font-medium">{inspectResult.title}</div>
+            )}
+            <p className="text-slate-400">{inspectResult.message}</p>
+            {inspectResult.officialReportUrl && (
+              <a
+                href={inspectResult.officialReportUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1.5 text-emerald-400 hover:text-emerald-300 font-bold"
+              >
+                <span>Open Official Privacy Form</span>
+                <ExternalLink className="w-3.5 h-3.5" />
+              </a>
+            )}
+          </div>
+        )}
+      </div>
+
+      {/* On-Device Perceptual Frame Matcher */}
+      <div className="bg-slate-950/75 border border-slate-800 rounded-2xl p-5 space-y-4">
+        <div>
+          <h4 className="text-sm font-bold text-white flex items-center gap-2">
+            <ImageIcon className="w-4 h-4 text-cyan-400" />
+            <span>On-Device Visual Frame Matcher (64-bit dHash)</span>
+          </h4>
+          <p className="text-xs text-slate-400 mt-0.5">
+            Compare a reference screenshot against a suspected clip thumbnail strictly inside your browser—zero images leave your device.
+          </p>
+        </div>
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <label className="rounded-xl border border-dashed border-slate-700 hover:border-emerald-500/50 bg-slate-900/50 p-3 text-xs cursor-pointer space-y-1">
+            <span className="font-bold text-white block">1. Reference Frame</span>
+            <input
+              type="file"
+              accept="image/*"
+              className="sr-only"
+              onChange={(e) => handleHashFile(e.target.files?.[0], 'ref')}
+            />
+            <span className="text-[11px] font-mono text-emerald-400 block">
+              {refHash ? `dHash: ${refHash}` : 'Choose local image...'}
+            </span>
+          </label>
+          <label className="rounded-xl border border-dashed border-slate-700 hover:border-cyan-500/50 bg-slate-900/50 p-3 text-xs cursor-pointer space-y-1">
+            <span className="font-bold text-white block">2. Candidate Upload Frame</span>
+            <input
+              type="file"
+              accept="image/*"
+              className="sr-only"
+              onChange={(e) => handleHashFile(e.target.files?.[0], 'cand')}
+            />
+            <span className="text-[11px] font-mono text-cyan-300 block">
+              {candHash ? `dHash: ${candHash}` : 'Choose local image...'}
+            </span>
+          </label>
+        </div>
+
+        {matchError && <div className="text-xs text-rose-300">{matchError}</div>}
+
+        {matchOutcome && (
+          <div className="rounded-xl bg-slate-900/70 border border-slate-700 p-3 text-xs flex flex-wrap items-center justify-between gap-2">
+            <span className="font-bold text-white">{matchOutcome.label}</span>
+            <span className="font-mono text-emerald-400">
+              {matchOutcome.similarityPercent}% similarity (Hamming distance {matchOutcome.distance}/64)
+            </span>
+          </div>
+        )}
+      </div>
+
+      {/* Takedown Packet Generator & Case Tracker */}
+      <div className="bg-slate-950/75 border border-slate-800 rounded-2xl p-5 space-y-4">
+        <h4 className="text-sm font-bold text-white flex items-center gap-2">
+          <ShieldAlert className="w-4 h-4 text-amber-400" />
+          <span>Takedown Notice Drafts &amp; Tracking</span>
+        </h4>
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <input
+            type="text"
+            value={requesterName}
+            onChange={(e) => setRequesterName(e.target.value)}
+            placeholder="Your name (optional — stays local in notice draft)"
+            className="px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-xs text-white placeholder:text-slate-600"
+          />
+          <select
+            aria-label="Legal Jurisdiction"
+            value={jurisdiction}
+            onChange={(e) => setJurisdiction(e.target.value as TakedownJurisdiction)}
+            className="px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-xs text-white"
+          >
+            <option value="gdpr_eu">EU GDPR (Art. 17 / 21)</option>
+            <option value="uk_osa">UK GDPR / Privacy Standards</option>
+            <option value="bipa_us">US BIPA / State Likeness</option>
+            <option value="platform_privacy">Platform Privacy Policy</option>
+          </select>
+        </div>
+
+        <div className="flex flex-col sm:flex-row gap-2">
+          <input
+            type="text"
+            value={reason}
+            onChange={(e) => setReason(e.target.value)}
+            placeholder="Brief note (e.g. filmed on street while wearing active opt-out tag)"
+            className="flex-1 px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-xs text-white placeholder:text-slate-600"
+          />
+          <button
+            type="button"
+            id="btn-create-takedown-case"
+            disabled={!urlInput.trim() && !inspectResult?.url}
+            onClick={handleCreateTakedownCase}
+            className="px-4 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 disabled:opacity-40 text-slate-950 text-xs font-bold cursor-pointer shrink-0"
+          >
+            Draft Takedown Notice
+          </button>
+        </div>
+
+        {cases.length > 0 && (
+          <div className="space-y-2">
+            {cases.map((item) => (
+              <div
+                key={item.id}
+                className="rounded-xl bg-slate-900/60 border border-slate-800 p-3.5 space-y-2"
+              >
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="min-w-0">
+                    <div className="text-xs font-bold text-white truncate">{item.platformLabel}</div>
+                    <div className="text-[11px] font-mono text-slate-400 truncate max-w-md">
+                      {item.targetUrl}
+                    </div>
+                  </div>
+                  <div className="flex items-center gap-1.5 shrink-0">
+                    <select
+                      aria-label="Case status"
+                      value={item.status}
+                      onChange={(e) => cycleCaseStatus(item.id, e.target.value as TakedownCaseStatus)}
+                      className="px-2 py-1 rounded-lg bg-slate-950 border border-slate-700 text-[10px] font-mono text-emerald-300"
+                    >
+                      <option value="draft">Draft</option>
+                      <option value="sent">Sent</option>
+                      <option value="resolved">Resolved</option>
+                    </select>
+                    <button
+                      type="button"
+                      onClick={() => handleCopyNotice(item)}
+                      className="p-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 cursor-pointer"
+                      aria-label="Copy takedown notice"
+                    >
+                      {copiedId === item.id ? (
+                        <Check className="w-3.5 h-3.5 text-emerald-400" />
+                      ) : (
+                        <Copy className="w-3.5 h-3.5" />
+                      )}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        downloadText(
+                          item.noticeText,
+                          `takedown-${item.id}.txt`,
+                          'text/plain;charset=utf-8'
+                        )
+                      }
+                      className="p-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 cursor-pointer"
+                      aria-label="Download takedown notice"
+                    >
+                      <Download className="w-3.5 h-3.5" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setCases((prev) => prev.filter((c) => c.id !== item.id))}
+                      className="p-1.5 rounded-lg text-slate-500 hover:text-rose-400 hover:bg-slate-800 cursor-pointer"
+                      aria-label="Delete takedown case"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}

@@ -31,4 +31,4 @@ npx cap sync
 <uses-permission android:name="android.permission.RECORD_AUDIO" />
 ```
 
-Copy `BlurBubbleBleCapacitorPlugin.swift` into `ios/App/App/` and `BlurBubbleBleCapacitorPlugin.kt` into `android/app/src/main/java/com/blurbubble/shield/` to satisfy the `BlurBubbleBleBridge` contract in `src/lib/nativeBleBridge.ts`.
+Copy `BlurBubbleBleCapacitorPlugin.swift` into `ios/App/App/` and `BlurBubbleBleCapacitorPlugin.kt` into `android/app/src/main/java/com/blurbubble/shield/plugins/` to satisfy the `BlurBubbleBleBridge` contract in `src/lib/nativeBleBridge.ts`. Ready-to-merge XML snippets are included in `Info.plist.fragment.xml` and `AndroidManifest.permissions.xml`.

@@ -1,7 +1,7 @@
-Internet Engineering Task Force                             M. Stuart, Ed.
-Internet-Draft                                          BlurBubble Org.
-Intended status: Standards Track                           July 5, 2026
-Expires: January 6, 2027
+Independent Open Draft (Non-IETF)                         Paul Stuart, Ed.
+Legacy Format Archive                                       BlurBubble Org.
+Canonical Spec: production_assets/sdk/OPEN_SPEC_BB_BLE_V1.md  July 5, 2026
+Status: Superseded by BB-BLE-v1 (RAND-Zero / Apache-2.0)
 
 
            The BLE Opt-Out Protocol for Wearable Smart Cameras

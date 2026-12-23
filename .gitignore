@@ -47,3 +47,19 @@ Thumbs.db
 .env.local
 .env*
 !.env.example
+
+# Signing keys, certificates & private backups (never commit to public repos)
+*.pem
+*.key
+*.p12
+*.jks
+*.keystore
+*.mobileprovision
+*.bbvault.json
+service-account*.json
+firebase-applet-config.json
+
+# Test artifacts
+test-results/
+playwright-report/
+blob-report/

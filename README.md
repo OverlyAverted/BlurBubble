@@ -1,8 +1,8 @@
 # BlurBubble (Stop Recording Me) — v2.6.0
 
-**Zero-upload, offline-first bystander privacy shield, on-device photo/video/voice redactor, and RFC-9402 wearable opt-out reference stack.**
+**Everyday street privacy shield for app-controlled `BB-BLE-v1` opt-out tags, two-device camera-receiver blur testing, honest upload discovery & takedowns, and on-device media redaction.**
 
-BlurBubble helps everyday citizens redact faces, bodies, and voices locally on their devices—with **zero cloud uploads, zero accounts, and zero tracking**—while giving smart-glasses OEMs, hardware makers, and venue operators a compliance-ready reference implementation for localized privacy opt-out beacons (**RFC-9402**).
+BlurBubble helps everyday people broadcast a rotating privacy opt-out signal (`BB-BLE-v1`, formerly labeled `RFC-9402` internally — not an IETF RFC) from their phone or a pocket BLE tag so compatible smart glasses and cameras can blur them in real time, while giving users local-first tools to check public uploads, draft takedown requests, and choose where their data lives.
 
 ---
 
@@ -60,12 +60,13 @@ Privacy advocates and hardware engineers expect exact boundaries—not inflated 
 
 ---
 
-## Dual Licensing (Free GPLv3 PWA + Commercial OEM)
+## Dual Licensing (Free GPLv3 App + Commercial OEM + Open Wire Spec)
 
-BlurBubble uses a straightforward **dual-licensing model**:
+BlurBubble cleanly separates the **application license** from the **open wire protocol**:
 
-1. **Free Consumer Edition — GNU GPLv3**: All source code and the public consumer PWA are free and open source under the **GNU General Public License v3.0** (see [docs/LICENSE.md](./docs/LICENSE.md)). You may inspect, fork, modify, and self-host under GPLv3 terms. Any derivative software conveyed under GPLv3 must remain open source under GPLv3.
-2. **Paid Commercial / OEM Compliance License**: Hardware OEMs, smart-glasses manufacturers, and enterprises embedding BlurBubble SDKs, firmware templates, or compliance workflows inside **closed-source proprietary products** (removing GPLv3 copyleft obligations) can license a separate **Commercial Compliance License** with optional SLA, firmware packaging, and CA-backed C2PA trust-list support.
+1. **Open Wire Protocol (`BB-BLE-v1`) — Apache-2.0 WITH RAND-Zero Patent Pledge**: Any hardware maker, smart-glasses OEM, or developer may freely implement, decode, and broadcast `BB-BLE-v1` frames (`0xFE69` / `0xFD70`) royalty-free without lock-in. See [production_assets/sdk/OPEN_SPEC_BB_BLE_V1.md](./production_assets/sdk/OPEN_SPEC_BB_BLE_V1.md) and [production_assets/sdk/PATENT_PLEDGE.md](./production_assets/sdk/PATENT_PLEDGE.md).
+2. **Free Consumer Application — GNU GPLv3**: The BlurBubble consumer web/PWA codebase is free and open source under the **GNU General Public License v3.0** (see [docs/LICENSE.md](./docs/LICENSE.md)).
+3. **Paid Commercial / OEM Compliance License**: Organizations embedding BlurBubble's closed-source SDK dashboards, venue compliance studio, or certified enterprise services can license a separate **Commercial Compliance License** with optional SLA and CA-backed C2PA trust-list support.
 
 Licensing & commercial pilot inquiries: **Paul Stuart** — [overly.averted@icloud.com](mailto:overly.averted@icloud.com)
 
@@ -98,7 +99,7 @@ npm run dev
 # Strict TypeScript check
 npm run lint
 
-# Automated unit, crypto, wire-protocol, API & SSR tests (80 tests / 16 suites)
+# Automated unit, crypto, wire-protocol, discovery API & SSR tests (20 suites)
 npm test
 
 # Production client & server build

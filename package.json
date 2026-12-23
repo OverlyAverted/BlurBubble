@@ -2,7 +2,7 @@
   "name": "blurbubble",
   "private": true,
   "version": "2.6.0",
-  "description": "Offline-first bystander privacy shield, live face/body redactor, ECDSA P-256 verifiable passports, and RFC-9402 BLE/USB safe-zone beacons.",
+  "description": "Everyday street privacy shield for app-controlled BB-BLE-v1 opt-out tags, two-device receiver blur demos, upload discovery & takedowns, and on-device media redaction.",
   "type": "module",
   "scripts": {
     "dev": "tsx server.ts",

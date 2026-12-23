@@ -1,0 +1,394 @@
+import { useMemo, useState } from 'react';
+import {
+  AlertTriangle,
+  CheckCircle2,
+  ClipboardCheck,
+  Code,
+  Copy,
+  Download,
+  FileText,
+  Play,
+  Scale,
+  ShieldAlert,
+  ShieldCheck,
+  XCircle,
+} from 'lucide-react';
+import {
+  OPEN_PROTOCOL_META,
+  OPEN_SPEC_MARKDOWN,
+  PATENT_PLEDGE_MARKDOWN,
+  SDK_DECODER_ARTIFACTS,
+  THREAT_MODEL_MATRIX,
+  type SdkLanguageId,
+  type ThreatModelEntry,
+} from '../../data/openProtocolSpec';
+import {
+  buildBbConformanceSuiteDocument,
+  runBbConformanceSuite,
+  type BbConformanceRunSummary,
+} from '../../lib/bbConformanceSuite';
+import { downloadJson, downloadText } from '../../lib/downloadBlob';
+
+const THREAT_STATUS_LABELS: Record<ThreatModelEntry['status'], { label: string; className: string }> = {
+  in_spec: {
+    label: 'In Spec',
+    className: 'bg-emerald-500/15 border-emerald-500/35 text-emerald-300',
+  },
+  requires_ca: {
+    label: 'Requires CA Cert',
+    className: 'bg-amber-500/15 border-amber-500/35 text-amber-300',
+  },
+  engineering_target: {
+    label: 'Target Budget',
+    className: 'bg-cyan-500/15 border-cyan-500/35 text-cyan-300',
+  },
+};
+
+const THREAT_CATEGORIES: Array<{ id: 'all' | ThreatModelEntry['category']; label: string }> = [
+  { id: 'all', label: 'All Risks' },
+  { id: 'anti_abuse', label: 'Anti-Abuse' },
+  { id: 'spoofing', label: 'Spoofing & Trust' },
+  { id: 'privacy', label: 'Privacy' },
+  { id: 'legal', label: 'Legal Exemptions' },
+  { id: 'performance', label: 'Power & Latency' },
+];
+
+export function OemProtocolHubPanel() {
+  const [selectedLang, setSelectedLang] = useState<SdkLanguageId>('c99');
+  const [copiedId, setCopiedId] = useState<string | null>(null);
+  const [threatFilter, setThreatFilter] = useState<'all' | ThreatModelEntry['category']>('all');
+  const [conformanceResult, setConformanceResult] = useState<BbConformanceRunSummary | null>(null);
+
+  const activeSdk = useMemo(
+    () => SDK_DECODER_ARTIFACTS.find((item) => item.id === selectedLang) ?? SDK_DECODER_ARTIFACTS[0],
+    [selectedLang]
+  );
+
+  const filteredThreats = useMemo(
+    () =>
+      threatFilter === 'all'
+        ? THREAT_MODEL_MATRIX
+        : THREAT_MODEL_MATRIX.filter((entry) => entry.category === threatFilter),
+    [threatFilter]
+  );
+
+  const handleCopy = async (id: string, text: string) => {
+    try {
+      await navigator.clipboard.writeText(text);
+      setCopiedId(id);
+      setTimeout(() => setCopiedId((prev) => (prev === id ? null : prev)), 1800);
+    } catch {
+      // Clipboard API may be unavailable in restricted sandboxes
+    }
+  };
+
+  const handleRunSuite = () => {
+    setConformanceResult(runBbConformanceSuite());
+  };
+
+  const handleDownloadVectors = () => {
+    downloadJson(buildBbConformanceSuiteDocument(), 'conformance-vectors.json');
+  };
+
+  return (
+    <div className="space-y-6 animate-fadeIn">
+      {/* 1. Open Draft Spec & RAND-Zero Patent Pledge */}
+      <div className="bg-slate-950/70 border border-slate-800 rounded-2xl p-5 space-y-4">
+        <div className="flex flex-col lg:flex-row lg:items-start justify-between gap-4">
+          <div className="space-y-2 max-w-3xl">
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-emerald-500/15 border border-emerald-500/35 text-emerald-300 text-[11px] font-mono font-bold">
+                <ShieldCheck className="w-3.5 h-3.5" />
+                {OPEN_PROTOCOL_META.protocolId} · {OPEN_PROTOCOL_META.status}
+              </span>
+              <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-blue-500/15 border border-blue-500/30 text-blue-300 text-[11px] font-mono font-bold">
+                <Scale className="w-3.5 h-3.5" />
+                {OPEN_PROTOCOL_META.license}
+              </span>
+            </div>
+            <h3 className="text-base font-bold text-white">
+              OEM Adoption Kit: Open Spec, Reference Decoders &amp; Threat Model
+            </h3>
+            <p className="text-xs text-slate-400 leading-relaxed">
+              {OPEN_PROTOCOL_META.legacyNote} Compact UUID:{' '}
+              <code className="text-emerald-400">{OPEN_PROTOCOL_META.compactUuid}</code> · Extended AD:{' '}
+              <code className="text-emerald-400">{OPEN_PROTOCOL_META.extendedUuid}</code> /{' '}
+              <code className="text-emerald-400">{OPEN_PROTOCOL_META.companyId}</code> · Checksum:{' '}
+              <code className="text-slate-300">{OPEN_PROTOCOL_META.checksum}</code>.
+            </p>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2 shrink-0">
+            <button
+              type="button"
+              id="btn-download-open-spec"
+              onClick={() =>
+                downloadText(OPEN_SPEC_MARKDOWN, 'OPEN_SPEC_BB_BLE_V1.md', 'text/markdown;charset=utf-8')
+              }
+              className="px-3 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-xs font-bold flex items-center gap-1.5 transition cursor-pointer"
+            >
+              <FileText className="w-3.5 h-3.5" />
+              <span>1-Page Spec (.md)</span>
+            </button>
+            <button
+              type="button"
+              id="btn-download-patent-pledge"
+              onClick={() =>
+                downloadText(PATENT_PLEDGE_MARKDOWN, 'PATENT_PLEDGE.md', 'text/markdown;charset=utf-8')
+              }
+              className="px-3 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-700 text-slate-200 text-xs font-bold flex items-center gap-1.5 transition cursor-pointer"
+            >
+              <Scale className="w-3.5 h-3.5 text-blue-400" />
+              <span>Patent Pledge (.md)</span>
+            </button>
+          </div>
+        </div>
+
+        {/* 3-Step Pilot Onboarding Strip */}
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-3 pt-2 border-t border-slate-800/80">
+          {[
+            {
+              step: '01 · CI Check (10 min)',
+              title: 'Run Golden Test Vectors',
+              body: 'Drop a zero-allocation decoder into your build and verify 10/10 vectors from conformance-vectors.json.',
+            },
+            {
+              step: '02 · Passive BLE Hook',
+              title: 'Piggyback Existing Scans',
+              body: 'Listen for 0xFE69 inside existing low-power BLE scan windows with an RSSI >= -70 dBm gate.',
+            },
+            {
+              step: '03 · Trust & Proof',
+              title: 'Attach CA-Backed C2PA',
+              body: 'Sign redacted media provenance with your platform CA key so downstream apps verify opt-out integrity.',
+            },
+          ].map((item) => (
+            <div key={item.step} className="rounded-xl bg-slate-900/60 border border-slate-800/80 p-3 space-y-1">
+              <div className="text-[10px] font-mono font-bold text-emerald-400 uppercase tracking-wider">
+                {item.step}
+              </div>
+              <div className="text-xs font-bold text-white">{item.title}</div>
+              <p className="text-[11px] text-slate-400 leading-relaxed">{item.body}</p>
+            </div>
+          ))}
+        </div>
+      </div>
+
+      {/* 2. Copy-Paste Reference Decoders */}
+      <div className="bg-slate-950/70 border border-slate-800 rounded-2xl overflow-hidden">
+        <div className="p-4 border-b border-slate-800 flex flex-col md:flex-row md:items-center justify-between gap-3">
+          <div className="flex items-center gap-2">
+            <Code className="w-4 h-4 text-emerald-400" />
+            <div>
+              <h4 className="text-sm font-bold text-white">Zero-Allocation Reference Decoders</h4>
+              <p className="text-[11px] text-slate-400">{activeSdk.target} — {activeSdk.notes}</p>
+            </div>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-1.5">
+            {SDK_DECODER_ARTIFACTS.map((artifact) => (
+              <button
+                key={artifact.id}
+                type="button"
+                id={`sdk-lang-${artifact.id}`}
+                onClick={() => setSelectedLang(artifact.id)}
+                className={`px-2.5 py-1.5 rounded-lg text-[11px] font-mono font-bold border transition cursor-pointer ${
+                  selectedLang === artifact.id
+                    ? 'bg-emerald-500/20 border-emerald-500/40 text-emerald-300'
+                    : 'bg-slate-900 border-slate-800 text-slate-400 hover:text-slate-200'
+                }`}
+              >
+                {artifact.label}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        <div className="px-4 py-2 bg-slate-900/70 border-b border-slate-800 flex flex-wrap items-center justify-between gap-2">
+          <span className="text-[11px] font-mono text-slate-300">{activeSdk.filename}</span>
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => handleCopy(activeSdk.id, activeSdk.code)}
+              className="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 text-[11px] font-bold flex items-center gap-1.5 transition cursor-pointer"
+            >
+              {copiedId === activeSdk.id ? (
+                <>
+                  <ClipboardCheck className="w-3.5 h-3.5 text-emerald-400" />
+                  <span>Copied</span>
+                </>
+              ) : (
+                <>
+                  <Copy className="w-3.5 h-3.5" />
+                  <span>Copy</span>
+                </>
+              )}
+            </button>
+            <button
+              type="button"
+              onClick={() => downloadText(activeSdk.code, activeSdk.filename, 'text/plain;charset=utf-8')}
+              className="px-2.5 py-1 rounded-lg bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/35 text-emerald-300 text-[11px] font-bold flex items-center gap-1.5 transition cursor-pointer"
+            >
+              <Download className="w-3.5 h-3.5" />
+              <span>Download</span>
+            </button>
+          </div>
+        </div>
+
+        <pre className="p-4 text-[11px] font-mono text-emerald-200/90 overflow-x-auto max-h-80 leading-relaxed bg-slate-950">
+          <code>{activeSdk.code}</code>
+        </pre>
+      </div>
+
+      {/* 3. Live Conformance Test Harness */}
+      <div className="bg-slate-950/70 border border-slate-800 rounded-2xl p-5 space-y-4">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div>
+            <h4 className="text-sm font-bold text-white flex items-center gap-2">
+              <CheckCircle2 className="w-4 h-4 text-emerald-400" />
+              <span>Golden Conformance Vector Suite (10 Vectors)</span>
+            </h4>
+            <p className="text-[11px] text-slate-400 mt-0.5">
+              Deterministic test cases covering opcodes 0x00–0x05, flag bitfields, CRC-16 tamper rejection, version rejection, truncated input safety, and 28B extended AD frames.
+            </p>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2 shrink-0">
+            <button
+              type="button"
+              id="btn-run-conformance-suite"
+              onClick={handleRunSuite}
+              className="px-3 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-xs font-bold flex items-center gap-1.5 transition cursor-pointer"
+            >
+              <Play className="w-3.5 h-3.5" />
+              <span>Run Conformance Suite</span>
+            </button>
+            <button
+              type="button"
+              id="btn-download-conformance-json"
+              onClick={handleDownloadVectors}
+              className="px-3 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-700 text-slate-200 text-xs font-bold flex items-center gap-1.5 transition cursor-pointer"
+            >
+              <Download className="w-3.5 h-3.5 text-cyan-400" />
+              <span>conformance-vectors.json</span>
+            </button>
+          </div>
+        </div>
+
+        {conformanceResult && (
+          <div className="space-y-3">
+            <div
+              className={`rounded-xl border px-3.5 py-2.5 flex items-center justify-between text-xs font-mono font-bold ${
+                conformanceResult.allPassed
+                  ? 'bg-emerald-500/10 border-emerald-500/35 text-emerald-300'
+                  : 'bg-rose-500/10 border-rose-500/35 text-rose-300'
+              }`}
+            >
+              <span>
+                {conformanceResult.allPassed
+                  ? `PASS: ${conformanceResult.passed}/${conformanceResult.total} vectors verified byte-exact`
+                  : `FAIL: ${conformanceResult.failed} vector(s) mismatched`}
+              </span>
+              <span className="text-[10px] opacity-80">BB-BLE-v1 · CRC-16/MODBUS</span>
+            </div>
+
+            <div className="grid grid-cols-1 gap-2 max-h-72 overflow-y-auto pr-1">
+              {conformanceResult.results.map(({ vector, passed, mismatchDetails }) => (
+                <div
+                  key={vector.id}
+                  className="rounded-xl bg-slate-900/60 border border-slate-800 p-3 flex flex-col gap-1"
+                >
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="text-[11px] font-mono font-bold text-white flex items-center gap-1.5">
+                      {passed ? (
+                        <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
+                      ) : (
+                        <XCircle className="w-3.5 h-3.5 text-rose-400 shrink-0" />
+                      )}
+                      {vector.id}
+                    </span>
+                    <span className="text-[10px] font-mono text-slate-400">
+                      {vector.expectValid ? 'expect: VALID' : 'expect: REJECT'}
+                      {vector.expectedChecksumHex ? ` · CRC ${vector.expectedChecksumHex}` : ''}
+                    </span>
+                  </div>
+                  <p className="text-[11px] text-slate-400">{vector.description}</p>
+                  <code className="text-[10px] font-mono text-emerald-300/80 break-all">{vector.hex}</code>
+                  {mismatchDetails && (
+                    <span className="text-[10px] font-mono text-rose-300">{mismatchDetails}</span>
+                  )}
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+      </div>
+
+      {/* 4. Threat Model & Abuse-Mitigation Matrix */}
+      <div className="bg-slate-950/70 border border-slate-800 rounded-2xl p-5 space-y-4">
+        <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
+          <div>
+            <h4 className="text-sm font-bold text-white flex items-center gap-2">
+              <ShieldAlert className="w-4 h-4 text-amber-400" />
+              <span>Threat Model &amp; Abuse-Mitigation Review</span>
+            </h4>
+            <p className="text-[11px] text-slate-400 mt-0.5">
+              Direct answers to the top security, legal, and hardware-budget objections raised by OEM reviewers.
+            </p>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-1">
+            {THREAT_CATEGORIES.map((cat) => (
+              <button
+                key={cat.id}
+                type="button"
+                onClick={() => setThreatFilter(cat.id)}
+                className={`px-2.5 py-1 rounded-lg text-[10px] font-mono font-bold border transition cursor-pointer ${
+                  threatFilter === cat.id
+                    ? 'bg-amber-500/15 border-amber-500/40 text-amber-300'
+                    : 'bg-slate-900 border-slate-800 text-slate-400 hover:text-slate-200'
+                }`}
+              >
+                {cat.label}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-3">
+          {filteredThreats.map((item) => {
+            const badge = THREAT_STATUS_LABELS[item.status];
+            return (
+              <div
+                key={item.id}
+                className="rounded-xl bg-slate-900/60 border border-slate-800 p-4 space-y-2"
+              >
+                <div className="flex flex-wrap items-start justify-between gap-2">
+                  <div className="text-xs font-bold text-white flex items-center gap-1.5">
+                    <AlertTriangle className="w-3.5 h-3.5 text-amber-400 shrink-0" />
+                    <span>{item.threat}</span>
+                  </div>
+                  <span
+                    className={`px-2 py-0.5 rounded-md border text-[10px] font-mono font-bold whitespace-nowrap ${badge.className}`}
+                  >
+                    {badge.label}
+                  </span>
+                </div>
+                <p className="text-[11px] text-slate-400 leading-relaxed">
+                  <strong className="text-slate-300">OEM Concern:</strong> {item.oemConcern}
+                </p>
+                <p className="text-[11px] text-slate-300 leading-relaxed">
+                  <strong className="text-emerald-400">Mitigation:</strong> {item.mitigation}
+                </p>
+              </div>
+            );
+          })}
+        </div>
+
+        <p className="text-[10px] font-mono text-slate-500 border-t border-slate-800/80 pt-3">
+          Transparency note: power and latency figures in this panel are engineering design targets for OEM pilot testing — not certified laboratory measurements. Production compliance claims require hardware-in-the-loop verification.
+        </p>
+      </div>
+    </div>
+  );
+}

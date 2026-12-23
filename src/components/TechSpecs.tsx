@@ -98,7 +98,7 @@ const TAB_ITEMS: {
   {
     id: 'sdk_code',
     domId: 'spec-tab-code',
-    label: 'SDK & RFC Code',
+    label: 'OEM Spec & SDK',
     icon: Code,
     activeClass: 'bg-blue-500/15 border-blue-500/40 text-blue-300',
   },

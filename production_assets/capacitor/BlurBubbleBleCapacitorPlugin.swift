@@ -2,55 +2,85 @@ import Foundation
 import Capacitor
 import CoreBluetooth
 
-@objc(BlurBubbleBleBridge)
-public class BlurBubbleBleCapacitorPlugin: CAPPlugin, CBPeripheralManagerDelegate {
+/// Drop-in Capacitor Plugin for iOS App (register in ios/App/App/Plugins or MyViewController)
+/// Exposed in JavaScript as Capacitor.Plugins.BlurBubbleBleBridge
+@objc(BlurBubbleBleCapacitorPlugin)
+public class BlurBubbleBleCapacitorPlugin: CAPPlugin, CAPBridgedPlugin, CBPeripheralManagerDelegate {
+    public let identifier = "BlurBubbleBleCapacitorPlugin"
+    public let jsName = "BlurBubbleBleBridge"
+    public let pluginMethods: [CAPPluginMethod] = [
+        CAPPluginMethod(name: "isHardwareSupported", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "startSignal", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "stopSignal", returnType: CAPPluginReturnPromise),
+    ]
+
     private var peripheralManager: CBPeripheralManager?
-    private var activeFrameData: Data?
+    private var isAdvertising = false
     private let serviceUUID = CBUUID(string: "FE69")
+    private var currentHexPayload: String = ""
 
     @objc func isHardwareSupported(_ call: CAPPluginCall) {
-        let supported = peripheralManager?.state != .unsupported
-        call.resolve(["supported": supported])
+        let auth = CBPeripheralManager.authorization
+        call.resolve([
+            "supported": auth != .denied && auth != .restricted
+        ])
     }
 
     @objc func startSignal(_ call: CAPPluginCall) {
-        guard let hex = call.getString("compactFrameHex") else {
-            call.reject("compactFrameHex is required")
-            return
-        }
-        let cleaned = hex.replacingOccurrences(of: " ", with: "")
-        activeFrameData = Data(stride(from: 0, to: cleaned.count, by: 2).compactMap { idx in
-            let start = cleaned.index(cleaned.startIndex, offsetBy: idx)
-            let end = cleaned.index(start, offsetBy: 2, limitedBy: cleaned.endIndex) ?? cleaned.endIndex
-            return UInt8(cleaned[start..<end], radix: 16)
-        })
+        let compactHex = call.getString("compactFrameHex") ?? ""
+        self.currentHexPayload = compactHex
 
         if peripheralManager == nil {
             peripheralManager = CBPeripheralManager(delegate: self, queue: nil)
-        } else if peripheralManager?.state == .poweredOn {
-            startAdvertising()
         }
-        call.resolve(["started": true])
+
+        beginAdvertising()
+        call.resolve([
+            "started": true,
+            "serviceUuid": "0xFE69"
+        ])
     }
 
     @objc func stopSignal(_ call: CAPPluginCall) {
-        peripheralManager?.stopAdvertising()
+        if let manager = peripheralManager, isAdvertising {
+            manager.stopAdvertising()
+            isAdvertising = false
+        }
         call.resolve(["stopped": true])
     }
 
+    private func beginAdvertising() {
+        guard let manager = peripheralManager, manager.state == .poweredOn else { return }
+        let payloadData = hexStringToData(currentHexPayload) ?? Data("BB_RFC9402".utf8)
+        let adData: [String: Any] = [
+            CBAdvertisementDataServiceUUIDsKey: [serviceUUID],
+            CBAdvertisementDataLocalNameKey: "BlurBubble_Shield",
+            CBAdvertisementDataManufacturerDataKey: payloadData
+        ]
+        manager.stopAdvertising()
+        manager.startAdvertising(adData)
+        isAdvertising = true
+    }
+
     public func peripheralManagerDidUpdateState(_ peripheral: CBPeripheralManager) {
-        if peripheral.state == .poweredOn, activeFrameData != nil {
-            startAdvertising()
+        if peripheral.state == .poweredOn && !currentHexPayload.isEmpty {
+            beginAdvertising()
+        } else if peripheral.state != .poweredOn {
+            isAdvertising = false
         }
     }
 
-    private func startAdvertising() {
-        guard let manager = peripheralManager, let payload = activeFrameData else { return }
-        manager.stopAdvertising()
-        manager.startAdvertising([
-            CBAdvertisementDataServiceUUIDsKey: [serviceUUID],
-            CBAdvertisementDataServiceDataKey: [serviceUUID: payload],
-            CBAdvertisementDataLocalNameKey: "BB-9402"
-        ])
+    private func hexStringToData(_ hex: String) -> Data? {
+        let clean = hex.replacingOccurrences(of: " ", with: "")
+        guard clean.count >= 2, clean.count % 2 == 0 else { return nil }
+        var data = Data(capacity: clean.count / 2)
+        var idx = clean.startIndex
+        while idx < clean.endIndex {
+            let nextIdx = clean.index(idx, offsetBy: 2)
+            guard let byte = UInt8(clean[idx..<nextIdx], radix: 16) else { return nil }
+            data.append(byte)
+            idx = nextIdx
+        }
+        return data
     }
 }

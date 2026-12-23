@@ -23,6 +23,15 @@ import { QuickStartChecklist } from './app/QuickStartChecklist';
 import { SimpleShieldHeroDropdowns } from './citizen/SimpleShieldHeroDropdowns';
 import { type SimpleDropdownId, SimpleShieldMenusBar } from './citizen/SimpleShieldMenusBar';
 const PrivacyPassportModal = lazy(() => import('./PrivacyPassportModal'));
+const HardwareReceiverBenchPanel = lazy(() =>
+  import('./citizen/HardwareReceiverBenchPanel').then((m) => ({ default: m.HardwareReceiverBenchPanel })),
+);
+const UploadDiscoveryPanel = lazy(() =>
+  import('./citizen/UploadDiscoveryPanel').then((m) => ({ default: m.UploadDiscoveryPanel })),
+);
+const StorageChoicePanel = lazy(() =>
+  import('./citizen/StorageChoicePanel').then((m) => ({ default: m.StorageChoicePanel })),
+);
 
 interface SimpleCitizenShieldProps {
   state: CitizenState;
@@ -55,6 +64,7 @@ export default function SimpleCitizenShield({
   const [blePairingBusy, setBlePairingBusy] = useState(false);
   const [bleNotice, setBleNotice] = useState<string | null>(null);
   const [activeDropdown, setActiveDropdown] = useState<SimpleDropdownId>('none');
+  const [missionPanel, setMissionPanel] = useState<'none' | 'receiver' | 'discovery' | 'storage'>('none');
   const topControlsRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -671,6 +681,69 @@ export default function SimpleCitizenShield({
             )}
           </AnimatePresence>
         </div>
+      </div>
+
+      {/* Focused Street Mission Tools Bar (Hardware Receiver, Upload Discovery, Storage Choice) */}
+      <div className="bg-slate-950/60 border border-slate-800/80 rounded-2xl p-3 space-y-3">
+        <div className="flex flex-wrap items-center justify-between gap-2 px-1">
+          <div className="text-[11px] font-mono uppercase tracking-wider text-slate-400 font-bold">
+            Street Shield Mission Tools
+          </div>
+          <div className="flex flex-wrap items-center gap-1.5">
+            {(
+              [
+                { id: 'receiver', label: 'Receiver & Field Tests' },
+                { id: 'discovery', label: 'Upload Discovery & Takedowns' },
+                { id: 'storage', label: 'Data & Storage Choice' },
+              ] as const
+            ).map((item) => {
+              const active = missionPanel === item.id;
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  id={`btn-mission-panel-${item.id}`}
+                  onClick={() => setMissionPanel((prev) => (prev === item.id ? 'none' : item.id))}
+                  className={`px-3 py-1.5 rounded-xl text-xs font-bold border transition cursor-pointer ${
+                    active
+                      ? 'bg-emerald-500/20 border-emerald-500/40 text-emerald-300'
+                      : 'bg-slate-900/70 border-slate-800 text-slate-300 hover:text-white hover:border-slate-700'
+                  }`}
+                >
+                  {item.label}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+
+        {missionPanel !== 'none' && (
+          <Suspense
+            fallback={
+              <div className="p-4 rounded-xl bg-slate-900/50 border border-slate-800 text-xs font-mono text-slate-400">
+                Loading tool module...
+              </div>
+            }
+          >
+            {missionPanel === 'receiver' && (
+              <HardwareReceiverBenchPanel
+                state={state}
+                onAddLog={onAddLog}
+                onOpenWebcam={onOpenWebcam}
+              />
+            )}
+            {missionPanel === 'discovery' && <UploadDiscoveryPanel />}
+            {missionPanel === 'storage' && (
+              <StorageChoicePanel
+                state={state}
+                onRestoreState={(restored) => {
+                  onChange(restored);
+                  triggerFeedback('Encrypted backup restored to this device.');
+                }}
+              />
+            )}
+          </Suspense>
+        )}
       </div>
 
       <CitizenOptionalWidgetsSection

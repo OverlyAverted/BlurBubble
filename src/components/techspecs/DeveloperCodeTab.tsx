@@ -12,9 +12,10 @@ Smartphone,
 Video,
 } from 'lucide-react';
 import { useState } from 'react';
+import { OemProtocolHubPanel } from './OemProtocolHubPanel';
 
 export function DeveloperCodeTab() {
-  const [codeSubTab, setCodeSubTab] = useState<'mobile' | 'firmware' | 'standards' | 'compliance_sdk'>('mobile');
+  const [codeSubTab, setCodeSubTab] = useState<'open_spec' | 'mobile' | 'firmware' | 'standards' | 'compliance_sdk'>('open_spec');
 
   return (
     <div className="space-y-6 animate-fadeIn">
@@ -33,6 +34,19 @@ export function DeveloperCodeTab() {
           </div>
 
           <div className="flex flex-wrap p-1 bg-slate-950 rounded-xl border border-slate-800 self-start md:self-auto shrink-0 font-sans gap-1">
+            <button
+              type="button"
+              id="subtab-open-spec-btn"
+              onClick={() => setCodeSubTab('open_spec')}
+              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition cursor-pointer whitespace-nowrap ${
+                codeSubTab === 'open_spec'
+                  ? 'bg-emerald-500 text-slate-950 shadow-lg'
+                  : 'text-slate-400 hover:text-white'
+              }`}
+            >
+              <Shield className="w-3.5 h-3.5" />
+              <span>Open Spec &amp; SDKs</span>
+            </button>
             <button
               type="button"
               id="subtab-mobile-btn"
@@ -70,7 +84,7 @@ export function DeveloperCodeTab() {
               }`}
             >
               <FileText className="w-3.5 h-3.5" />
-              <span>RFC Standard</span>
+              <span>Legacy Draft Spec</span>
             </button>
             <button
               type="button"
@@ -87,6 +101,9 @@ export function DeveloperCodeTab() {
             </button>
           </div>
         </div>
+
+        {/* SUB-TAB 0: OPEN SPEC, PATENT PLEDGE, SDK DECODERS, CONFORMANCE & THREAT MODEL */}
+        {codeSubTab === 'open_spec' && <OemProtocolHubPanel />}
 
         {/* SUB-TAB 1: MOBILE APPS DEV */}
         {codeSubTab === 'mobile' && (

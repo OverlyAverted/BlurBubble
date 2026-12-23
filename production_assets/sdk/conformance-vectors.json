@@ -1,0 +1,121 @@
+{
+  "schemaVersion": "1.0.0",
+  "protocolId": "BB-BLE-v1",
+  "legacyInternalAlias": "RFC-9402 (internal draft label — not an IETF RFC)",
+  "license": "Apache-2.0 WITH RAND-Zero Patent Non-Assertion Pledge",
+  "checksumAlgorithm": "CRC-16/MODBUS (poly=0xA001, init=0xFFFF, little-endian)",
+  "vectors": [
+    {
+      "id": "BB-V1-01-COMPACT-STRICT-BLUR",
+      "description": "Valid 12B compact frame: strict_blur (opcode 0x01), no emergency/child flags",
+      "frameFormat": "BB_BLE_V1_COMPACT_12B_0xFE69",
+      "hex": "01 04 AA BB CC DD 11 22 33 44 DE 24",
+      "expectValid": true,
+      "expectedPrivacyLevel": "strict_blur",
+      "expectedPrivacyOpcode": 1,
+      "expectedEmergencyOverride": false,
+      "expectedChildProtectionTag": false,
+      "expectedChecksumHex": "0x24DE",
+      "expectedChecksumValid": true
+    },
+    {
+      "id": "BB-V1-02-COMPACT-OPT-IN",
+      "description": "Valid 12B compact frame: none / explicit opt-in (opcode 0x00)",
+      "frameFormat": "BB_BLE_V1_COMPACT_12B_0xFE69",
+      "hex": "01 00 01 02 03 04 05 06 07 08 D1 06",
+      "expectValid": true,
+      "expectedPrivacyLevel": "none",
+      "expectedPrivacyOpcode": 0,
+      "expectedEmergencyOverride": false,
+      "expectedChildProtectionTag": false,
+      "expectedChecksumHex": "0x06D1",
+      "expectedChecksumValid": true
+    },
+    {
+      "id": "BB-V1-03-COMPACT-PIXELATE-EMERG",
+      "description": "Valid 12B compact frame: pixelate (opcode 0x02) with emergency override bit set",
+      "frameFormat": "BB_BLE_V1_COMPACT_12B_0xFE69",
+      "hex": "01 09 DE AD BE EF CA FE BA BE D8 79",
+      "expectValid": true,
+      "expectedPrivacyLevel": "pixelate",
+      "expectedPrivacyOpcode": 2,
+      "expectedEmergencyOverride": true,
+      "expectedChildProtectionTag": false,
+      "expectedChecksumHex": "0x79D8",
+      "expectedChecksumValid": true
+    },
+    {
+      "id": "BB-V1-04-COMPACT-EMOJI-CHILD",
+      "description": "Valid 12B compact frame: emoji (opcode 0x03) with child protection flag set",
+      "frameFormat": "BB_BLE_V1_COMPACT_12B_0xFE69",
+      "hex": "01 0E 12 34 56 78 9A BC DE F0 82 50",
+      "expectValid": true,
+      "expectedPrivacyLevel": "emoji",
+      "expectedPrivacyOpcode": 3,
+      "expectedEmergencyOverride": false,
+      "expectedChildProtectionTag": true,
+      "expectedChecksumHex": "0x5082",
+      "expectedChecksumValid": true
+    },
+    {
+      "id": "BB-V1-05-COMPACT-BLACKBAR-FLAGS",
+      "description": "Valid 12B compact frame: black_bar (opcode 0x04) with emergency + child flags set",
+      "frameFormat": "BB_BLE_V1_COMPACT_12B_0xFE69",
+      "hex": "01 13 FE DC BA 98 76 54 32 10 1F 85",
+      "expectValid": true,
+      "expectedPrivacyLevel": "black_bar",
+      "expectedPrivacyOpcode": 4,
+      "expectedEmergencyOverride": true,
+      "expectedChildProtectionTag": true,
+      "expectedChecksumHex": "0x851F",
+      "expectedChecksumValid": true
+    },
+    {
+      "id": "BB-V1-06-COMPACT-MAGIC-REMOVAL",
+      "description": "Valid 12B compact frame: magic_removal (opcode 0x05)",
+      "frameFormat": "BB_BLE_V1_COMPACT_12B_0xFE69",
+      "hex": "01 14 55 66 77 88 99 AA BB CC 8B 46",
+      "expectValid": true,
+      "expectedPrivacyLevel": "magic_removal",
+      "expectedPrivacyOpcode": 5,
+      "expectedEmergencyOverride": false,
+      "expectedChildProtectionTag": false,
+      "expectedChecksumHex": "0x468B",
+      "expectedChecksumValid": true
+    },
+    {
+      "id": "BB-V1-07-REJECT-CRC-TAMPER",
+      "description": "Single-bit flip in ephemeral token byte 3 must fail CRC-16/MODBUS validation",
+      "frameFormat": "BB_BLE_V1_COMPACT_12B_0xFE69",
+      "hex": "01 04 AA 3B CC DD 11 22 33 44 DE 24",
+      "expectValid": false,
+      "expectedChecksumValid": false,
+      "expectedChecksumHex": "0xEC5F",
+      "expectedFailureReason": "CRC-16/MODBUS mismatch"
+    },
+    {
+      "id": "BB-V1-08-REJECT-BAD-VERSION",
+      "description": "Unsupported version byte 0x02 (even with valid CRC) must be rejected",
+      "frameFormat": "BB_BLE_V1_COMPACT_12B_0xFE69",
+      "hex": "02 04 AA BB CC DD 11 22 33 44 2E 2B",
+      "expectValid": false,
+      "expectedChecksumValid": true,
+      "expectedFailureReason": "Unsupported version byte"
+    },
+    {
+      "id": "BB-V1-09-REJECT-TRUNCATED",
+      "description": "Truncated 6-byte payload must be rejected without crashing",
+      "frameFormat": "INVALID",
+      "hex": "01 04 AA BB CC DD",
+      "expectValid": false,
+      "expectedFailureReason": "Unrecognized frame length"
+    },
+    {
+      "id": "BB-V1-10-EXTENDED-28B-AD",
+      "description": "Valid 28B extended hardware AD frame (UUID 0xFD70 / Company ID 0x04BB)",
+      "frameFormat": "BB_BLE_V1_EXTENDED_28B_0xFD70",
+      "hex": "02 01 06 03 03 70 FD 13 FF BB 04 10 10 20 30 40 50 60 70 80 90 A0 B0 C0 D0 E0 F0 01",
+      "expectValid": true
+    }
+  ]
+}
