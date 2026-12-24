@@ -51,7 +51,7 @@ The BlurBubble ecosystem operates as a zero-trust, closed-loop cyber-physical sy
 
 To provide multi-layered defense in any physical environment, the BlurBubble protocol is not limited solely to BLE. It establishes a multi-modal **Universal Privacy Beacon Suite** comprising five distinct digital and physical beacon channels:
 
-1. **Bluetooth Low Energy (BLE) Beacon (RFC-9402 / 0xFE69)**:
+1. **Bluetooth Low Energy (BLE) Beacon (`BB-BLE-v1` / `0xFE69`, legacy internal alias: RFC-9402)**:
    - *Physical Carrier*: 2.4 GHz ISM band.
    - *Mechanism*: Broadcasts a registered 16-bit Service UUID (`0xFE69` / `0xFD70`) containing a 12-byte payload. The payload is comprised of a Protocol Version (`0x01`), custom priority status Flags (`0x01` for child fobs, `0x02` for emergency shields), a rolling 64-bit Ephemeral token rotating every 300 seconds to prevent passive MAC tracing, and a CRC-16 checksum.
    - *Use Case*: Continuous hands-free personal boundary protection for wearable keychains and mobile dashboards.

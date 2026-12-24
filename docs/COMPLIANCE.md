@@ -12,7 +12,7 @@ To prevent radio interference and guarantee legal operation across global jurisd
 ### 1.1 Frequency & Modulation Guidelines
 *   **Operating Band**: 2400.0 MHz to 2483.5 MHz (Industrial, Scientific, and Medical [ISM] Band).
 *   **Modulation**: Gaussian Frequency Shift Keying (GFSK) with Frequency Hopping Spread Spectrum (FHSS) across 40 dedicated channels (Bluetooth Low Energy physical layer mapping).
-*   **Advertised Services**: Primary UUID `0xFE69` (Compact 12-byte RFC-9402 Opt-Out Service) and Manufacturer Payload `0xFD70` / `0x04BB` (28-byte Extended Hardware AD Frame, superseding legacy `0xFD23` draft test IDs) broadcasting rotating privacy headers.
+*   **Advertised Services**: Primary UUID `0xFE69` (Compact 12-byte `BB-BLE-v1` Opt-Out Service; formerly labeled `RFC-9402` internally) and Manufacturer Payload `0xFD70` / `0x04BB` (28-byte Extended Hardware AD Frame, superseding legacy `0xFD23` draft test IDs) broadcasting rotating privacy headers.
 
 ### 1.2 Transmit Power & Range Calibration (EIRP Limits)
 The hardware controller restricts maximum RF power output to prevent spatial radio pollution:
@@ -106,7 +106,7 @@ To defend against retroactive lookup networks (such as PimEyes, BeenVerified, Sp
 
 ---
 
-## 6. RFC-9402 Verifiable Citizen Privacy Passport & Physical Certification
+## 6. `BB-BLE-v1` Verifiable Citizen Privacy Passport & Physical Certification
 
 To ensure seamless mutual compliance between citizens, physical event organizers, educational institutions, and smart camera operators, BlurBubble provides an on-demand, cryptographically verifiable **Citizen Privacy Passport**:
 

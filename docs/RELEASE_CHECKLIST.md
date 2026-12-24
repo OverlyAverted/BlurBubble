@@ -29,7 +29,7 @@ Phased release tracker for shipping the **free GPLv3 consumer Web PWA** first, f
 - [ ] Verify offline airplane-mode reload after first visit on both Android and iOS
 - [ ] Verify Android OS Share Sheet intake (`POST /share-target` → temporary CacheStorage cleared immediately)
 - [ ] Verify Demo Photo → Batch ZIP → `Keep Visible` selective blur → Voice Redaction → EXIF-stripped C2PA export on real mobile devices
-- [ ] Send OEM Technical Preview packet (live PWA link, `docs/TECHNICAL_WHITE_PAPER.md`, `docs/PATENT_SPECIFICATION.md`, RFC-9402 test vectors, `docs/NON_DISCLOSURE_AGREEMENT.md`) to 5–10 target teams
+- [ ] Send OEM Technical Preview packet (live PWA link, `docs/TECHNICAL_WHITE_PAPER.md`, `production_assets/sdk/`, `BB-BLE-v1` conformance vectors — only include legal/IP drafts under NDA after counsel review) to 5–10 target teams
 - [ ] Tag `v2.6.0-rc1` after fixing any P0/P1 device bugs
 
 ### Phase 2 — Public Web PWA Launch (Week 3)
@@ -63,7 +63,7 @@ Phased release tracker for shipping the **free GPLv3 consumer Web PWA** first, f
 ### Short Title / Subtitle
 - **App Name**: `BlurBubble — Privacy Shield`
 - **Subtitle (iOS, max 30 chars)**: `Offline Face & Voice Redactor`
-- **Short Description (Play, max 80 chars)**: `Zero-upload offline face blur, voice masking, batch ZIP & RFC-9402 BLE shield.`
+- **Short Description (Play, max 80 chars)**: `Zero-upload offline face blur, voice masking, batch ZIP & BB-BLE-v1 BLE shield.`
 
 ### Store Description (Consumer + OEM Honest Copy)
 > Protect bystanders, children, and sensitive spaces before you share. BlurBubble runs 100% locally on your device—with zero accounts, zero cloud uploads, and zero tracking.
@@ -72,7 +72,7 @@ Phased release tracker for shipping the **free GPLv3 consumer Web PWA** first, f
 > • Batch Photo Queue & Selective Keep-Visible: Redact multiple images at once, keep opted-in subjects visible locally, and export EXIF-stripped photos as a CRC-32 verified ZIP archive.
 > • On-Device Voice Redaction: Formant pitch-shifting, vocoder, and mute modes processed locally via Web Audio.
 > • Verifiable Privacy Passports & C2PA Manifests: Local ECDSA P-256 QR passports and self-signed ES256 provenance metadata verifying edits.
-> • RFC-9402 BLE Opt-Out Bridge: Companion native BLE peripheral advertising (0xFE69 / 0xFD70) and live peer testing tools for smart-glasses evaluators and privacy venues.
+> • BB-BLE-v1 BLE Opt-Out Bridge: Companion native BLE TX+RX plugin (0xFE69 / 0xFD70) and live peer testing tools for smart-glasses evaluators and privacy venues.
 >
 > Built under GNU GPLv3 for individuals; commercial/OEM licensing available for proprietary hardware integration.
 

@@ -81,7 +81,7 @@ BlurBubble's open-source protocol is designed to operate seamlessly across exist
 As my development skills mature, I plan to:
 1. **Refactor and modularize** the existing code to improve maintainability and performance (ongoing modularization across `src/components/app/`, `beacon/`, `glasses/`, and `techspecs/`).
 2. **Add rigorous error handling** for camera media device failures and Web Audio contexts.
-3. **Expand automated testing** — an automated 36-test TypeScript suite (`npm test` via `tsx --test`) already verifies ECDSA crypto, App Lock PBKDF2, AES-GCM backups, RFC-9402 binary/CRC frames, Safe-Zone links, and schedule rules; next phase is end-to-end browser testing.
+3. **Expand automated testing** — an automated 107-test TypeScript suite across 21 files (`npm test` via `tsx --test`) already verifies ECDSA crypto, App Lock PBKDF2, AES-GCM backups, `BB-BLE-v1` binary/CRC/spatial frames, pilot trust-list signing, Safe-Zone links, and schedule rules; Playwright E2E specs verify end-to-end browser flows.
 4. **Upgrade to WiFi-Compliant Beacons (Wi-Fi NAN / Neighbor Awareness Networking)** to support higher bandwidth broadcasts.
 5. **Formulate Speculative Future Tech**: Researching sub-terahertz micro-reflectors and active optical prism shielding to physicalize opt-out boundaries.
 

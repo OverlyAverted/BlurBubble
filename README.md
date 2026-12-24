@@ -4,6 +4,10 @@
 
 BlurBubble helps everyday people broadcast a rotating privacy opt-out signal (`BB-BLE-v1`, formerly labeled `RFC-9402` internally — not an IETF RFC) from their phone or a pocket BLE tag so compatible smart glasses and cameras can blur them in real time, while giving users local-first tools to check public uploads, draft takedown requests, and choose where their data lives.
 
+> **Simple Summary (Vision vs. Reality):**
+> - **Works right now:** Free offline photo/video/voice blurring, local cryptographic passports & C2PA manifests, open `BB-BLE-v1` TX/RX/Spatial reference SDK + ESP32-C3/nRF52840 firmware, live browser RX → redaction demo, public URL inspection + takedown notice drafts, and encrypted `.bbvault.json` local backups.
+> - **Still requires partners / real-world rollout (speculative today):** Automatic blurring on locked third-party smart glasses (e.g., Meta/Apple/Google must adopt `BB-BLE-v1`), crowd-level AoA/UWB silicon matching, commercial CA trust-list enrollment, automated walled-garden social scanning, and FCC/CE certified tag manufacturing.
+
 ---
 
 ## Table of Contents
@@ -100,8 +104,12 @@ npm run dev
 # Strict TypeScript check
 npm run lint
 
-# Automated unit, crypto, wire-protocol, discovery API & SSR tests (20 suites)
+# Automated unit, crypto, wire-protocol, discovery API, trust-list & SSR tests (21 suites / 107 tests)
 npm test
+
+# BB-BLE-v1 OEM conformance vectors (10/10) & fuzz/throughput benchmark
+node production_assets/sdk/verify_conformance.mjs
+node production_assets/sdk/bench_and_fuzz.mjs
 
 # Production client & server build
 npm run build

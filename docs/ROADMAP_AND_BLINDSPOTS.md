@@ -1,6 +1,6 @@
 # BlurBubble v2.6.0 — Launch Readiness, Blind Spots & External Steps
 
-This document reflects the verified state of **BlurBubble v2.6.0** (Author: **Paul Stuart**) after modularization, `BB-BLE-v1` open-spec packaging, live Google Maps integration, Street Shield hardware PoC tooling, and Chromium E2E testing.
+This document reflects the verified state of **BlurBubble v2.6.0** (Author: **Paul Stuart**) after modularization, `BB-BLE-v1` open-spec packaging, TX+RX+Spatial OEM SDK completion, public-GitHub hygiene cleanup, and automated CI verification.
 
 ---
 
@@ -8,22 +8,22 @@ This document reflects the verified state of **BlurBubble v2.6.0** (Author: **Pa
 
 | Area | Current Verified Status |
 | :--- | :--- |
-| **Strict TypeScript & Modularity** | `"strict": true` and `"noUnusedLocals": true`; **0 `as any` casts** and **0 `src/` or `server/` files over 1,000 lines**. |
-| **Open Protocol & OEM SDK Kit** | Honest `BB-BLE-v1` Open Draft Spec (`Apache-2.0 WITH RAND-Zero Patent Pledge`; formerly labeled `RFC-9402` internally), C99/Swift/Kotlin/Rust zero-allocation decoders, 10-vector `conformance-vectors.json`, and Threat Model review under `production_assets/sdk/`. |
-| **Street Shield Hardware PoC** | Flashable `esp32_c3_beacon.ino` + `nrf52840_beacon.cpp`, `TWO_DEVICE_POC_GUIDE.md`, consolidated Capacitor iOS/Android BLE plugins (`production_assets/capacitor/`), live **Two-Device Receiver Test**, and **Hardware Field-Test Benchmark Logger** (CSV/JSON export). |
-| **Upload Discovery & Takedowns** | SSRF-hardened `/api/discovery/*` public URL metadata checker (with honest walled-garden detection), local 64-bit dHash perceptual frame matcher, and GDPR/UK/BIPA/platform takedown notice tracker. |
-| **User-Chosen Storage & Security** | Local-only default, **AES-256-GCM + PBKDF2 (150k)** encrypted `.bbvault.json` portable backup/restore, opt-in cloud readiness matrix, Helmet headers, sliding-window rate limiter, and ECDSA P-256 identity keys. |
-| **Maps, SEO & Verification** | Google Maps Platform enabled (`VITE_GOOGLE_MAPS_API_KEY`), dynamic `APP_URL` `/robots.txt` + `/sitemap.xml`, gzip asset serving, **20 unit/API/SSR test suites**, and Chromium E2E coverage (`8/8` passing). |
+| **Strict TypeScript & Modularity** | `"strict": true` and `"noUnusedLocals": true`; **0 `as any` casts**, **0 `@ts-ignore`**, and **0 `src/` or `server/` files over 1,000 lines**. |
+| **Open Protocol & OEM SDK Kit** | Honest `BB-BLE-v1` Open Draft Spec (`Apache-2.0 WITH RAND-Zero Patent Pledge`; formerly labeled `RFC-9402` internally — not an IETF RFC), zero-alloc C99/Swift/Kotlin/Rust decoders, C99/Swift/Kotlin receiver state machines (`-70 dBm` gate, 10s TTL, opcode arbitration), AoA/UWB spatial face-to-beacon matcher (`spatial-vectors.json`), 10-vector `conformance-vectors.json`, fuzz & throughput benchmarks (`~50 ns/frame` C99, 0 escapes / 0 false accepts), and CMake/SwiftPM/Gradle packaging under `production_assets/sdk/`. |
+| **Street Shield Hardware PoC** | Flashable `esp32_c3_beacon.ino` + `nrf52840_beacon.cpp`, `TWO_DEVICE_POC_GUIDE.md`, upgraded Capacitor iOS/Android **TX+RX** BLE plugins (`production_assets/capacitor/`), live **RX → Redactor Bridge**, **Two-Device Receiver Test**, and **Hardware Field-Test Benchmark Logger** with CSV/JSON import & empirical RSSI threshold tuner. |
+| **Upload Discovery & Takedowns** | SSRF-hardened `/api/discovery/*` public URL metadata checker (with honest walled-garden detection), local 64-bit dHash perceptual frame matcher, and GDPR/UK/BIPA/platform takedown notice drafts. |
+| **Pilot Trust List & Security** | Signed `/.well-known/blurbubble-trust-list.json` & `/api/trust-list/*` OpenID4VP pilot registry (ephemeral ES256 root unless `TRUST_LIST_SIGNING_KEY_PEM` is set), offline Web Crypto verifier, Helmet headers, sliding-window rate limiter, and ECDSA P-256 identity keys. |
+| **User-Chosen Storage** | Local-only default, **AES-256-GCM + PBKDF2 (150k)** encrypted `.bbvault.json` portable backup/restore, and zero forced cloud accounts. |
+| **Public GitHub Readiness** | Root `LICENSE`, `CONTRIBUTING.md`, `SECURITY.md`, issue/PR templates, `.github/workflows/ci.yml`, `scripts/prepare_public_repo.sh`, **0 secrets / 0 personal emails**, **0 broken doc links**, and **21 test files / 107 passing tests** (+ production build & C99 `-Wall -Wextra -Werror` check). |
 
 ---
 
-## 2. Optional External Steps (Safe To Leave Blank Until Ready)
+## 2. Speculative / External Steps (Cannot Live Inside A Web Repo)
 
-| Item | Why External | How to Enable |
+| Item | Why External | How to Enable / Next Milestone |
 | :--- | :--- | :--- |
-| **Opt-In Cloud Sync & Push Alerts** | Intentionally deferred so users keep local-first control by default. | Provision a remote adapter against `PersistenceAdapter<T>` (e.g., Firebase Firestore + Auth) when ready for cross-device sync and scheduled alerts. |
-| **Live Public Search Indexing** | Optional external search API for broader upload discovery. | Set `WEB_SEARCH_API_KEY` server-side. Without it, URL header checks, local dHash matching, and takedown drafting remain active. |
-| **Live Email Dispatch** | Requires Resend credentials (`emailConfigured: false` by default). | Set `RESEND_API_KEY` and `OUTREACH_FROM_EMAIL` server-side. |
-| **CA-Backed C2PA & Timestamping** | Upgrades offline self-signed ES256 provenance to CA-trusted signing. | Set `C2PA_SIGNING_CERT_PEM`, `C2PA_SIGNING_KEY_PEM`, and `RFC3161_TSA_URL` server-side. |
-| **Native iOS / Android Store Builds** | Requires macOS Xcode / Android Studio signing credentials. | Follow `docs/STORE_SIGNING_AND_CREDENTIALS.md` and `production_assets/capacitor/README.md`. |
-
+| **OEM Smart-Glasses Adoption** | Locked third-party cameras (Meta, Apple, Google, Snap) ignore broadcasts until the maker integrates `BB-BLE-v1`. | Share `production_assets/sdk/` + a filmed 30s ESP32-C3 two-device demo with pilot hardware teams. |
+| **Real AoA / UWB Crowd Binding** | Plain BLE RSSI detects *presence*, not *which* face in a crowd holds the tag. | Pair `bb_ble_v1_spatial.h` with AoA / UWB / BLE Channel Sounding silicon on target hardware. |
+| **Commercial CA & OpenID4VP Roots** | Requires an accredited certificate authority (pilot API uses an ephemeral self-signed key). | Set `C2PA_SIGNING_CERT_PEM`, `C2PA_SIGNING_KEY_PEM`, `RFC3161_TSA_URL`, and `TRUST_LIST_SIGNING_KEY_PEM` server-side. |
+| **Opt-In Cloud Sync & Search Indexing** | Intentionally deferred so users keep local-first control by default. | Plug a remote adapter into `PersistenceAdapter<T>` for opt-in sync; optionally set `WEB_SEARCH_API_KEY` and `RESEND_API_KEY` server-side. |
+| **Manufacturing, Labs & Store Builds** | Requires physical hardware, FCC/CE labs, and Apple/Google signing certificates. | Use `docs/hardware/pcb_design_and_bom.md`, `docs/hardware/fcc_ce_certifications.md`, and `docs/STORE_SIGNING_AND_CREDENTIALS.md`. |

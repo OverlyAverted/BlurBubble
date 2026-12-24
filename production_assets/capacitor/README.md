@@ -1,6 +1,6 @@
 # BlurBubble Capacitor Native Wrapper Templates (v2.6.0)
 
-Ready-to-drop native packaging files for wrapping `dist/` into **iOS (Xcode)** and **Android (Android Studio)** apps with full **RFC-9402 BLE Peripheral Advertising (`0xFE69` / `0xFD70`)**.
+Ready-to-drop native packaging files for wrapping `dist/` into **iOS (Xcode)** and **Android (Android Studio)** apps with full **`BB-BLE-v1` TX + RX BLE support (`0xFE69` / `0xFD70`)** — peripheral advertising plus scanning with CRC-16 validation, `-70 dBm` proximity gate, and 10s TTL caching.
 
 ## Quick Setup
 ```bash
@@ -13,7 +13,7 @@ npx cap sync
 ## iOS `ios/App/App/Info.plist` Permission Keys
 ```xml
 <key>NSBluetoothAlwaysUsageDescription</key>
-<string>BlurBubble broadcasts RFC-9402 privacy opt-out beacons to nearby smart cameras.</string>
+<string>BlurBubble broadcasts and scans BB-BLE-v1 privacy opt-out beacons for nearby compatible cameras.</string>
 <key>NSBluetoothPeripheralUsageDescription</key>
 <string>BlurBubble advertises your rotating anonymous opt-out flag via BLE.</string>
 <key>NSCameraUsageDescription</key>

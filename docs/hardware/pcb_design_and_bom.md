@@ -1,7 +1,7 @@
 # BlurBubble Physical Wearable Privacy Beacon - PCB Design, Schematic & BOM
 **Hardware Revision**: v2.1.0-Tactical  
 **Target Platform**: Ultra-low power BLE 5.3 Badge / Keychain Tracker  
-**Standards Compliance**: RFC-9402 Compliance Broadcasting  
+**Standards Compliance**: `BB-BLE-v1` Open Draft (non-IETF; formerly labeled `RFC-9402` internally)
 
 This reference document outlines the physical hardware architecture, electrical schematics, PCB layout routing constraints, and the Bill of Materials (BOM) required to manufacture the physical BlurBubble hardware token.
 

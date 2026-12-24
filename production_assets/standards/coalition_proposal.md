@@ -1,8 +1,8 @@
 # BlurBubble Privacy Coalition Strategy Proposal
 
-**Subject:** Standardizing the Visual Opt-Out Bluetooth Beacon (RFC-9402)  
+**Subject:** Standardizing the Visual Opt-Out Bluetooth Beacon (`BB-BLE-v1` Open Draft)  
 **Date:** July 5, 2026  
-**Author:** Matthew Stuart, Founder, BlurBubble  
+**Author:** Paul Stuart, Founder, BlurBubble  
 **Target Audience:** Electronic Frontier Foundation (EFF), Open Rights Group, EU Digital Rights Coalition, Privacy International, and Child Safety Advocates
 
 ---
@@ -11,7 +11,7 @@
 
 As smart glasses (e.g., Meta Ray-Ban, Apple Vision Pro, Snap Spectacles) and mobile action cameras become ubiquitous, public space privacy has effectively collapsed. Bystanders—especially children—are recorded and processed by face recognition algorithms without their knowledge or consent. 
 
-**BlurBubble** offers a practical, open-source technical standard (IETF Draft `draft-stuart-blurbubble-opt-out-03`) that re-establishes a personal privacy boundary. By broadcasting a lightweight, anonymous, low-power Bluetooth Low Energy (BLE) packet, individuals can broadcast their desire to opt out of visual capture. Compliant hardware immediately detects this signal and redacts the bystander’s face in real-time.
+**BlurBubble** offers a practical, open-source technical draft (**`BB-BLE-v1`**, independent open draft — formerly labeled `RFC-9402` internally, not an IETF RFC) that re-establishes a personal privacy boundary. By broadcasting a lightweight, anonymous, low-power Bluetooth Low Energy (BLE) packet, individuals can signal their desire to opt out of visual capture. Compatible hardware detects this signal and redacts the bystander's face in real time.
 
 This document outlines our strategy to mobilize privacy organizations, apply legislative pressure on hardware manufacturers, and establish a global compliance alliance.
 
@@ -56,7 +56,7 @@ We cannot rely on hardware vendors to support visual opt-outs out of goodwill. W
 ## 4. Advocacy Coalition Toolkit
 
 To join the Coalition or coordinate policy, advocates are provided with:
-1.  **Draft IETF Spec:** Located at `/production_assets/standards/draft-stuart-blurbubble-opt-out-03.txt`.
+1.  **Open Draft Spec & SDK:** Located at `/production_assets/sdk/OPEN_SPEC_BB_BLE_V1.md` (with historical early draft archived at `/production_assets/standards/draft-stuart-blurbubble-opt-out-03.txt`).
 2.  **Open-Source Hardware Designs:** nRF52840 firmware located at `/production_assets/firmware/nrf52840_beacon.cpp` to manufacture child-safe backpack fobs.
 3.  **Mobile Reference App:** Kotlin/Swift bridges allowing existing smartphones to act as opt-out beacons immediately.
 

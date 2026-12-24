@@ -145,7 +145,7 @@ I Claim:
 18. **The system of Claim 1,** wherein the host control device initiates connection synchronization and firmware updates with localized physical beacons using an interactive client-side Web Bluetooth API adapter interface.
 
 19. **The system of Claim 1,** further comprising a coordinated, multi-modal transmitter configured to broadcast spatial privacy opt-out instructions across a plurality of physical layers, wherein said physical layers are selected from the group consisting of:
-    *   a Bluetooth Low Energy (BLE) radio frequency channel (conforming to IETF RFC-9402 standard);
+    *   a Bluetooth Low Energy (BLE) radio frequency channel (conforming to the BB-BLE-v1 open draft protocol; non-IETF, formerly labeled RFC-9402 internally);
     *   a Wi-Fi SSID beacon frame channel broadcasting a standard visual opt-out SSID string;
     *   an acoustic ultrasonic channel modulating an inaudible high-frequency audio carrier between 18kHz and 22kHz;
     *   a commercial tracker remapping channel configured to translate static public advertising identifiers from commercial tags into active visual opt-out triggers; and
