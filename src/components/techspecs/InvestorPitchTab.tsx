@@ -197,7 +197,7 @@ export function InvestorPitchTab({ onAddLog }: InvestorPitchTabProps) {
           <div className="bg-slate-950/40 p-4 rounded-xl border border-slate-800/60">
             <span className="font-bold text-white block mb-1">Digital Trespass Legislation</span>
             <p className="text-slate-400 font-sans">
-              Emerging privacy frameworks give venues and citizens a machine-readable mechanism to assert physical space recording boundaries. RFC-9402 BLE/NAN envelopes provide an industry-standard signal.
+              Emerging privacy frameworks give venues and citizens a machine-readable mechanism to assert physical space recording boundaries. BB-BLE-v1 BLE/NAN envelopes provide an industry-standard signal.
             </p>
           </div>
         </div>
@@ -287,7 +287,7 @@ export function InvestorPitchTab({ onAddLog }: InvestorPitchTabProps) {
               <div className="flex items-start gap-2">
                 <Check className="w-3.5 h-3.5 text-purple-400 shrink-0 mt-0.5" />
                 <span>
-                  <strong>Hardware Pilots:</strong> Flash ESP32-S3 or nRF52840 nodes and validate RFC-9402 CRC-16 frames over serial or GATT.
+                  <strong>Hardware Pilots:</strong> Flash ESP32-S3 or nRF52840 nodes and validate BB-BLE-v1 CRC-16 frames over serial or GATT.
                 </span>
               </div>
               <div className="flex items-start gap-2">
@@ -539,7 +539,7 @@ export function InvestorPitchTab({ onAddLog }: InvestorPitchTabProps) {
               <div>
                 <span className="text-xs font-semibold text-white block">Draft a 10-Slide Investor Deck</span>
                 <span className="text-[10px] text-slate-400 font-sans block mt-0.5">
-                  Present the venue pilot unit economics, RFC-9402 moat, and go-to-market wedge.
+                  Present the venue pilot unit economics, BB-BLE-v1 moat, and go-to-market wedge.
                 </span>
               </div>
             </label>

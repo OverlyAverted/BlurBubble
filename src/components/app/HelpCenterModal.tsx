@@ -144,7 +144,7 @@ export const HelpCenterModal: React.FC<HelpCenterModalProps> = ({
                   Welcome to BlurBubble™ Privacy Hub
                 </h3>
                 <p className="text-xs text-slate-400 leading-relaxed max-w-2xl">
-                  BlurBubble™ combines immediate on-device privacy tools (zero-EXIF photo/webcam redaction, ECDSA P-256 Privacy Passports, Safe-Zone doorway signage, and Web Serial ESP32 flashing) with interactive RFC-9402 protocol simulators for camera manufacturers.
+                  BlurBubble™ combines immediate on-device privacy tools (zero-EXIF photo/webcam redaction, ECDSA P-256 Privacy Passports, Safe-Zone doorway signage, and Web Serial ESP32 flashing) with interactive BB-BLE-v1 protocol simulators for camera manufacturers.
                 </p>
               </div>
               <button
@@ -261,7 +261,7 @@ export const HelpCenterModal: React.FC<HelpCenterModalProps> = ({
                       <div className="p-4 bg-amber-950/15 border border-amber-500/30 rounded-xl space-y-2">
                         <span className="text-amber-300 text-xs font-bold block">Protocol &amp; Ecosystem Simulators</span>
                         <ul className="text-[11px] text-slate-300 space-y-1 list-disc pl-4">
-                          <li>No software can force third-party locked cameras (e.g. Meta Ray-Ban) to blur unless the maker adopts RFC-9402</li>
+                          <li>No software can force third-party locked cameras (e.g. Meta Ray-Ban) to blur unless the maker adopts BB-BLE-v1</li>
                           <li>Audio Crawlers, Street Bystander Walks &amp; RF Threat Maps are visual sandboxes demonstrating opt-out behavior</li>
                           <li>Web USB/Serial flashing &amp; physical BLE beacons test real radio emission frames</li>
                         </ul>
@@ -283,7 +283,7 @@ export const HelpCenterModal: React.FC<HelpCenterModalProps> = ({
                           Active Signal Broadcasting
                         </h5>
                         <p className="text-xs text-slate-400 leading-relaxed">
-                          Configures your rolling RFC-9402 opt-out profile and broadcast range parameters for paired ESP32 hardware beacons and compatible smart-camera readers.
+                          Configures your rolling BB-BLE-v1 opt-out profile and broadcast range parameters for paired ESP32 hardware beacons and compatible smart-camera readers.
                         </p>
                       </div>
                       <div className="p-4 bg-slate-950/30 border border-slate-800 rounded-xl space-y-1.5">
@@ -399,7 +399,7 @@ export const HelpCenterModal: React.FC<HelpCenterModalProps> = ({
                       <div className="pt-2 space-y-1">
                         <h5 className="text-xs font-bold text-white">Q: Does this app physically block a stranger&apos;s locked smart glasses on its own?</h5>
                         <p className="text-xs text-slate-400 leading-relaxed">
-                          No. No phone app can override another person&apos;s closed-source camera sensor without the camera manufacturer supporting an opt-out standard like RFC-9402 (or dedicated venue IR/RF hardware where legal). Today, BlurBubble gives you immediate local photo redaction, signed Privacy Passports, Safe-Zone signage for venues, and ESP32 hardware prototyping.
+                          No. No phone app can override another person&apos;s closed-source camera sensor without the camera manufacturer supporting an opt-out standard like BB-BLE-v1 (or dedicated venue IR/RF hardware where legal). Today, BlurBubble gives you immediate local photo redaction, signed Privacy Passports, Safe-Zone signage for venues, and ESP32 hardware prototyping.
                         </p>
                       </div>
                       <div className="pt-3 space-y-1">

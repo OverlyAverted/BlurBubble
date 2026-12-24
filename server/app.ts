@@ -8,6 +8,7 @@ import { registerOutreachRoutes } from "./routes/outreachRoutes";
 import { registerAutomationRoutes } from "./routes/automationRoutes";
 import { registerVenueRoutes } from "./routes/venueRoutes";
 import { registerTrustRoutes } from "./routes/trustRoutes";
+import { registerTrustListRoutes } from "./routes/trustListRoutes";
 import { registerDiscoveryRoutes } from "./routes/discoveryRoutes";
 import { renderRobotsTxt, renderSitemapXml } from "./lib/seoMeta";
 
@@ -144,6 +145,7 @@ export function createApiApp(options: ApiAppOptions = {}): express.Express {
   registerVenueRoutes(apiRouter);
   registerTrustRoutes(apiRouter);
   registerDiscoveryRoutes(apiRouter);
+  registerTrustListRoutes(app, apiRouter);
   app.use("/api", apiRouter);
 
   // Return JSON 404 for unknown API endpoints instead of falling through to SPA HTML

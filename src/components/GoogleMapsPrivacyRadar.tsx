@@ -818,7 +818,7 @@ export function GoogleMapsPrivacyRadar({
             <span className="text-slate-300">5 Smart Cameras/Beacons</span>
             <span className="text-emerald-400 font-bold">100% Deflected</span>
           </div>
-          <span className="text-[9px] font-mono text-slate-500 block">RFC-9402 Compliance Handshakes Verified</span>
+          <span className="text-[9px] font-mono text-slate-500 block">BB-BLE-v1 Compliance Handshakes Verified</span>
         </div>
 
         <div className="bg-slate-900/60 border border-slate-800 p-3 rounded-xl space-y-1">

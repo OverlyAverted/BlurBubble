@@ -182,7 +182,7 @@ export function CryptoVaultTab({
       <Suspense
         fallback={
           <div className="p-8 rounded-2xl bg-slate-900/60 border border-slate-800 text-xs font-mono text-slate-400">
-            Loading RFC-9402 Protocol &amp; Silicon Workbench...
+            Loading BB-BLE-v1 Protocol &amp; Silicon Workbench...
           </div>
         }
       >

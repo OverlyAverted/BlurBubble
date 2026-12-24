@@ -150,7 +150,7 @@ class BlurBubbleBroadcaster: NSObject, CBPeripheralManagerDelegate {
     private var currentToken = "BB_OPT_OUT_INIT"
 
     override init() {
-        self.serviceUUID = CBUUID(string: "FE69") // RFC-9402 Reserved Identifier
+        self.serviceUUID = CBUUID(string: "FE69") // BB-BLE-v1 Reserved Identifier
         super.init()
         self.peripheralManager = CBPeripheralManager(delegate: self, queue: nil)
     }
@@ -484,7 +484,7 @@ static void start_blurbubble_adv(void) {
     m_adv_params.properties.type = BLE_GAP_ADV_TYPE_NONCONNECTABLE_NONSCANNABLE_UNDIRECTED;
     m_adv_params.interval = MSEC_TO_UNITS(ADV_INTERVAL_MS, BLE_GAP_ADV_INTERVAL_MIN_UNIT);
     m_adv_params.duration = BLE_GAP_ADV_FOREVER;
-    // Encode 12-byte RFC-9402 packet under Manufacturer ID 0xFE69 & enter SYSTEM_ON sleep
+    // Encode 12-byte BB-BLE-v1 packet under Manufacturer ID 0xFE69 & enter SYSTEM_ON sleep
 }
 
 int main(void) {
@@ -499,7 +499,7 @@ int main(void) {
           </div>
         )}
 
-        {/* SUB-TAB 3: RFC-9402 PROPOSAL */}
+        {/* SUB-TAB 3: BB-BLE-v1 PROPOSAL */}
         {codeSubTab === 'standards' && (
           <div className="space-y-6 animate-fadeIn font-sans">
             <div className="bg-slate-950/40 rounded-xl p-4 border border-slate-800 text-xs text-slate-300 leading-relaxed space-y-2">
@@ -572,7 +572,7 @@ Abstract
                 B2B OEM Compliance SDK: Native Listening &amp; Hardware Redaction Reference
               </p>
               <p>
-                For camera hardware vendors, spatial computing systems, and wearable recording manufacturers, native integration with the <strong className="text-emerald-400">BlurBubble RFC-9402 Signal Protocol</strong> is divided into two decoupled background tasks:
+                For camera hardware vendors, spatial computing systems, and wearable recording manufacturers, native integration with the <strong className="text-emerald-400">BB-BLE-v1 Open Draft Protocol</strong> (legacy internal alias: RFC-9402) is divided into two decoupled background tasks:
               </p>
               <ul className="list-disc pl-5 space-y-2 text-slate-400">
                 <li>

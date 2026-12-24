@@ -64,7 +64,7 @@ export default function NDAGatekeeper({ onAccept }: NDAGatekeeperProps) {
             BlurBubble Privacy Workspace
           </h2>
           <p className="text-xs sm:text-sm text-slate-400 mt-1 max-w-md">
-            Welcome to the open-source demonstration portal for <span className="text-emerald-400 font-bold">BlurBubble™</span>. This interactive workspace simulates our spatial opt-out protocol (RFC-9402) designed under the GPLv3 License.
+            Welcome to the open-source demonstration portal for <span className="text-emerald-400 font-bold">BlurBubble™</span>. This interactive workspace simulates our spatial opt-out protocol (BB-BLE-v1) designed under the GPLv3 License.
           </p>
         </div>
 
@@ -157,7 +157,7 @@ export default function NDAGatekeeper({ onAccept }: NDAGatekeeperProps) {
                 <strong>1. GNU GPLv3 Copyleft Model:</strong> This project is distributed under the GNU General Public License v3. Permission is granted to run, study, share, and modify this source code for any educational or developer purpose, provided all downstream derivative works are also open-source.
               </p>
               <p>
-                <strong>2. Community Safeguards:</strong> In alignment with collaborative open-source principles, any standard protocol or firmware modifications should remain interoperable with the public BlurBubble Beacon Specification (RFC-9402).
+                <strong>2. Community Safeguards:</strong> In alignment with collaborative open-source principles, any standard protocol or firmware modifications should remain interoperable with the public BlurBubble Beacon Specification (BB-BLE-v1).
               </p>
             </div>
 
@@ -234,7 +234,7 @@ export default function NDAGatekeeper({ onAccept }: NDAGatekeeperProps) {
             <span className="w-2 h-2 rounded-full bg-emerald-500 animate-ping"></span>
             <span>BLURBUBBLE OPEN-SOURCE BETA WORKSPACE</span>
           </div>
-          <span>ALIGNED WITH RFC-9402 PROTOCOLS</span>
+          <span>ALIGNED WITH BB-BLE-v1 PROTOCOLS</span>
         </div>
       </motion.div>
     </div>

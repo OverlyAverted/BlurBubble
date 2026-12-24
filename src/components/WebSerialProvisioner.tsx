@@ -175,7 +175,7 @@ export default function WebSerialProvisioner({ state, onAddLog }: WebSerialProvi
       }
       port = await serialApi.requestPort();
       await port.open({ baudRate: 115200 });
-      appendSerialLog('Listening for hardware RX telemetry & RFC-9402 hex frames (4s window)...');
+      appendSerialLog('Listening for hardware RX telemetry & BB-BLE-v1 hex frames (4s window)...');
 
       if (port.readable) {
         const activeReader = port.readable.getReader();

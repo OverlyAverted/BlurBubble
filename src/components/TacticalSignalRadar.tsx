@@ -36,7 +36,7 @@ interface TacticalSignalRadarProps {
 }
 
 const DEFAULT_THREAT_NODES: RadarNode[] = [
-  { id: 'com-1', name: 'Community Beacon #140', type: 'community', x: 24, y: 28, distanceMeters: 9, batteryPercent: 84, isActive: true, isCompliant: true, details: 'Pocket RFC-9402 beacon actively shielding radius.' },
+  { id: 'com-1', name: 'Community Beacon #140', type: 'community', x: 24, y: 28, distanceMeters: 9, batteryPercent: 84, isActive: true, isCompliant: true, details: 'Pocket BB-BLE-v1 beacon actively shielding radius.' },
   { id: 'com-2', name: 'Community Beacon #281', type: 'community', x: 76, y: 66, distanceMeters: 11, batteryPercent: 71, isActive: true, isCompliant: true, details: 'Storefront doorway safe-zone beacon.' },
   { id: 'cam-1', name: 'Street Dome CCTV #09', type: 'camera', x: 30, y: 36, distanceMeters: 8, batteryPercent: 100, isActive: true, isCompliant: true, details: 'Redacting faces automatically inside beacon envelope.' },
   { id: 'cam-2', name: 'Retail AI Facerec Rig', type: 'camera', x: 72, y: 24, distanceMeters: 18, batteryPercent: 100, isActive: true, isCompliant: false, details: 'Unregulated scanner outside active beacon perimeter.' },

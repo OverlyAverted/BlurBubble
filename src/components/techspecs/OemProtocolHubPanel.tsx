@@ -172,6 +172,37 @@ export function OemProtocolHubPanel() {
             </div>
           ))}
         </div>
+
+        {/* TX & RX Reference Readiness Matrix */}
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-3 pt-2 border-t border-slate-800/80">
+          <div className="rounded-xl bg-slate-900/60 border border-emerald-500/25 p-3.5 space-y-1.5">
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-[11px] font-mono font-bold text-emerald-400 uppercase tracking-wider">
+                Ready in Repo · TX &amp; RX Reference Kit
+              </span>
+              <span className="text-[10px] font-mono text-emerald-300/90">10/10 vectors</span>
+            </div>
+            <p className="text-[11px] text-slate-300 leading-relaxed">
+              <strong>TX:</strong> ESP32-C3 &amp; nRF52840 firmware, WebSerial provisioner, and Capacitor iOS/Android TX+RX BLE plugins.{' '}
+              <strong>RX:</strong>{' '}
+              <code className="text-emerald-300">bb_ble_v1_receiver.h</code> (zero-alloc C99),{' '}
+              <code className="text-emerald-300">BbBleV1Receiver.swift</code>,{' '}
+              <code className="text-emerald-300">BbBleV1Receiver.kt</code>, and{' '}
+              <code className="text-emerald-300">verify_conformance.mjs</code> with CRC-16/MODBUS, -70 dBm RSSI gate, 10s TTL cache, and opcode arbitration.
+            </p>
+          </div>
+          <div className="rounded-xl bg-slate-900/60 border border-amber-500/25 p-3.5 space-y-1.5">
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-[11px] font-mono font-bold text-amber-400 uppercase tracking-wider">
+                OEM / Lab Side · Still Required
+              </span>
+              <span className="text-[10px] font-mono text-amber-300/90">Production</span>
+            </div>
+            <p className="text-[11px] text-slate-300 leading-relaxed">
+              Camera ISP/NPU pipeline hooks, spatial face-to-beacon binding (AoA/UWB/Channel Sounding for crowds), CA-backed C2PA trust-list &amp; OpenID4VP venue issuer registries, measured power/latency lab benchmarks, FCC/CE hardware certification, and signed native app-store builds.
+            </p>
+          </div>
+        </div>
       </div>
 
       {/* 2. Copy-Paste Reference Decoders */}

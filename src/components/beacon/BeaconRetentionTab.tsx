@@ -79,7 +79,7 @@ export const BeaconRetentionTab: React.FC<BeaconRetentionTabProps> = ({
     <div className="p-4 bg-slate-950/60 border border-slate-800 rounded-xl flex items-start gap-3 mt-4 text-xs text-slate-400">
       <Info className="w-4 h-4 text-emerald-400 shrink-0 mt-0.5" />
       <p className="leading-relaxed font-sans">
-        <strong>Capability Note:</strong> Your selection is saved locally in your browser and included in generated RFC-9402 protocol declarations. External camera compliance depends on device adoption of the standard.
+        <strong>Capability Note:</strong> Your selection is saved locally in your browser and included in generated BB-BLE-v1 protocol declarations. External camera compliance depends on device adoption of the standard.
       </p>
     </div>
   </motion.div>

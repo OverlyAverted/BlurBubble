@@ -55,8 +55,8 @@ const DEFAULT_TARGETS: CompetitionTarget[] = [
     contactDept: 'Wearables & Privacy Standards',
     prizeOrGrantAmount: 'Platform Licensing',
     deadline: 'Rolling Q3',
-    keyRelevance: 'Native RFC-9402 BLE opt-out integration for smart glasses bystander redaction.',
-    pitchAngle: 'Native RFC-9402 BLE Beacon Opt-Out Standard for Smart Glasses',
+    keyRelevance: 'Native BB-BLE-v1 BLE opt-out integration for smart glasses bystander redaction.',
+    pitchAngle: 'Native BB-BLE-v1 BLE Beacon Opt-Out Standard for Smart Glasses',
   },
   {
     id: 'apple-vision-wearables',
@@ -67,7 +67,7 @@ const DEFAULT_TARGETS: CompetitionTarget[] = [
     prizeOrGrantAmount: 'MFi Certification Track',
     deadline: 'Rolling',
     keyRelevance: 'Hardware handshake for spatial video opt-out around registered beacons.',
-    pitchAngle: 'Privacy-Preserving Spatial Capture Protocol (RFC-9402)',
+    pitchAngle: 'Privacy-Preserving Spatial Capture Protocol (BB-BLE-v1)',
   },
   {
     id: 'ieee-privacy-award',
@@ -78,7 +78,7 @@ const DEFAULT_TARGETS: CompetitionTarget[] = [
     prizeOrGrantAmount: '$100,000 Grant',
     deadline: 'Oct 15, 2026',
     keyRelevance: 'Open physical-layer opt-out specification with browser Web Crypto verification.',
-    pitchAngle: 'BlurBubble RFC-9402: Decentralized Citizen Privacy Shield',
+    pitchAngle: 'BlurBubble BB-BLE-v1: Decentralized Citizen Privacy Shield',
   },
   {
     id: 'eff-open-hardware-grant',
@@ -194,7 +194,7 @@ export const TechOutreachHub: React.FC<{
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-2 mb-1 text-xs font-mono text-slate-400">
-              <span>RFC-9402 Partnership &amp; Outreach Lab</span>
+              <span>BB-BLE-v1 Partnership &amp; Outreach Lab</span>
               {serverHealth.loaded && (
                 <>
                   <span aria-hidden="true">·</span>

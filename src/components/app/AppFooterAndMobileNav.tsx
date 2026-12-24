@@ -32,7 +32,7 @@ export function AppFooterAndMobileNav({
     <>
       <footer className="border-t border-slate-900 pt-8 pb-[calc(5.5rem+env(safe-area-inset-bottom))] lg:pb-8 text-center text-slate-500 text-xs">
         <div className="max-w-7xl mx-auto px-4 space-y-3">
-          <p>BlurBubble Opt-Out Shield Protocol (RFC-9402) &middot; Offline-First Zero-PII Architecture</p>
+          <p>BlurBubble Opt-Out Shield Protocol (BB-BLE-v1) &middot; Offline-First Zero-PII Architecture</p>
           <div className="flex flex-wrap items-center justify-center gap-4 text-[11px] font-mono">
             <button
               type="button"
@@ -63,7 +63,7 @@ export function AppFooterAndMobileNav({
                   if (navigator.share) {
                     await navigator.share({
                       title: 'BlurBubble Privacy Shield',
-                      text: 'Protect your face and space from unauthorized smart-camera recording with RFC-9402.',
+                      text: 'Protect your face and space from unauthorized smart-camera recording with BB-BLE-v1.',
                       url: shareUrl,
                     });
                     setShareStatusMessage('Shared BlurBubble link.');

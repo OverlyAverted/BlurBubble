@@ -100,7 +100,7 @@ export default function PublicLegalModal({
               {tab === 'privacy' ? (
                 <>
                   <div className="p-4 rounded-2xl bg-slate-950 border border-emerald-500/25 text-slate-200">
-                    <strong className="text-emerald-300">App Store Data Nutrition Summary:</strong> Data Not Collected. All core privacy shield settings, RFC-9402 beacons, ECDSA P-256 keys, and visual redaction filters operate strictly on your device.
+                    <strong className="text-emerald-300">App Store Data Nutrition Summary:</strong> Data Not Collected. All core privacy shield settings, BB-BLE-v1 beacons, ECDSA P-256 keys, and visual redaction filters operate strictly on your device.
                   </div>
                   <div className="space-y-2">
                     <h3 className="font-bold text-white">Local Storage &amp; Cryptography</h3>
@@ -132,7 +132,7 @@ export default function PublicLegalModal({
                   <div className="space-y-2">
                     <h3 className="font-bold text-white">Selective Recording Protocol</h3>
                     <p>
-                      RFC-9402 optical opt-out signals instruct compliant cameras to selectively mask opted-out faces without disabling bystander photography in lawful public spaces. Users remain responsible for local compliance signage and privacy laws.
+                      BB-BLE-v1 optical opt-out signals instruct compliant cameras to selectively mask opted-out faces without disabling bystander photography in lawful public spaces. Users remain responsible for local compliance signage and privacy laws.
                     </p>
                   </div>
                   <div className="space-y-2">

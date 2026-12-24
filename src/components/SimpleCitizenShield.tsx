@@ -471,7 +471,7 @@ export default function SimpleCitizenShield({
               </h1>
               <p className="text-xs sm:text-sm text-slate-400 mt-1 max-w-xl leading-relaxed break-words">
                 {state.isBroadcasting
-                  ? `Broadcasting continuous RFC-9402 opt-out signal. Nearby smart glasses, drones, and AI cameras are requested to apply ${state.privacyLevel.replace('_', ' ')} within ${state.rangeMeters} meters.`
+                  ? `Broadcasting continuous BB-BLE-v1 open opt-out signal. Compatible smart glasses, drones, and cameras are requested to apply ${state.privacyLevel.replace('_', ' ')} within ${state.rangeMeters} meters.`
                   : 'Your device is silent. Smart cameras and facial recognition systems will not receive automated blur or opt-out requests.'}
               </p>
             </div>
@@ -683,18 +683,29 @@ export default function SimpleCitizenShield({
         </div>
       </div>
 
-      {/* Focused Street Mission Tools Bar (Hardware Receiver, Upload Discovery, Storage Choice) */}
+      {/* Focused Street Mission Tools Bar (Two Clean Doors: Citizen Core vs Developers & Venues) */}
       <div className="bg-slate-950/60 border border-slate-800/80 rounded-2xl p-3 space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-2 px-1">
-          <div className="text-[11px] font-mono uppercase tracking-wider text-slate-400 font-bold">
-            Street Shield Mission Tools
+          <div className="flex items-center gap-3">
+            <span className="text-[11px] font-mono uppercase tracking-wider text-slate-400 font-bold">
+              Street Shield Mission Tools
+            </span>
+            {onOpenCommercialKit && (
+              <button
+                type="button"
+                onClick={onOpenCommercialKit}
+                className="text-[11px] font-mono text-emerald-400 hover:text-emerald-300 underline underline-offset-4 cursor-pointer"
+              >
+                Developers &amp; Venues →
+              </button>
+            )}
           </div>
           <div className="flex flex-wrap items-center gap-1.5">
             {(
               [
-                { id: 'receiver', label: 'Receiver & Field Tests' },
-                { id: 'discovery', label: 'Upload Discovery & Takedowns' },
-                { id: 'storage', label: 'Data & Storage Choice' },
+                { id: 'receiver', label: 'My Tags & Receiver' },
+                { id: 'discovery', label: 'Uploads & Takedowns' },
+                { id: 'storage', label: 'Data & Storage' },
               ] as const
             ).map((item) => {
               const active = missionPanel === item.id;

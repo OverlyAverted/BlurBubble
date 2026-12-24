@@ -1,0 +1,22 @@
+BlurBubble Dual-Licensing Summary
+Copyright (C) 2026 Paul Stuart (overly.averted@icloud.com)
+
+This repository contains two clearly separated license scopes:
+
+1. Open Wire Protocol & Reference SDK (`production_assets/sdk/`)
+   - Protocol ID: BB-BLE-v1 (Open Draft — not an IETF RFC)
+   - License: Apache License 2.0 WITH RAND-Zero Patent Non-Assertion Pledge
+   - Full terms: production_assets/sdk/OPEN_SPEC_BB_BLE_V1.md and
+     production_assets/sdk/PATENT_PLEDGE.md
+   - Anyone (including commercial hardware and smart-glasses makers) may
+     implement, decode, and broadcast BB-BLE-v1 royalty-free.
+
+2. Consumer Web/PWA Application (`src/`, `server/`, `public/`)
+   - License: GNU General Public License v3.0 (GPL-3.0-only)
+   - Full text: docs/LICENSE.md
+   - Free to use, study, modify, and redistribute under GPLv3 terms.
+
+3. Commercial / OEM Enterprise Licensing
+   - Closed-source integration of BlurBubble dashboards, venue compliance tools,
+     or SLA-backed services is available under a separate Commercial License.
+   - Inquiries: Paul Stuart <overly.averted@icloud.com>

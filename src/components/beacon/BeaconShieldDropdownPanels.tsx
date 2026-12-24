@@ -180,7 +180,7 @@ export function BeaconShieldDropdownPanels({
               {
                 key: 'facialRecognitionOptOut' as const,
                 icon: <ShieldAlert className="w-3.5 h-3.5 text-emerald-400" />,
-                title: 'Facial Opt-Out (RFC-9402)',
+                title: 'Facial Opt-Out (BB-BLE-v1)',
                 desc: 'Opt out of AI facial vision & smart glasses',
               },
               {

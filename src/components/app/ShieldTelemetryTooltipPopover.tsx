@@ -154,7 +154,7 @@ export default function ShieldTelemetryTooltipPopover({
                 </span>
               </div>
               <span className="text-[8px] font-mono text-slate-400 block">
-                RFC-9402 Signal Propagation Model
+                BB-BLE-v1 Signal Propagation Model
               </span>
             </div>
           </div>

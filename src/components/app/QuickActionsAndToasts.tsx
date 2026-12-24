@@ -254,7 +254,7 @@ export const QuickActionsAndToasts: React.FC<QuickActionsAndToastsProps> = ({
                       });
                       triggerAlert(
                         'Privacy Broadcast Resumed',
-                        'Localized RFC-9402 opt-out profile active.',
+                        'Localized BB-BLE-v1 opt-out profile active.',
                         'blocking'
                       );
                     }

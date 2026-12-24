@@ -747,7 +747,7 @@ export default function AudioLab({ citizenState, addLog, isActive }: AudioLabPro
           </div>
           <span className="text-emerald-400 font-extrabold uppercase flex items-center gap-1">
             <CheckCircle className="w-3 h-3 text-emerald-400" />
-            Vocal Cryptographic opt-out standard (RFC-9402) satisfied
+            Vocal Cryptographic opt-out standard (BB-BLE-v1) satisfied
           </span>
           <span>AUDIO ENGINE: WEB_AUDIO_API</span>
         </div>

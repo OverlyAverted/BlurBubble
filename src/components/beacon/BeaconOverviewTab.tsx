@@ -443,7 +443,7 @@ export function BeaconOverviewTab({
                 </h3>
                 <p className="text-xs text-slate-400 max-w-md mx-auto leading-relaxed">
                   {state.isBroadcasting
-                    ? 'Broadcasting encrypted opt-out telemetry (RFC-9402). Nearby smart glasses, AI cameras, and acoustic pods are forbidden from capturing or storing your identity.'
+                    ? 'Broadcasting encrypted opt-out telemetry (BB-BLE-v1). Nearby smart glasses, AI cameras, and acoustic pods are forbidden from capturing or storing your identity.'
                     : 'Beacon is in low-power standby mode. Tap the emblem or click Activate to broadcast localized privacy protection.'}
                 </p>
 

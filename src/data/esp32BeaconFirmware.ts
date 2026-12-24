@@ -33,13 +33,13 @@ export function buildSerialProvisionCommand(
 }
 
 export const ESP32_BEACON_ARDUINO_INO = `/**
- * BlurBubble RFC-9402 Privacy Opt-Out Hardware Beacon Firmware
+ * BlurBubble BB-BLE-v1 Privacy Opt-Out Hardware Beacon Firmware
  * Target: ESP32 / ESP32-S3 / ESP32-C3 (Arduino Core >= 2.0)
  *
  * Exposes:
  *  - BLE Service 0xFD70 (Opt-Out Policy Characteristic 0xFD71)
  *  - BLE Service 0x180F (Battery Service -> Level 0x2A19)
- *  - BLE Advertisement Service Data 0xFE69 (RFC-9402 Opt-Out Header)
+ *  - BLE Advertisement Service Data 0xFE69 (BB-BLE-v1 Opt-Out Header)
  *  - USB Web Serial Configurator @ 115200 baud (accepts BB_CFG JSON commands)
  */
 
@@ -175,7 +175,7 @@ void loop() {
 }
 `;
 
-export const PLATFORMIO_INI_CONFIG = `; PlatformIO Project Configuration File for BlurBubble RFC-9402 Hardware Beacons
+export const PLATFORMIO_INI_CONFIG = `; PlatformIO Project Configuration File for BlurBubble BB-BLE-v1 Hardware Beacons
 ; Run: pio run -e esp32c3 --target upload
 
 [platformio]

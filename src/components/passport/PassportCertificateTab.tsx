@@ -80,7 +80,7 @@ export function PassportCertificateTab({
               {qrDataUrl ? (
                 <img
                   src={qrDataUrl}
-                  alt={`Scannable RFC-9402 QR Code for ${cryptoCredentials.shortId}`}
+                  alt={`Scannable BB-BLE-v1 QR Code for ${cryptoCredentials.shortId}`}
                   className="w-full h-full object-contain rounded"
                 />
               ) : (
@@ -228,7 +228,7 @@ export function PassportCertificateTab({
         </div>
         <ul className="text-xs text-slate-400 space-y-1.5 list-disc pl-4 leading-relaxed">
           <li>
-            <strong className="text-slate-200">RFC-9402 Standard:</strong> Establishes radio-frequency broadcast opt-out signaling over BLE 2.4 GHz for automated camera lens masking.
+            <strong className="text-slate-200">BB-BLE-v1 Standard:</strong> Establishes radio-frequency broadcast opt-out signaling over BLE 2.4 GHz for automated camera lens masking.
           </li>
           <li>
             <strong className="text-slate-200">GDPR Art. 5(1)(c) &amp; 21:</strong> Legally binds third-party commercial recording and AI training without express consent in public environments.

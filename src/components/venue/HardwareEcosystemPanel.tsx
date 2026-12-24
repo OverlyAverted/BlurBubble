@@ -71,7 +71,7 @@ export const HardwareEcosystemPanel: React.FC<HardwareEcosystemPanelProps> = ({
       JSON.stringify(contract, null, 2),
       'application/json'
     );
-    onBanner('Exported RFC-9402 smart-glasses companion SDK contract.');
+    onBanner('Exported BB-BLE-v1 smart-glasses companion SDK contract.');
   };
 
   return (

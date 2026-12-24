@@ -74,7 +74,7 @@ export const PrivacyToolsDirectoryModal: React.FC<PrivacyToolsDirectoryModalProp
                     </span>
                   </h2>
                   <p className="text-xs text-slate-400">
-                    Browse real browser/crypto tools separately from RFC-9402 protocol simulators.
+                    Browse real browser/crypto tools separately from BB-BLE-v1 protocol simulators.
                   </p>
                 </div>
               </div>

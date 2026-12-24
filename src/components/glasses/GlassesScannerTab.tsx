@@ -297,7 +297,7 @@ export const GlassesScannerViewport: React.FC<GlassesScannerViewportProps> = ({
                         </div>
                         <div className="bg-slate-900/40 p-1.5 rounded border border-slate-900">
                           <span className="text-slate-500 block text-[8px] uppercase">Handshake RFC</span>
-                          <span className="text-blue-400 font-bold block mt-0.5">RFC-9402 Compliant</span>
+                          <span className="text-blue-400 font-bold block mt-0.5">BB-BLE-v1 Compliant</span>
                         </div>
                       </div>
 

@@ -407,12 +407,12 @@ export const OpticalTelemetryRail: React.FC<OpticalTelemetryRailProps> = ({
         </label>
       </section>
 
-      {/* Section 4: Live RFC-9402 Policy-to-Redaction Loop */}
+      {/* Section 4: Live BB-BLE-v1 Policy-to-Redaction Loop */}
       <section className="pt-3 border-t border-slate-800 space-y-2.5">
         <div className="flex items-center justify-between">
           <span className="text-[11px] font-mono font-bold uppercase tracking-wider text-slate-400 flex items-center gap-1.5">
             <Radio className="w-3.5 h-3.5 text-cyan-400" />
-            <span>RFC-9402 Policy Loop</span>
+            <span>BB-BLE-v1 Policy Loop</span>
           </span>
         </div>
 

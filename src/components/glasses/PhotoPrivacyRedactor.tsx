@@ -47,6 +47,7 @@ import {
 } from './useRedactorCompute';
 import { useRedactorLiveExport } from './useRedactorLiveExport';
 import { SmartRedactionToolsBar } from './SmartRedactionToolsBar';
+import { LiveRxRedactionBridge } from './LiveRxRedactionBridge';
 
 interface PhotoPrivacyRedactorProps {
   citizenState: CitizenState;
@@ -837,6 +838,15 @@ export const PhotoPrivacyRedactor: React.FC<PhotoPrivacyRedactorProps> = ({
                 shiftSemitones: pitchSemitones,
               });
               setExportStatus(`Applied ${label} voice defense profile (${pitchSemitones > 0 ? `+${pitchSemitones}` : pitchSemitones} st).`);
+            }}
+          />
+
+          <LiveRxRedactionBridge
+            zones={zones}
+            onApplyDirective={({ maskMode: nextMask, keptZoneIds: nextKept, summary }) => {
+              setMaskMode(nextMask);
+              setKeptZoneIds(nextKept);
+              setExportStatus(summary);
             }}
           />
 

@@ -183,7 +183,7 @@ export const BeaconOverviewWidgets: React.FC<BeaconOverviewWidgetsProps> = ({
     try {
       const signedReport = await signStructuredAuditDocument({
         title: 'BLURBUBBLE™ SHIELD SIGNAL HISTORY & COMPLIANCE AUDIT REPORT',
-        standard: 'RFC-9402 Decentralized Opt-Out Beacon Standard',
+        standard: 'BB-BLE-v1 Decentralized Opt-Out Beacon Standard',
         exportTimestamp: new Date().toISOString(),
         beaconMetadata: {
           anonymousId: state.anonymousId || '0xFE69_DEFAULT',

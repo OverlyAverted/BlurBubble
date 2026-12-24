@@ -49,7 +49,7 @@ export function OemProtocolsPanel({
               onChange={(e) => setOemPayloadParams((prev) => ({ ...prev, scope: e.target.value }))}
               className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-cyan-500 font-mono"
             >
-              <option value="opt-out-global">opt-out-global (Default RFC-9402)</option>
+              <option value="opt-out-global">opt-out-global (Default BB-BLE-v1)</option>
               <option value="opt-out-school">opt-out-school (Zone Restricted)</option>
               <option value="opt-out-high-privacy">opt-out-high-privacy (Lockdown)</option>
             </select>

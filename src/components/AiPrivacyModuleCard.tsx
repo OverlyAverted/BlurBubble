@@ -348,7 +348,7 @@ export const AiPrivacyModuleCard: React.FC<AiPrivacyModuleCardProps> = ({
       btn: 'bg-amber-500/20 hover:bg-amber-500/30 border-amber-400 text-amber-300',
       title: 'Gemini AI Legal Opt-Out Notice Generator',
       tag: 'LEGAL AI',
-      sub: 'Generates RFC-9402 legal opt-out demands under BIPA, CCPA, GDPR & EU AI Act',
+      sub: 'Generates BB-BLE-v1 legal opt-out demands under BIPA, CCPA, GDPR & EU AI Act',
       actionLabel: loading ? 'Drafting Notice...' : 'Draft Cease-and-Desist Notice',
       Icon: Scale,
     },
@@ -702,7 +702,7 @@ export const AiPrivacyModuleCard: React.FC<AiPrivacyModuleCardProps> = ({
                   <span className="font-bold text-white truncate block">{audioResult.suspectedDeviceType}</span>
                 </div>
                 <div className="p-2.5 bg-slate-950 border border-slate-800 rounded-xl">
-                  <span className="text-[10px] text-slate-400 uppercase block mb-1">RFC-9402 Status</span>
+                  <span className="text-[10px] text-slate-400 uppercase block mb-1">BB-BLE-v1 Status</span>
                   <span className="font-bold text-cyan-300">{audioResult.rfc9402ComplianceStatus}</span>
                 </div>
               </div>

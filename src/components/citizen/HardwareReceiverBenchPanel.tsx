@@ -7,6 +7,7 @@ import {
   Radio,
   Send,
   Trash2,
+  Upload,
   XCircle,
 } from 'lucide-react';
 import type { CitizenState } from '../../types';
@@ -24,6 +25,10 @@ import {
   summarizeFieldTestRuns,
   type HardwareFieldTestRun,
 } from '../../lib/hardwareFieldTest';
+import {
+  analyzeRssiThresholds,
+  parseFieldTestImportText,
+} from '../../lib/fieldTestAnalyzer';
 import { downloadJson, downloadText } from '../../lib/downloadBlob';
 import { readLocalJson, writeLocalJson } from '../../lib/persistenceAdapter';
 
@@ -75,6 +80,7 @@ export function HardwareReceiverBenchPanel({
   const [blurLatencyMs, setBlurLatencyMs] = useState(18);
   const [batteryPercent, setBatteryPercent] = useState(100);
   const [notes, setNotes] = useState('');
+  const [importFeedback, setImportFeedback] = useState<string | null>(null);
 
   useEffect(() => {
     writeLocalJson(FIELD_TEST_STORAGE_KEY, runs);
@@ -99,6 +105,25 @@ export function HardwareReceiverBenchPanel({
   }, [receiverActive]);
 
   const summary = useMemo(() => summarizeFieldTestRuns(runs), [runs]);
+  const rssiAnalysis = useMemo(() => analyzeRssiThresholds(runs, 6), [runs]);
+
+  const handleImportLogsFile = async (file: File | null) => {
+    if (!file) return;
+    try {
+      const text = await file.text();
+      const { runs: imported, errors } = parseFieldTestImportText(text);
+      if (imported.length === 0) {
+        setImportFeedback(errors[0] || 'No valid field-test runs found in file.');
+        return;
+      }
+      setRuns((prev) => [...imported, ...prev].slice(0, 200));
+      setImportFeedback(
+        `Imported ${imported.length} run(s)${errors.length > 0 ? ` (${errors.length} row(s) skipped)` : ''}.`
+      );
+    } catch {
+      setImportFeedback('Unable to read imported file.');
+    }
+  };
 
   const handleBroadcastTestFrame = async () => {
     try {
@@ -106,8 +131,9 @@ export function HardwareReceiverBenchPanel({
         (entity) => entity.isActive && (entity.type === 'smart_tag' || /child|kid|minor/i.test(entity.name))
       );
       const rotation = hasActiveChildTag ? 90 : 300;
+      const rootSeed = state.anonymousId?.trim() || 'BLURBUBBLE_DEFAULT_SEED';
       const { tokenBytes } = await deriveEphemeralWireToken(
-        'BLURBUBBLE_DEFAULT_SEED',
+        rootSeed,
         Math.floor(Date.now() / 1000),
         rotation,
         8
@@ -332,6 +358,20 @@ export function HardwareReceiverBenchPanel({
             </p>
           </div>
           <div className="flex flex-wrap gap-2 shrink-0">
+            <label className="px-3 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 border border-slate-700 text-xs font-bold text-slate-200 flex items-center gap-1.5 cursor-pointer">
+              <Upload className="w-3.5 h-3.5 text-amber-400" />
+              <span>Import CSV/JSON</span>
+              <input
+                type="file"
+                accept=".csv,.json,text/csv,application/json"
+                className="sr-only"
+                onChange={(e) => {
+                  const file = e.target.files?.[0] ?? null;
+                  void handleImportLogsFile(file);
+                  e.target.value = '';
+                }}
+              />
+            </label>
             <button
               type="button"
               disabled={runs.length === 0}
@@ -352,6 +392,10 @@ export function HardwareReceiverBenchPanel({
             </button>
           </div>
         </div>
+
+        {importFeedback && (
+          <div className="text-[11px] font-mono text-amber-300">{importFeedback}</div>
+        )}
 
         {/* Summary Metrics (strictly from user-recorded runs) */}
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
@@ -378,6 +422,17 @@ export function HardwareReceiverBenchPanel({
             </div>
           </div>
         </div>
+
+        {rssiAnalysis && (
+          <div className="rounded-xl bg-slate-900/60 border border-emerald-500/25 p-3 flex flex-wrap items-center justify-between gap-2 text-[11px] font-mono">
+            <span className="text-emerald-300 font-bold">
+              Empirical RSSI Gate (6 m target): {rssiAnalysis.recommendedThresholdDbm} dBm
+            </span>
+            <span className="text-slate-300">
+              Precision {rssiAnalysis.bestPoint.precisionPercent}% · Recall {rssiAnalysis.bestPoint.recallPercent}% · F1 {rssiAnalysis.bestPoint.f1Score} ({rssiAnalysis.totalValidSamples} CRC-verified run{rssiAnalysis.totalValidSamples === 1 ? '' : 's'})
+            </span>
+          </div>
+        )}
 
         {/* Entry Form */}
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 pt-1">

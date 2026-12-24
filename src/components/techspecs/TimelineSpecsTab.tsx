@@ -44,7 +44,7 @@ export function TimelineSpecsTab() {
       description:
         "An unfamiliar patron wearing smart glasses, holding an action camera, or flying a drone starts recording video. The camera device's compliant background operating system scans for Bluetooth 5.4 and Wi-Fi probe alerts, identifying the opt-out signal within microseconds.",
       technical:
-        'Compliant hardware processors (Meta, Apple, Google, DJI, GoPro) register standard background listeners. Upon intercepting the RFC-9402 Manufacturer Specific flag (UUID 0xFE69), the device computes signal strength and pairs the metadata with local neural mesh models.',
+        'Compliant hardware processors (Meta, Apple, Google, DJI, GoPro) register standard background listeners. Upon intercepting the BB-BLE-v1 Manufacturer Specific flag (UUID 0xFE69), the device computes signal strength and pairs the metadata with local neural mesh models.',
     },
     {
       id: 4,

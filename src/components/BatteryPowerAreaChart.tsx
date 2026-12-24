@@ -148,7 +148,7 @@ export const BatteryPowerAreaChart: React.FC<BatteryPowerAreaChartProps> = ({ st
             </h5>
           </div>
           <p className="text-[10px] text-slate-400 font-sans">
-            Continuous RF power dissipation telemetry (mW) across active companion tags and keyfobs under RFC-9402 broadcast.
+            Continuous RF power dissipation telemetry (mW) across active companion tags and keyfobs under BB-BLE-v1 broadcast.
           </p>
         </div>
 

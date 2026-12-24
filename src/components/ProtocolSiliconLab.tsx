@@ -62,7 +62,7 @@ export function ProtocolSiliconLab({
   onUpdateCitizenState,
   onAddLog,
 }: ProtocolSiliconLabProps) {
-  // 1. Live RFC-9402 Wire Packet State
+  // 1. Live BB-BLE-v1 Wire Packet State
   const [privacyLevel, setPrivacyLevel] = useState<PrivacyLevel>(
     citizenState?.privacyLevel || 'strict_blur'
   );
@@ -195,7 +195,7 @@ export function ProtocolSiliconLab({
     onAddLog?.({
       id: `wire_${Date.now()}`,
       timestamp: new Date().toLocaleTimeString(),
-      scannerDevice: 'RFC-9402 Silicon Workbench',
+      scannerDevice: 'BB-BLE-v1 Silicon Workbench',
       deviceType: 'smart_glasses',
       actionTaken: 'WIRE_FRAME_SYNCED',
       privacyApplied: privacyLevel,
@@ -300,7 +300,7 @@ export function ProtocolSiliconLab({
           actionTaken: 'BLE_GATT_HARDWARE_PROBE',
           privacyApplied: probe.decodedRfc9402?.privacyLevel || privacyLevel,
           distanceMeters: 1,
-          details: `Connected ${probe.deviceName}${probe.batteryPercent !== null ? ` · Battery ${probe.batteryPercent}%` : ''}${probe.decodedRfc9402?.valid ? ' · RFC-9402 Valid' : ''}`,
+          details: `Connected ${probe.deviceName}${probe.batteryPercent !== null ? ` · Battery ${probe.batteryPercent}%` : ''}${probe.decodedRfc9402?.valid ? ' · BB-BLE-v1 Valid' : ''}`,
         });
       }
     } finally {
@@ -330,13 +330,13 @@ export function ProtocolSiliconLab({
       transition={{ duration: 0.2 }}
       className="space-y-6 text-slate-300"
     >
-      {/* 1. RFC-9402 Binary Wire-Format Forge & CRC-16 Verifier */}
+      {/* 1. BB-BLE-v1 Binary Wire-Format Forge & CRC-16 Verifier */}
       <div className="bg-slate-900/75 border border-slate-800 rounded-2xl p-6 space-y-5">
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 border-b border-slate-800 pb-4">
           <div className="space-y-1">
             <div className="inline-flex items-center gap-2 text-xs font-mono uppercase tracking-wider text-emerald-400">
               <Binary className="w-4 h-4" />
-              <span>RFC-9402 Binary Wire Protocol • Draft-03 &amp; nRF52840 Parity</span>
+              <span>BB-BLE-v1 Binary Wire Protocol • Draft-03 &amp; nRF52840 Parity</span>
             </div>
             <h3 className="text-lg font-bold text-white">
               Live BLE Packet Forge, CRC-16 Validator &amp; Hardware Duty Calculator
@@ -804,7 +804,7 @@ export function ProtocolSiliconLab({
                 className="px-3.5 py-2 rounded-xl bg-cyan-500 hover:bg-cyan-400 disabled:opacity-50 text-slate-950 font-mono font-bold text-xs flex items-center gap-1.5 transition cursor-pointer whitespace-nowrap"
               >
                 <Bluetooth className="w-3.5 h-3.5" />
-                <span>{gattBusy ? 'Scanning BLE...' : 'Scan RFC-9402 Beacons'}</span>
+                <span>{gattBusy ? 'Scanning BLE...' : 'Scan BB-BLE-v1 Beacons'}</span>
               </button>
 
               <button

@@ -68,7 +68,7 @@ export const AutomatedShieldEngine: React.FC<AutomatedShieldEngineProps> = ({
               ...citizenState,
               anonymousId: nextCryptoID
             });
-            setLastAutoAction(`Auto-Rotated Public ECC Key & RFC-9402 Beacon Token to [${nextCryptoID}]`);
+            setLastAutoAction(`Auto-Rotated Public ECC Key & BB-BLE-v1 Beacon Token to [${nextCryptoID}]`);
             setTotalActionsCount(c => c + 1);
 
             if (addLog) {
@@ -208,7 +208,7 @@ export const AutomatedShieldEngine: React.FC<AutomatedShieldEngineProps> = ({
             autoAcousticTakedowns: citizenState.autoAcousticTakedowns ?? true,
             autoPowerSaverThrottling: citizenState.autoPowerSaverThrottling ?? true
           },
-          complianceStandard: 'RFC-9402 Decentralized Opt-Out Protocol',
+          complianceStandard: 'BB-BLE-v1 Decentralized Opt-Out Protocol',
           signature: 'ECDSA-SHA256-AUTHENTICATED-LEDGER-LOG'
         },
         null,
@@ -326,7 +326,7 @@ export const AutomatedShieldEngine: React.FC<AutomatedShieldEngineProps> = ({
               {citizenState.autoAcousticTakedowns ?? true ? 'AUTO' : 'MANUAL'}
             </span>
             <span className="text-[9px] text-slate-500 font-normal">
-              RFC-9402 Crawl
+              BB-BLE-v1 Crawl
             </span>
           </div>
         </div>

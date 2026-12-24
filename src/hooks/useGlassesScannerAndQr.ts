@@ -118,7 +118,7 @@ export function useGlassesScannerAndQr({
 
     const steps = [
       { progress: 20, msg: 'Locking onto dynamic QR matrix...' },
-      { progress: 45, msg: 'Decrypting RFC-9402 compliance headers...' },
+      { progress: 45, msg: 'Decrypting BB-BLE-v1 compliance headers...' },
       { progress: 75, msg: 'Synchronizing symmetric opt-out shielding keys...' },
       { progress: 100, msg: 'Establishing encrypted spatial sandbox...' },
     ];

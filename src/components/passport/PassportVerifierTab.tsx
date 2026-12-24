@@ -389,7 +389,7 @@ export function PassportVerifierTab({
                 </div>
                 {c2paResult.manifest.assertions.rfc9402PolicyHex && (
                   <div className="p-2 rounded-lg bg-slate-950/70 border border-slate-800 col-span-2 sm:col-span-3 truncate">
-                    <span className="text-slate-500">RFC-9402 POLICY: </span>
+                    <span className="text-slate-500">BB-BLE-v1 POLICY: </span>
                     <span className="text-cyan-300">{c2paResult.manifest.assertions.rfc9402PolicyHex}</span>
                   </div>
                 )}

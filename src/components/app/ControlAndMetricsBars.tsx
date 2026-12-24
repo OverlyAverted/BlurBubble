@@ -269,7 +269,7 @@ export const ControlAndMetricsBars: React.FC<ControlAndMetricsBarsProps> = ({
                 </div>
 
                 <div className="min-w-0 bg-slate-950/40 border border-slate-850 p-4 rounded-xl space-y-1">
-                  <span className="text-[10px] text-slate-500 uppercase tracking-widest font-semibold block">RFC-9402 Spec</span>
+                  <span className="text-[10px] text-slate-500 uppercase tracking-widest font-semibold block">BB-BLE-v1 Spec</span>
                   <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
                     <span className="text-xl font-bold text-emerald-400 font-mono">100%</span>
                     <span className="text-xs text-slate-400 font-medium">Wire Compliant</span>

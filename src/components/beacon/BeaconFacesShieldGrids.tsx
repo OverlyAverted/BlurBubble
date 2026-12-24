@@ -40,7 +40,7 @@ export function BeaconFacesShieldGrids({
       <div className="bg-slate-950 border-2 border-slate-900/80 rounded-2xl overflow-hidden shadow-2xl relative">
         <div className="absolute top-0 right-0 p-3">
           <span className="text-[9px] font-mono text-emerald-400/60 uppercase tracking-widest bg-emerald-950/20 border border-emerald-900/40 px-2 py-0.5 rounded">
-            RFC-9402 Compliant
+            BB-BLE-v1 Compliant
           </span>
         </div>
 
@@ -131,7 +131,7 @@ export function BeaconFacesShieldGrids({
                 <div className="flex items-center justify-between">
                   <span className="text-xs font-bold text-white uppercase tracking-wide flex items-center gap-1.5">
                     <Globe className="w-3.5 h-3.5 text-emerald-400" />
-                    RFC-9402 Social Block
+                    BB-BLE-v1 Social Block
                   </span>
                   <span className="text-[8px] font-mono font-bold text-slate-500 uppercase px-1.5 py-0.5 rounded bg-slate-900">Opt-Out Header</span>
                 </div>
@@ -579,7 +579,7 @@ export function BeaconFacesShieldGrids({
                     <div className="flex items-center justify-between">
                       <span className="text-xs font-bold text-white uppercase tracking-wide flex items-center gap-1.5">
                         <CheckSquare className="w-3.5 h-3.5 text-emerald-400" />
-                        RFC-9402 Compliance Enforcer
+                        BB-BLE-v1 Compliance Enforcer
                       </span>
                       <span className="text-[8px] font-mono font-bold text-slate-500 uppercase px-1.5 py-0.5 rounded bg-slate-900">Physical Standard</span>
                     </div>
@@ -654,9 +654,9 @@ export function BeaconFacesShieldGrids({
 
                     if (state.euAiActShieldEnabled) activeBlocks.push('EU AI Act Article 5');
                     if (state.bipaDeletionEnabled) activeBlocks.push('BIPA Statutory Deletion');
-                    if (state.rfc9402ComplianceEnabled) activeBlocks.push('RFC-9402 Enforcer');
+                    if (state.rfc9402ComplianceEnabled) activeBlocks.push('BB-BLE-v1 Enforcer');
                     if (state.adversarialPoisoning) activeBlocks.push('Adversarial Pixel Poisoning');
-                    if (state.rfc9402SocialBlock) activeBlocks.push('RFC-9402 Outbound Headers');
+                    if (state.rfc9402SocialBlock) activeBlocks.push('BB-BLE-v1 Outbound Headers');
                     if (state.decoyPersonaBroadcast) activeBlocks.push('Decoy Ephemeral Broadcast');
                     if (state.regulatoryCeaseAndDesist) activeBlocks.push('BIPA/CCPA Exclusion Ledger');
                     if (state.mobileCamsBlock) activeBlocks.push('Universal Smartphone Blocker');
@@ -695,7 +695,7 @@ export function BeaconFacesShieldGrids({
                       logsList.push('  -> [BIPA LAW AUTOMATION] Triggered Illinois BIPA retroactive deletion demands with statutory penalty warnings.');
                     }
                     if (state.rfc9402ComplianceEnabled) {
-                      logsList.push('  -> [RFC-9402 COMPLIANCE] Emitting compliant opt-out signals, requiring recording devices to drop facial profiles.');
+                      logsList.push('  -> [BB-BLE-v1 COMPLIANCE] Emitting compliant opt-out signals, requiring recording devices to drop facial profiles.');
                     }
 
                     setFaceSearchLogs((prev) => [...prev, ...logsList]);

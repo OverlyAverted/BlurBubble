@@ -1,0 +1,84 @@
+{
+  "schemaVersion": "1.0.0",
+  "protocolId": "BB-BLE-v1-SPATIAL",
+  "license": "Apache-2.0 WITH RAND-Zero Patent Non-Assertion Pledge",
+  "config": {
+    "cameraHfovDeg": 78,
+    "angleToleranceDeg": 12,
+    "maxRangeMeters": 8,
+    "minRssiDbm": -70
+  },
+  "vectors": [
+    {
+      "id": "SPATIAL-01-DIRECT-LEFT-MATCH",
+      "description": "Left face (-23.4 deg) matches AoA beacon at -22 deg; right bystander (+23.4 deg) stays visible.",
+      "faces": [
+        { "xCenterNorm": 0.2, "widthNorm": 0.12 },
+        { "xCenterNorm": 0.8, "widthNorm": 0.12 }
+      ],
+      "beacons": [
+        { "privacyOpcode": 1, "childProtectionTag": false, "bearingDeg": -22, "distanceMeters": 3.0, "rssiDbm": -58 }
+      ],
+      "expected": [
+        { "shouldRedact": true, "privacyOpcode": 1, "reason": "bearing_direct" },
+        { "shouldRedact": false, "privacyOpcode": 0, "reason": "none" }
+      ]
+    },
+    {
+      "id": "SPATIAL-02-OUT-OF-FOV-IGNORED",
+      "description": "Beacon far off-axis (+65 deg) outside 78 deg HFOV + 12 deg tolerance does not blur center face.",
+      "faces": [
+        { "xCenterNorm": 0.5, "widthNorm": 0.14 }
+      ],
+      "beacons": [
+        { "privacyOpcode": 2, "childProtectionTag": false, "bearingDeg": 65, "distanceMeters": 2.5, "rssiDbm": -55 }
+      ],
+      "expected": [
+        { "shouldRedact": false, "privacyOpcode": 0, "reason": "none" }
+      ]
+    },
+    {
+      "id": "SPATIAL-03-AMBIGUOUS-CROWD-FALLBACK",
+      "description": "Two overlapping faces near 0 deg trigger bearing_ambiguous fallback so neither wearer leaks.",
+      "faces": [
+        { "xCenterNorm": 0.44, "widthNorm": 0.12 },
+        { "xCenterNorm": 0.56, "widthNorm": 0.12 }
+      ],
+      "beacons": [
+        { "privacyOpcode": 4, "childProtectionTag": true, "bearingDeg": 0, "distanceMeters": 2.0, "rssiDbm": -54 }
+      ],
+      "expected": [
+        { "shouldRedact": true, "privacyOpcode": 4, "reason": "bearing_ambiguous" },
+        { "shouldRedact": true, "privacyOpcode": 4, "reason": "bearing_ambiguous" }
+      ]
+    },
+    {
+      "id": "SPATIAL-04-OMNI-BLE-FAIL-CLOSED",
+      "description": "BLE RSSI-only beacon with no bearing blurs every face in frame safely (fail-closed).",
+      "faces": [
+        { "xCenterNorm": 0.25, "widthNorm": 0.1 },
+        { "xCenterNorm": 0.75, "widthNorm": 0.1 }
+      ],
+      "beacons": [
+        { "privacyOpcode": 3, "childProtectionTag": false, "bearingDeg": null, "distanceMeters": null, "rssiDbm": -62 }
+      ],
+      "expected": [
+        { "shouldRedact": true, "privacyOpcode": 3, "reason": "omni_fallback" },
+        { "shouldRedact": true, "privacyOpcode": 3, "reason": "omni_fallback" }
+      ]
+    },
+    {
+      "id": "SPATIAL-05-UWB-OUT-OF-RANGE",
+      "description": "Beacon beyond 8 m UWB max range is ignored even with strong RSSI.",
+      "faces": [
+        { "xCenterNorm": 0.5, "widthNorm": 0.14 }
+      ],
+      "beacons": [
+        { "privacyOpcode": 1, "childProtectionTag": false, "bearingDeg": 0, "distanceMeters": 11.5, "rssiDbm": -64 }
+      ],
+      "expected": [
+        { "shouldRedact": false, "privacyOpcode": 0, "reason": "none" }
+      ]
+    }
+  ]
+}

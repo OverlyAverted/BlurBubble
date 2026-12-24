@@ -22,7 +22,7 @@ export const AiTacticalCopilot: React.FC<AiTacticalCopilotProps> = ({ citizenSta
     {
       id: 'welcome',
       sender: 'assistant',
-      text: 'Greetings. I am the BlurBubble Tactical Privacy Copilot powered by Gemini AI. I provide real-time analysis of RFC-9402 broadcast telemetry, RF shield modulation, and multi-sensor defense. What privacy scenario can I optimize for you?',
+      text: 'Greetings. I am the BlurBubble Tactical Privacy Copilot powered by Gemini AI. I provide real-time analysis of BB-BLE-v1 broadcast telemetry, RF shield modulation, and multi-sensor defense. What privacy scenario can I optimize for you?',
       timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
     }
   ]);
@@ -123,7 +123,7 @@ export const AiTacticalCopilot: React.FC<AiTacticalCopilotProps> = ({ citizenSta
                 </span>
               </div>
               <span className="text-[10px] font-mono text-slate-400 block">
-                RFC-9402 &amp; Threat Defense Core
+                BB-BLE-v1 &amp; Threat Defense Core
               </span>
             </div>
           </div>
@@ -143,7 +143,7 @@ export const AiTacticalCopilot: React.FC<AiTacticalCopilotProps> = ({ citizenSta
           {[
             '🛡️ Max Shield Setup',
             '👁️ Counter Smart Glasses',
-            '📜 RFC-9402 Spec Summary',
+            '📜 BB-BLE-v1 Spec Summary',
             '⚖️ BIPA / CCPA Rights',
             '🎙️ Acoustic Defense'
           ].map((chip, idx) => (

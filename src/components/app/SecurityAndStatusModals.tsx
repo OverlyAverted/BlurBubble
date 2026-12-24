@@ -293,7 +293,7 @@ export const SecurityAndStatusModals: React.FC<SecurityAndStatusModalsProps> = (
                   <div>
                     <span className="text-[10px] font-bold text-slate-200 block font-mono">3. Strict Zero-Retention Policy Flag</span>
                     <span className="text-[9px] text-slate-500 block leading-normal">
-                      Sets RFC-9402 zero-retention &amp; opt-out headers across generated Privacy Passports and audit receipts.
+                      Sets BB-BLE-v1 zero-retention &amp; opt-out headers across generated Privacy Passports and audit receipts.
                     </span>
                   </div>
                 </div>

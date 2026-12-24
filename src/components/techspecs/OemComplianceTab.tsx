@@ -91,7 +91,7 @@ export function OemComplianceTab({ cryptoState }: OemComplianceTabProps) {
           progress: 40,
           text: sandboxFeaturesEnabled
             ? '[RESOLVED] Shield allocated to dynamic, non-colliding TSCH slot. Packet Delivery Rate: 99.8%.'
-            : '[LEAK] Bystander smart camera missed the RFC-9402 tag. Compliance status lost.',
+            : '[LEAK] Bystander smart camera missed the BB-BLE-v1 tag. Compliance status lost.',
         },
         { progress: 60, text: 'Citizen boarding train. Physical concrete and metal walls attenuating signals by -15dB.' },
         {
@@ -224,7 +224,7 @@ export function OemComplianceTab({ cryptoState }: OemComplianceTabProps) {
     const steps = [
       () => `[${new Date().toLocaleTimeString()}] Initializing OEM Broadcast Assembly Buffer...`,
       () => `[${new Date().toLocaleTimeString()}] Resolving local secure element key material (ECDSA P-256)...`,
-      () => `[${new Date().toLocaleTimeString()}] Formatting JSON RFC-9402 Opt-Out descriptor payload...`,
+      () => `[${new Date().toLocaleTimeString()}] Formatting JSON BB-BLE-v1 Opt-Out descriptor payload...`,
       () =>
         `[${new Date().toLocaleTimeString()}] Signed successfully. Signature Base64: ${cryptoState?.signatureBase64?.slice(0, 24) || 'MEQCIDYn3msqHw8P...'}...`,
       () => `[${new Date().toLocaleTimeString()}] Structuring BLE Advertising AD Type 0xFF (Manufacturer Specific)...`,
@@ -333,7 +333,7 @@ export function OemComplianceTab({ cryptoState }: OemComplianceTabProps) {
     setPatchConsoleLogs((prev) => [
       ...prev,
       `[${new Date().toLocaleTimeString()}] [${platform.toUpperCase()}] Fetching compliant OEM SDK repository...`,
-      `[${new Date().toLocaleTimeString()}] [${platform.toUpperCase()}] Downloading system header updates (RFC-9402 standard conformance)...`,
+      `[${new Date().toLocaleTimeString()}] [${platform.toUpperCase()}] Downloading system header updates (BB-BLE-v1 standard conformance)...`,
     ]);
 
     setTimeout(() => {
@@ -364,7 +364,7 @@ export function OemComplianceTab({ cryptoState }: OemComplianceTabProps) {
               Global OS &amp; OEM Compliance Portal
             </h2>
             <p className="text-slate-400 text-sm leading-relaxed mt-1 font-sans">
-              The developer toolkit and hardware specifications enabling vendors (Apple, Google, Sony, GoPro, DJI, Meta) to natively integrate the BlurBubble Opt-Out standard (RFC-9402) into image sensors, operating systems, and public media platforms.
+              The developer toolkit and hardware specifications enabling vendors (Apple, Google, Sony, GoPro, DJI, Meta) to natively integrate the BlurBubble Opt-Out standard (BB-BLE-v1) into image sensors, operating systems, and public media platforms.
             </p>
           </div>
           <span className="text-cyan-400 text-xs font-mono font-bold whitespace-nowrap">SDK v4.1.0-RC3</span>

@@ -372,7 +372,7 @@ export function VenueComplianceStudio({
           <div className="space-y-2 max-w-2xl">
             <div className="inline-flex items-center gap-2 text-xs font-mono uppercase tracking-wider text-emerald-400">
               <Building2 className="w-4 h-4" />
-              <span>Public &amp; Commercial Deployment Kit • RFC-9402</span>
+              <span>Public &amp; Commercial Deployment Kit • BB-BLE-v1</span>
             </div>
             <h2 className="text-2xl font-bold text-white tracking-tight">
               Safe-Zone &amp; Commercial Launch Studio
@@ -431,7 +431,7 @@ export function VenueComplianceStudio({
             <span>1. Select Citizen or Business Deployment Profile</span>
           </h3>
           <span className="text-xs font-mono text-slate-500">
-            Grounded in RFC-9402, GDPR &amp; COPPA safe-zone specs
+            Grounded in BB-BLE-v1, GDPR &amp; COPPA safe-zone specs
           </span>
         </div>
 
@@ -794,7 +794,7 @@ export function VenueComplianceStudio({
                   Doorway Safe-Zone Placard
                 </div>
                 <div className="text-xs font-mono text-slate-400">
-                  RFC-9402 Signed Opt-Out Checkpoint
+                  BB-BLE-v1 Signed Opt-Out Checkpoint
                 </div>
               </div>
               <button
@@ -839,7 +839,7 @@ export function VenueComplianceStudio({
               {qrDataUrl ? (
                 <img
                   src={qrDataUrl}
-                  alt={`Verifiable BlurBubble RFC-9402 Safe Zone QR code for ${venueName}`}
+                  alt={`Verifiable BlurBubble BB-BLE-v1 Safe Zone QR code for ${venueName}`}
                   className="w-48 h-48 rounded-xl bg-slate-50 p-2 border border-emerald-500/40 shadow-lg"
                 />
               ) : (

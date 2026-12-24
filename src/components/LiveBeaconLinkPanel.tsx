@@ -1,7 +1,7 @@
 /**
  * Live Two-Device Beacon Link Panel (v2.5.0)
  *
- * Clean, zero-telemetry-noise interface for real peer-to-peer RFC-9402 testing
+ * Clean, zero-telemetry-noise interface for real peer-to-peer BB-BLE-v1 testing
  * between two browsers/phones via WebRTC DataChannel + WebSocket signaling,
  * alongside real Web Bluetooth device discovery.
  */
@@ -202,10 +202,10 @@ export const LiveBeaconLinkPanel: React.FC<LiveBeaconLinkPanelProps> = ({
             </p>
           )}
 
-          {/* Transmit RFC-9402 Binary Frame */}
+          {/* Transmit BB-BLE-v1 Binary Frame */}
           <div className="pt-2 border-t border-slate-800 space-y-2">
             <span className="text-[10px] font-mono uppercase tracking-wider text-slate-400 block">
-              Transmit Live RFC-9402 Frame to Connected Peer
+              Transmit Live BB-BLE-v1 Frame to Connected Peer
             </span>
             <div className="flex flex-wrap gap-1.5">
               {[
@@ -262,7 +262,7 @@ export const LiveBeaconLinkPanel: React.FC<LiveBeaconLinkPanelProps> = ({
       {peer.packets.length > 0 && (
         <div className="pt-3 border-t border-slate-800 space-y-1.5 max-h-40 overflow-y-auto">
           <span className="text-[10px] font-mono uppercase tracking-wider text-slate-400 block">
-            Recent Verified RFC-9402 Frames ({peer.packets.length})
+            Recent Verified BB-BLE-v1 Frames ({peer.packets.length})
           </span>
           {peer.packets.map((pkt) => (
             <div

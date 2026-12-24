@@ -143,7 +143,7 @@ export function buildSearchItems(deps: SearchItemsDeps): SearchItem[] {
     },
     {
       id: 'screen-tech-oem',
-      title: 'BigTech & OEM Compliance SDK (RFC-9402)',
+      title: 'BigTech & OEM Compliance SDK (BB-BLE-v1)',
       description: 'Reference hardware protocols & OS templates for Apple, Google, Meta, and DJI smart cameras',
       category: 'Screens',
       keywords: ['tech', 'oem', 'bigtech', 'apple', 'google', 'meta', 'dji', 'compliance', 'rfc-9402', 'protocol', 'sdk', 'hardware'],
@@ -236,7 +236,7 @@ export function buildSearchItems(deps: SearchItemsDeps): SearchItem[] {
     },
     {
       id: 'feature-privacy-passport',
-      title: 'Citizen Privacy Passport & Certificate (RFC-9402)',
+      title: 'Citizen Privacy Passport & Certificate (BB-BLE-v1)',
       description: 'View, verify, and print cryptographically signed compliance passport and legal proof',
       category: 'Settings & Controls',
       keywords: ['passport', 'certificate', 'print', 'pdf', 'crypto', 'legal', 'proof', 'compliance', 'signature'],

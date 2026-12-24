@@ -31,10 +31,11 @@ Everything below executes **100% locally in your browser or native wrapper** wit
   - **C2PA-format ES256 provenance manifests** embedded into exported PNG and MP4 files alongside EXIF stripping.
   - **W3C `did:blur` Consent Passes** and hardened **App Lock** (WebAuthn assertions + 100k-iteration salted PBKDF2-SHA256 PIN).
 - **Live Peer Beacon Testing & Hardware Bridges**:
-  - Real **WebRTC / WebSocket** live beacon signaling between two devices (`/ws/beacon-signal`) alongside opt-in Web Bluetooth GATT inspection and **USB Web Serial** ESP32/nRF52 RFC-9402 firmware provisioning.
-  - Ready-to-wrap **Capacitor** configuration (`capacitor.config.ts`) with native **iOS Swift** and **Android Kotlin** BLE peripheral advertising plugins (`0xFE69` / `0xFD70` / `0x04BB`).
+  - Real **WebRTC / WebSocket** live beacon signaling between two devices (`/ws/beacon-signal`) alongside opt-in Web Bluetooth GATT inspection and **USB Web Serial** ESP32/nRF52 `BB-BLE-v1` firmware provisioning.
+  - Ready-to-wrap **Capacitor** configuration (`capacitor.config.ts`) with native **iOS Swift** and **Android Kotlin** TX+RX BLE plugins (`0xFE69` / `0xFD70` / `0x04BB`).
+  - **Open `BB-BLE-v1` Reference SDK** (`production_assets/sdk/`): Zero-allocation C99, Swift, Kotlin, and Rust decoders, stateful receiver engines (`-70 dBm` gate, 10s TTL, opcode arbitration), AoA/UWB spatial face-to-beacon matcher, conformance runner, fuzz/benchmark harness, and CMake/SwiftPM/Gradle packaging.
 - **Installable Mobile PWA & OS Share Sheet**: Offline Workbox service worker, install button & offline status banner, and Android/Chromium **Web Share Target** (`POST /share-target`) accepting shared photos into temporary CacheStorage with immediate cleanup after intake.
-- **Dual-Mode Interface**: Minimal **Citizen Shield** landing experience with lifestyle presets and a **Tactical Pro / Simulator Lab** workspace for RF propagation modeling, Safe-Zone doorway QR placards, and RFC-9402 wire-packet inspection.
+- **Dual-Mode Interface**: Minimal **Citizen Shield** landing experience with lifestyle presets and a **Tactical Pro / Simulator Lab** workspace for RF propagation modeling, Safe-Zone doorway QR placards, and `BB-BLE-v1` wire-packet inspection.
 
 ---
 
@@ -56,7 +57,7 @@ Privacy advocates and hardware engineers expect exact boundaries—not inflated 
 
 - **Citizens & Families**: Zero-install free PWA to redact faces, kids, screens, and voices from photos and clips before sharing—works offline on planes, protests, schools, and transit.
 - **Privacy Communities & Researchers**: Auditable GPLv3 codebase with zero cookies, zero tracking pixels, zero databases, reproducible `npm ci` builds, and verifiable local Web Crypto artifacts.
-- **Smart-Glasses OEMs, Action-Cam & Venue Teams**: Reference RFC-9402 beacon specification, Capacitor BLE bridge, doorway QR compliance placards, and dual-licensing path for proprietary hardware integration.
+- **Smart-Glasses OEMs, Action-Cam & Venue Teams**: Reference `BB-BLE-v1` beacon specification, TX+RX SDK (`production_assets/sdk/`), Capacitor BLE bridge, doorway QR compliance placards, and dual-licensing path for proprietary hardware integration.
 
 ---
 
@@ -114,11 +115,12 @@ npm run test:e2e
 
 ## Security, Privacy & Release Docs
 
+- **[LICENSE](./LICENSE)**, **[CONTRIBUTING.md](./CONTRIBUTING.md)**, and **[SECURITY.md](./SECURITY.md)** — Dual-licensing summary, contributor workflow, and private vulnerability reporting policy.
 - **[CHANGELOG.md](./CHANGELOG.md)** — Release history (`v2.6.0` and `v2.5.0`).
-- **[docs/RELEASE_CHECKLIST.md](./docs/RELEASE_CHECKLIST.md)** — 6-week phased rollout tracker, Go/No-Go gates, store privacy labels, and copy-ready iOS/Android submission notes.
+- **[docs/RELEASE_CHECKLIST.md](./docs/RELEASE_CHECKLIST.md)** & **[docs/PUBLIC_REPO_CHECKLIST.md](./docs/PUBLIC_REPO_CHECKLIST.md)** — Rollout gates, store privacy labels, and public-GitHub pre-flight checklist.
 - **[public/privacy.html](./public/privacy.html)** — Zero-PII privacy policy and App Store / Google Play Data Safety attestation.
 - **[docs/LICENSE.md](./docs/LICENSE.md)** — Full GNU GPLv3 license text.
-- **[production_assets/capacitor/README.md](./production_assets/capacitor/README.md)** — Capacitor iOS/Android native wrapper and BLE permission setup.
-- **[docs/HARDWARE_ROADMAP.md](./docs/HARDWARE_ROADMAP.md)**, **[docs/COMPLIANCE.md](./docs/COMPLIANCE.md)**, **[docs/TECHNICAL_WHITE_PAPER.md](./docs/TECHNICAL_WHITE_PAPER.md)**, **[docs/PATENT_SPECIFICATION.md](./docs/PATENT_SPECIFICATION.md)**, **[docs/FREQUENTLY_ASKED_QUESTIONS.md](./docs/FREQUENTLY_ASKED_QUESTIONS.md)**, and **[docs/ROADMAP_AND_BLINDSPOTS.md](./docs/ROADMAP_AND_BLINDSPOTS.md)**.
+- **[production_assets/sdk/](./production_assets/sdk/)** & **[production_assets/capacitor/README.md](./production_assets/capacitor/README.md)** — `BB-BLE-v1` TX/RX/Spatial reference SDK and Capacitor BLE wrapper setup.
+- **[docs/hardware/](./docs/hardware/)** (`pcb_design_and_bom.md`, `fcc_ce_certifications.md`), **[docs/HARDWARE_ROADMAP.md](./docs/HARDWARE_ROADMAP.md)**, **[docs/COMPLIANCE.md](./docs/COMPLIANCE.md)**, **[docs/TECHNICAL_WHITE_PAPER.md](./docs/TECHNICAL_WHITE_PAPER.md)**, **[docs/FREQUENTLY_ASKED_QUESTIONS.md](./docs/FREQUENTLY_ASKED_QUESTIONS.md)**, and **[docs/ROADMAP_AND_BLINDSPOTS.md](./docs/ROADMAP_AND_BLINDSPOTS.md)**.
 
-**Security disclosures**: Report suspected vulnerabilities or privacy regressions to [overly.averted@icloud.com](mailto:overly.averted@icloud.com) (48-hour acknowledgement target).
+**Security disclosures**: See [SECURITY.md](./SECURITY.md) or email [overly.averted@icloud.com](mailto:overly.averted@icloud.com) (48-hour acknowledgement target).

@@ -323,8 +323,8 @@ export default function PrivacyPassportModal({
   };
 
   const buildExportEnvelope = () => ({
-    title: 'BlurBubble RFC-9402 Universal Opt-Out Passport',
-    standard: 'RFC-9402 Decentralized Bystander Protection',
+    title: 'BlurBubble BB-BLE-v1 Universal Opt-Out Passport',
+    standard: 'BB-BLE-v1 Decentralized Bystander Protection',
     citizenId: cryptoCredentials.shortId,
     fullFingerprint: cryptoCredentials.fullFingerprint,
     signedPayload: signingArtifactRef.current?.signedPayload || '',
@@ -339,7 +339,7 @@ export default function PrivacyPassportModal({
     protectedEntitiesCount: state.registeredEntities.length,
     timestamp: cryptoCredentials.timestamp,
     legalBasis: [
-      'RFC-9402 Section 4.2: In-situ Radio Broadcast Opt-Out Signals',
+      'BB-BLE-v1 Section 4.2: In-situ Radio Broadcast Opt-Out Signals',
       'EU General Data Protection Regulation (GDPR) Articles 5(1)(c), 17, and 21',
       'California Consumer Privacy Act (CCPA) Sec. 1798.120',
       'EU Artificial Intelligence Act (2026) Chapter II: Real-Time Biometric Identification Constraints',

@@ -798,7 +798,7 @@ export const BeaconRssiGauge: React.FC<BeaconRssiGaugeProps> = ({ state, onAddLo
                 RSSI Signal Quality Zones
               </span>
               <span className="text-[8px] font-mono text-slate-400">
-                RFC-9402 Compliance
+                BB-BLE-v1 Compliance
               </span>
             </div>
 

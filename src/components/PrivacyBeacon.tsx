@@ -10,7 +10,7 @@ import {
   Volume2,
 } from 'lucide-react';
 import { motion } from 'motion/react';
-import { lazy, Suspense, useEffect, useState } from 'react';
+import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import {
   DEFAULT_PERIMETER_SENSORS,
   PrivacyModuleEntry,
@@ -112,16 +112,39 @@ export default function PrivacyBeacon({ state, onChange, logs, onClearLogs, acti
   // Bidirectional Emergency Help Alert
   const [activeHelpAlert, setActiveHelpAlert] = useState<{ tagId: string; tagName: string; time: string } | null>(null);
 
+  const audioCtxRef = useRef<AudioContext | null>(null);
+
+  const getSharedAudioContext = (): AudioContext | null => {
+    const AudioContextClass =
+      window.AudioContext ||
+      (window as Window & { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+    if (!AudioContextClass) return null;
+    if (!audioCtxRef.current || audioCtxRef.current.state === 'closed') {
+      audioCtxRef.current = new AudioContextClass();
+    }
+    if (audioCtxRef.current.state === 'suspended') {
+      void audioCtxRef.current.resume().catch(() => {});
+    }
+    return audioCtxRef.current;
+  };
+
+  useEffect(() => {
+    return () => {
+      if (audioCtxRef.current && audioCtxRef.current.state !== 'closed') {
+        void audioCtxRef.current.close().catch(() => {});
+      }
+      audioCtxRef.current = null;
+    };
+  }, []);
+
   // Repeating alert chime when son needs help
   useEffect(() => {
     if (!activeHelpAlert) return;
 
     const interval = setInterval(() => {
       try {
-        // @ts-ignore
-        const AudioContextClass = window.AudioContext || window.webkitAudioContext;
-        if (!AudioContextClass) return;
-        const ctx = new AudioContextClass();
+        const ctx = getSharedAudioContext();
+        if (!ctx) return;
         const osc = ctx.createOscillator();
         const gainNode = ctx.createGain();
         
@@ -150,10 +173,8 @@ export default function PrivacyBeacon({ state, onChange, logs, onClearLogs, acti
 
   const playLocalSoundTest = (soundType: string, volumePercent: number) => {
     try {
-      // @ts-ignore
-      const AudioContextClass = window.AudioContext || window.webkitAudioContext;
-      if (!AudioContextClass) return;
-      const ctx = new AudioContextClass();
+      const ctx = getSharedAudioContext();
+      if (!ctx) return;
       const osc = ctx.createOscillator();
       const gainNode = ctx.createGain();
       

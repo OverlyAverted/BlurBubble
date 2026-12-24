@@ -241,7 +241,7 @@ export const BeaconLegalTab: React.FC<BeaconLegalTabProps> = ({
 
             <div className="bg-slate-100 border border-slate-300 rounded px-2.5 py-1 text-right">
               <span className="text-[9px] font-extrabold text-slate-500 uppercase block tracking-wider">Assertion Type</span>
-              <span className="text-[11px] font-mono font-bold text-emerald-700">RFC-9402 OPT-OUT NOTICE</span>
+              <span className="text-[11px] font-mono font-bold text-emerald-700">BB-BLE-v1 OPT-OUT NOTICE</span>
             </div>
           </div>
 
@@ -536,7 +536,7 @@ export const BeaconLegalTab: React.FC<BeaconLegalTabProps> = ({
 
           <div className="border-b border-slate-800 pb-3">
             <h2 className="text-lg font-black text-white uppercase tracking-tight">Privacy Declaration Card</h2>
-            <span className="text-[10px] font-mono text-slate-500 block uppercase mt-0.5">RFC-9402 OPT-OUT NOTICE</span>
+            <span className="text-[10px] font-mono text-slate-500 block uppercase mt-0.5">BB-BLE-v1 OPT-OUT NOTICE</span>
           </div>
         </div>
 
