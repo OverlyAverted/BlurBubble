@@ -1,18 +1,24 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import {
   AlertTriangle,
   CheckCircle2,
   ClipboardCheck,
   Code,
   Copy,
+  Cpu,
   Download,
   FileText,
   Play,
+  Radio,
   Scale,
   ShieldAlert,
   ShieldCheck,
   XCircle,
 } from 'lucide-react';
+import {
+  probeOnnxWebGpuCapabilities,
+  type OnnxWebGpuCapabilityReport,
+} from '../../lib/onnxWebGpuProbe';
 import {
   OPEN_PROTOCOL_META,
   OPEN_SPEC_MARKDOWN,
@@ -58,6 +64,26 @@ export function OemProtocolHubPanel() {
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [threatFilter, setThreatFilter] = useState<'all' | ThreatModelEntry['category']>('all');
   const [conformanceResult, setConformanceResult] = useState<BbConformanceRunSummary | null>(null);
+  const [aiProbe, setAiProbe] = useState<OnnxWebGpuCapabilityReport | null>(null);
+  const [geminiConfigured, setGeminiConfigured] = useState<boolean | null>(null);
+
+  useEffect(() => {
+    let active = true;
+    void probeOnnxWebGpuCapabilities().then((report) => {
+      if (active) setAiProbe(report);
+    });
+    void fetch('/api/health')
+      .then((r) => (r.ok ? r.json() : null))
+      .then((data) => {
+        if (active && typeof data?.geminiConfigured === 'boolean') {
+          setGeminiConfigured(data.geminiConfigured);
+        }
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, []);
 
   const activeSdk = useMemo(
     () => SDK_DECODER_ARTIFACTS.find((item) => item.id === selectedLang) ?? SDK_DECODER_ARTIFACTS[0],
@@ -419,6 +445,90 @@ export function OemProtocolHubPanel() {
         <p className="text-[10px] font-mono text-slate-500 border-t border-slate-800/80 pt-3">
           Transparency note: power and latency figures in this panel are engineering design targets for OEM pilot testing — not certified laboratory measurements. Production compliance claims require hardware-in-the-loop verification.
         </p>
+      </div>
+
+      {/* 5. Next-Gen Ranging Matrix & Dual AI Readiness */}
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+        <div className="bg-slate-950/70 border border-slate-800 rounded-2xl p-5 space-y-3">
+          <div className="flex items-center justify-between gap-2">
+            <h4 className="text-sm font-bold text-white flex items-center gap-2">
+              <Radio className="w-4 h-4 text-cyan-400" />
+              <span>Next-Gen Ranging Roadmap</span>
+            </h4>
+            <span className="text-[10px] font-mono text-slate-400">
+              docs/hardware/RANGING_BLE6_CS_AND_UWB.md
+            </span>
+          </div>
+          <div className="space-y-2 text-[11px]">
+            <div className="rounded-xl bg-slate-900/60 border border-emerald-500/25 p-3">
+              <div className="font-mono font-bold text-emerald-400">v1 Shipped · BLE Advertising RSSI</div>
+              <p className="text-slate-300 mt-0.5">
+                Works on ~$3 ESP32-C3 / nRF52840 tags and all phones today. Uses <code className="text-emerald-300">-70 dBm</code> gate (zone proximity only, no bearing).
+              </p>
+            </div>
+            <div className="rounded-xl bg-slate-900/60 border border-slate-800 p-3">
+              <div className="font-mono font-bold text-cyan-300">v2 Planned · BLE 6.0 Channel Sounding (RTT + PBR)</div>
+              <p className="text-slate-300 mt-0.5">
+                Target ~±50 cm (expect ~±1 m multipath drift). Build on <strong>Nordic nRF54L15</strong> + Zephyr RTOS (<code className="text-slate-200">connected_cs</code>). Note: ESP32-C3/C6 lack native CS radio hardware.
+              </p>
+            </div>
+            <div className="rounded-xl bg-slate-900/60 border border-slate-800 p-3">
+              <div className="font-mono font-bold text-amber-300">v2 Planned · IEEE 802.15.4z UWB</div>
+              <p className="text-slate-300 mt-0.5">
+                ~±10–30 cm line-of-sight with azimuth/elevation bearing. Maps straight into existing <code className="text-slate-200">distance_m</code> / <code className="text-slate-200">bearing_deg</code> inputs inside <code className="text-slate-200">bb_ble_v1_spatial.h</code>.
+              </p>
+            </div>
+          </div>
+        </div>
+
+        <div className="bg-slate-950/70 border border-slate-800 rounded-2xl p-5 space-y-3">
+          <h4 className="text-sm font-bold text-white flex items-center gap-2">
+            <Cpu className="w-4 h-4 text-emerald-400" />
+            <span>Dual AI Status (Offline Open + Optional Cloud)</span>
+          </h4>
+          <div className="space-y-2 text-[11px]">
+            <div className="rounded-xl bg-slate-900/60 border border-emerald-500/25 p-3">
+              <div className="flex items-center justify-between gap-2 font-mono font-bold">
+                <span className="text-emerald-400">Default · MediaPipe BlazeFace WASM</span>
+                <span className="text-emerald-300">Active Offline</span>
+              </div>
+              <p className="text-slate-300 mt-0.5">
+                Runs 100% locally in your browser with bundled weights—zero camera frames or audio leave the device.
+              </p>
+            </div>
+            <div className="rounded-xl bg-slate-900/60 border border-slate-800 p-3">
+              <div className="flex items-center justify-between gap-2 font-mono font-bold">
+                <span className="text-cyan-300">Optional Hook · ONNX Runtime WebGPU</span>
+                <span className={aiProbe?.recommendedBackend === 'onnx_webgpu_ready' ? 'text-emerald-300' : 'text-slate-400'}>
+                  {aiProbe === null
+                    ? 'Probing...'
+                    : aiProbe.recommendedBackend === 'onnx_webgpu_ready'
+                      ? 'Hardware Ready'
+                      : 'Fallback: WASM'}
+                </span>
+              </div>
+              <p className="text-slate-300 mt-0.5">
+                {aiProbe?.summary ?? 'Checking WebGPU, OffscreenCanvas, and Worker support...'}
+                {aiProbe?.adapterVendorHint ? ` (${aiProbe.adapterVendorHint})` : ''}
+              </p>
+            </div>
+            <div className="rounded-xl bg-slate-900/60 border border-slate-800 p-3">
+              <div className="flex items-center justify-between gap-2 font-mono font-bold">
+                <span className="text-amber-300">Optional Server · Gemini AI Copilot</span>
+                <span className={geminiConfigured ? 'text-emerald-300' : 'text-slate-400'}>
+                  {geminiConfigured === null
+                    ? 'Checking...'
+                    : geminiConfigured
+                      ? 'Server Key Set'
+                      : 'Not Configured'}
+                </span>
+              </div>
+              <p className="text-slate-300 mt-0.5">
+                Strictly opt-in server-side proxy (<code className="text-slate-200">/api/gemini/*</code>). API keys never ship to the browser; core shielding works fully without it.
+              </p>
+            </div>
+          </div>
+        </div>
       </div>
     </div>
   );

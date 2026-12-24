@@ -7,6 +7,11 @@ const inspectUrlSchema = z.object({
   url: z.string().trim().min(8).max(2048),
 });
 
+const searxngSearchSchema = z.object({
+  query: z.string().trim().min(2).max(200),
+  instanceUrl: z.string().trim().min(8).max(512).optional(),
+});
+
 const WALLED_GARDEN_PLATFORMS: Array<{ hostSuffix: string; label: string; reportUrl: string }> = [
   { hostSuffix: "instagram.com", label: "Instagram (Meta)", reportUrl: "https://help.instagram.com/contact/504521742987441" },
   { hostSuffix: "facebook.com", label: "Facebook (Meta)", reportUrl: "https://www.facebook.com/help/contact/144059062408922" },
@@ -142,16 +147,137 @@ function extractSafeMeta(html: string): { title: string | null; description: str
 export function registerDiscoveryRoutes(router: Router): void {
   router.get("/discovery/status", (_req: Request, res: Response) => {
     const searchApiConfigured = Boolean(process.env.WEB_SEARCH_API_KEY?.trim());
+    const searxngConfigured = Boolean(process.env.SEARXNG_BASE_URL?.trim());
     res.json({
       ok: true,
       urlInspectionAvailable: true,
       localPerceptualMatchAvailable: true,
       searchApiConfigured,
+      searxngConfigured,
       walledGardenScrapingEnabled: false,
-      note: searchApiConfigured
-        ? "Public search indexing key is configured."
-        : "No external web search API key configured; public URL header inspection, local perceptual image matching, and takedown notice generation are fully active.",
+      note: searxngConfigured
+        ? "Self-hosted SearXNG open meta-search relay is configured."
+        : searchApiConfigured
+          ? "Public search indexing key is configured."
+          : "No external web search key configured; paste a self-hosted SearXNG URL, inspect public URLs directly, match frames locally, or draft takedown notices.",
     });
+  });
+
+  router.post("/discovery/searxng-search", async (req: Request, res: Response) => {
+    const parsedBody = searxngSearchSchema.safeParse(req.body);
+    if (!parsedBody.success) {
+      res.status(400).json({ ok: false, error: "Provide a search query (2-200 characters)." });
+      return;
+    }
+
+    const baseRaw = (parsedBody.data.instanceUrl || process.env.SEARXNG_BASE_URL || "").trim();
+    if (!baseRaw) {
+      res.status(503).json({
+        ok: false,
+        error: "No SearXNG instance configured. Enter your public self-hosted SearXNG URL or set SEARXNG_BASE_URL on the server.",
+      });
+      return;
+    }
+
+    let searchUrl: URL;
+    try {
+      const normalizedBase = new URL(baseRaw);
+      if (normalizedBase.protocol !== "https:") {
+        res.status(400).json({ ok: false, error: "SearXNG relay requires an https:// public instance URL." });
+        return;
+      }
+      searchUrl = new URL("/search", normalizedBase.origin);
+      searchUrl.searchParams.set("q", parsedBody.data.query);
+      searchUrl.searchParams.set("format", "json");
+      searchUrl.searchParams.set("safesearch", "1");
+    } catch {
+      res.status(400).json({ ok: false, error: "Invalid SearXNG instance URL." });
+      return;
+    }
+
+    const check = await assertSafePublicUrl(searchUrl.toString());
+    if ("error" in check) {
+      res.status(400).json({ ok: false, error: check.error });
+      return;
+    }
+
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 5000);
+    try {
+      const upstream = await fetch(check.parsed.toString(), {
+        method: "GET",
+        redirect: "manual",
+        signal: controller.signal,
+        headers: {
+          "User-Agent": "BlurBubblePrivacyCheck/1.0 (+searxng-json-relay)",
+          Accept: "application/json",
+        },
+      });
+
+      if (!upstream.ok) {
+        res.status(502).json({
+          ok: false,
+          error: `SearXNG instance responded with HTTP ${upstream.status}. Ensure JSON output is enabled on that instance.`,
+        });
+        return;
+      }
+
+      const reader = upstream.body?.getReader();
+      if (!reader) {
+        res.status(502).json({ ok: false, error: "Empty response from SearXNG instance." });
+        return;
+      }
+      const chunks: Uint8Array[] = [];
+      let total = 0;
+      const MAX_BYTES = 65_536;
+      while (total < MAX_BYTES) {
+        const { done, value } = await reader.read();
+        if (done || !value) break;
+        chunks.push(value);
+        total += value.byteLength;
+      }
+      await reader.cancel().catch(() => {});
+
+      const parsedJson = JSON.parse(new TextDecoder().decode(Buffer.concat(chunks))) as {
+        results?: Array<{ title?: unknown; url?: unknown; content?: unknown; engine?: unknown }>;
+      };
+      const rawResults = Array.isArray(parsedJson.results) ? parsedJson.results : [];
+      const results = rawResults
+        .slice(0, 12)
+        .map((item) => {
+          const rawUrl = typeof item.url === "string" ? item.url.trim() : "";
+          let safeUrl = "";
+          try {
+            const u = new URL(rawUrl);
+            if (u.protocol === "https:" || u.protocol === "http:") safeUrl = u.toString();
+          } catch {
+            safeUrl = "";
+          }
+          if (!safeUrl) return null;
+          return {
+            title: String(item.title ?? safeUrl).replace(/\s+/g, " ").trim().slice(0, 140),
+            url: safeUrl,
+            snippet: String(item.content ?? "").replace(/\s+/g, " ").trim().slice(0, 220),
+            engine: String(item.engine ?? "searxng").slice(0, 40),
+          };
+        })
+        .filter((entry): entry is NonNullable<typeof entry> => entry !== null);
+
+      res.json({
+        ok: true,
+        query: parsedBody.data.query,
+        instanceOrigin: check.parsed.origin,
+        results,
+        checkedAt: new Date().toISOString(),
+      });
+    } catch {
+      res.status(502).json({
+        ok: false,
+        error: "Unable to fetch JSON results from that SearXNG instance within 5 seconds.",
+      });
+    } finally {
+      clearTimeout(timeout);
+    }
   });
 
   router.post("/discovery/inspect-url", async (req: Request, res: Response) => {

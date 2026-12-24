@@ -3,9 +3,11 @@ import {
   Activity,
   Camera,
   CheckCircle2,
+  Copy,
   Download,
   Radio,
   Send,
+  Terminal,
   Trash2,
   Upload,
   XCircle,
@@ -81,6 +83,37 @@ export function HardwareReceiverBenchPanel({
   const [batteryPercent, setBatteryPercent] = useState(100);
   const [notes, setNotes] = useState('');
   const [importFeedback, setImportFeedback] = useState<string | null>(null);
+  const [copiedCmd, setCopiedCmd] = useState(false);
+
+  const serialConverterCmd =
+    'node scripts/serial_to_field_test_csv.mjs --in bench_capture.log --out blurbubble-field-tests.csv --device esp32_c3 --receiver "Phone Camera" --env outdoor_street --distance 3';
+
+  const handleCopySerialCmd = async () => {
+    try {
+      await navigator.clipboard.writeText(serialConverterCmd);
+      setCopiedCmd(true);
+      setTimeout(() => setCopiedCmd(false), 1800);
+    } catch {
+      // Clipboard may be unavailable
+    }
+  };
+
+  const handleDownloadShotlist = () => {
+    const checklist = [
+      'BlurBubble 30-Second Two-Device Proof-of-Concept Shot List',
+      'Protocol: BB-BLE-v1 (Open Draft, non-IETF) | Author: Paul Stuart',
+      '',
+      '0:00-0:05  Power ESP32-C3 SuperMini over USB; show BB_TX_HEX=... frames streaming at 115200 baud.',
+      '0:05-0:12  Paste or stream frame into Receiver Bench; confirm CRC-16 OK and -70 dBm gate active.',
+      '0:12-0:19  Open Camera Blur / Redactor with live RX bridge; verify local MediaPipe blur engages.',
+      '0:19-0:25  Move tag outside -70 dBm gate (e.g. -82 dBm); confirm gate rejects and blur releases.',
+      '0:25-0:30  Export CSV proof row with device, distance, RSSI, latency, and crcVerified=true.',
+      '',
+      'Serial log converter:',
+      serialConverterCmd,
+    ].join('\n');
+    downloadText(checklist, 'DEMO_30S_SHOTLIST.txt', 'text/plain;charset=utf-8');
+  };
 
   useEffect(() => {
     writeLocalJson(FIELD_TEST_STORAGE_KEY, runs);
@@ -571,6 +604,44 @@ export function HardwareReceiverBenchPanel({
             ))}
           </div>
         )}
+      </div>
+
+      {/* 30-Second Two-Device Demo Kit & Serial Converter */}
+      <div className="bg-slate-950/75 border border-slate-800 rounded-2xl p-5 space-y-3">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div>
+            <h3 className="text-sm font-bold text-white flex items-center gap-2">
+              <Terminal className="w-4 h-4 text-emerald-400" />
+              <span>Two-Device ESP32-C3 Demo Kit &amp; Serial Converter</span>
+            </h3>
+            <p className="text-xs text-slate-400 mt-0.5">
+              Record one unedited 30-second clip (<code className="text-slate-300">production_assets/firmware/DEMO_30S_SHOTLIST.md</code>) and convert raw UART logs straight into importable CRC-verified CSV rows.
+            </p>
+          </div>
+          <div className="flex flex-wrap gap-2 shrink-0">
+            <button
+              type="button"
+              id="btn-download-demo-shotlist"
+              onClick={handleDownloadShotlist}
+              className="px-3 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 border border-slate-700 text-xs font-bold text-slate-200 flex items-center gap-1.5 cursor-pointer"
+            >
+              <Download className="w-3.5 h-3.5 text-emerald-400" />
+              <span>30s Shot List</span>
+            </button>
+            <button
+              type="button"
+              id="btn-copy-serial-cmd"
+              onClick={handleCopySerialCmd}
+              className="px-3 py-1.5 rounded-lg bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/35 text-xs font-bold text-emerald-300 flex items-center gap-1.5 cursor-pointer"
+            >
+              {copiedCmd ? <CheckCircle2 className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
+              <span>{copiedCmd ? 'Copied CLI' : 'Copy Converter CLI'}</span>
+            </button>
+          </div>
+        </div>
+        <pre className="rounded-xl bg-slate-900 border border-slate-800 px-3.5 py-2.5 text-[11px] font-mono text-emerald-300/90 overflow-x-auto">
+          <code>{serialConverterCmd}</code>
+        </pre>
       </div>
     </div>
   );

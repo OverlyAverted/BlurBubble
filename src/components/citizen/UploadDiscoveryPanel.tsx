@@ -8,6 +8,7 @@ import {
   FileSearch,
   Globe,
   Image as ImageIcon,
+  Search,
   ShieldAlert,
   Trash2,
 } from 'lucide-react';
@@ -44,6 +45,47 @@ export function UploadDiscoveryPanel() {
   const [jurisdiction, setJurisdiction] = useState<TakedownJurisdiction>('gdpr_eu');
   const [reason, setReason] = useState('');
   const [copiedId, setCopiedId] = useState<string | null>(null);
+  const [searxQuery, setSearxQuery] = useState('');
+  const [searxInstance, setSearxInstance] = useState(() =>
+    readLocalJson<string>('bb_searxng_instance_v1', '')
+  );
+  const [searxBusy, setSearxBusy] = useState(false);
+  const [searxError, setSearxError] = useState<string | null>(null);
+  const [searxResults, setSearxResults] = useState<
+    Array<{ title: string; url: string; snippet: string; engine: string }>
+  >([]);
+
+  useEffect(() => {
+    writeLocalJson('bb_searxng_instance_v1', searxInstance.trim());
+  }, [searxInstance]);
+
+  const handleSearxSearch = async () => {
+    const q = searxQuery.trim();
+    if (q.length < 2) return;
+    setSearxBusy(true);
+    setSearxError(null);
+    setSearxResults([]);
+    try {
+      const res = await fetch('/api/discovery/searxng-search', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          query: q,
+          instanceUrl: searxInstance.trim() || undefined,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok || !data?.ok) {
+        setSearxError(data?.error || 'Unable to query SearXNG instance.');
+        return;
+      }
+      setSearxResults(Array.isArray(data.results) ? data.results : []);
+    } catch {
+      setSearxError('Unable to reach SearXNG relay endpoint.');
+    } finally {
+      setSearxBusy(false);
+    }
+  };
 
   useEffect(() => {
     writeLocalJson(TAKEDOWN_STORAGE_KEY, cases);
@@ -221,6 +263,65 @@ export function UploadDiscoveryPanel() {
             )}
           </div>
         )}
+
+        {/* Optional Self-Hosted SearXNG Open Meta-Search */}
+        <div className="pt-3 border-t border-slate-800/80 space-y-2.5">
+          <div className="text-[11px] font-bold text-slate-200 flex items-center gap-1.5">
+            <Search className="w-3.5 h-3.5 text-cyan-400" />
+            <span>Optional Self-Hosted SearXNG Search (Open Source, No API Key)</span>
+          </div>
+          <div className="grid grid-cols-1 sm:grid-cols-5 gap-2">
+            <input
+              id="discovery-searx-instance"
+              type="url"
+              value={searxInstance}
+              onChange={(e) => setSearxInstance(e.target.value)}
+              placeholder="https://search.example.org (optional if server configured)"
+              className="sm:col-span-2 px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-xs text-white placeholder:text-slate-600 focus:outline-none focus:border-cyan-500"
+            />
+            <input
+              id="discovery-searx-query"
+              type="text"
+              value={searxQuery}
+              onChange={(e) => setSearxQuery(e.target.value)}
+              placeholder="Search public mentions..."
+              className="sm:col-span-2 px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-xs text-white placeholder:text-slate-600 focus:outline-none focus:border-cyan-500"
+            />
+            <button
+              type="button"
+              id="btn-searx-search"
+              disabled={searxBusy || searxQuery.trim().length < 2}
+              onClick={handleSearxSearch}
+              className="px-3 py-2 rounded-xl bg-cyan-500/20 hover:bg-cyan-500/30 disabled:opacity-40 border border-cyan-500/40 text-cyan-200 text-xs font-bold cursor-pointer"
+            >
+              {searxBusy ? 'Searching...' : 'Search'}
+            </button>
+          </div>
+          {searxError && <div className="text-[11px] text-rose-300">{searxError}</div>}
+          {searxResults.length > 0 && (
+            <div className="space-y-1.5 max-h-48 overflow-y-auto pr-1">
+              {searxResults.map((item) => (
+                <div
+                  key={item.url}
+                  className="rounded-lg bg-slate-900/70 border border-slate-800 px-3 py-2 flex items-start justify-between gap-2 text-[11px]"
+                >
+                  <div className="min-w-0 space-y-0.5">
+                    <div className="font-bold text-white truncate">{item.title}</div>
+                    <div className="font-mono text-[10px] text-cyan-300 truncate">{item.url}</div>
+                    {item.snippet && <p className="text-slate-400 line-clamp-2">{item.snippet}</p>}
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setUrlInput(item.url)}
+                    className="px-2 py-1 rounded bg-slate-800 hover:bg-slate-700 text-[10px] font-bold text-emerald-300 shrink-0 cursor-pointer"
+                  >
+                    Use URL
+                  </button>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
       </div>
 
       {/* On-Device Perceptual Frame Matcher */}

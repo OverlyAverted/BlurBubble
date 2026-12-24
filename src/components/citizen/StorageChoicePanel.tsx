@@ -1,11 +1,18 @@
 import { useEffect, useState } from 'react';
-import { Cloud, Download, HardDrive, Lock, ShieldCheck, Upload } from 'lucide-react';
+import { ChevronDown, ChevronUp, Cloud, Download, HardDrive, Lock, RefreshCw, ShieldCheck, Upload } from 'lucide-react';
 import type { CitizenState } from '../../types';
 import {
   decryptBackupPayload,
   encryptBackupPayload,
   type EncryptedVaultEnvelope,
 } from '../../lib/encryptedBackup';
+import {
+  mergeSyncRevision,
+  pullEncryptedVault,
+  pushEncryptedVault,
+  wrapEncryptedVaultRecord,
+  type SyncedVaultRecord,
+} from '../../lib/selfHostedSync';
 import { downloadJson } from '../../lib/downloadBlob';
 import { readLocalJson, writeLocalJson } from '../../lib/persistenceAdapter';
 
@@ -30,6 +37,15 @@ export function StorageChoicePanel({ state, onRestoreState }: StorageChoicePanel
     caC2paConfigured: boolean;
     searchApiConfigured: boolean;
   } | null>(null);
+  const [syncOpen, setSyncOpen] = useState(false);
+  const [syncUrl, setSyncUrl] = useState(() => readLocalJson<string>('bb_sync_endpoint_url_v1', ''));
+  const [syncToken, setSyncToken] = useState('');
+  const [allowLocalhostSync, setAllowLocalhostSync] = useState(false);
+  const [lastSyncedRev, setLastSyncedRev] = useState<number>(() =>
+    readLocalJson<number>('bb_sync_last_rev_v1', 0)
+  );
+  const [syncBusy, setSyncBusy] = useState(false);
+  const [syncStatus, setSyncStatus] = useState<{ kind: 'ok' | 'err'; text: string } | null>(null);
 
   useEffect(() => {
     writeLocalJson(STORAGE_MODE_KEY, mode);
@@ -106,6 +122,97 @@ export function StorageChoicePanel({ state, onRestoreState }: StorageChoicePanel
       });
     } finally {
       setBusy(false);
+    }
+  };
+
+  useEffect(() => {
+    writeLocalJson('bb_sync_endpoint_url_v1', syncUrl.trim());
+  }, [syncUrl]);
+
+  const handleSyncPush = async () => {
+    setSyncBusy(true);
+    setSyncStatus(null);
+    try {
+      const snapshot = {
+        exportedAt: new Date().toISOString(),
+        citizenState: state,
+        fieldTests: readLocalJson('bb_field_tests_v1', []),
+        discoveryCases: readLocalJson('bb_discovery_cases_v1', []),
+      };
+      const envelope = await encryptBackupPayload(snapshot, passphrase);
+      const record = wrapEncryptedVaultRecord(envelope, lastSyncedRev);
+      const result = await pushEncryptedVault(
+        { url: syncUrl, bearerToken: syncToken, allowLocalhost: allowLocalhostSync },
+        record
+      );
+      if (!result.ok) {
+        setSyncStatus({ kind: 'err', text: result.error });
+        return;
+      }
+      setLastSyncedRev(record.revision);
+      writeLocalJson('bb_sync_last_rev_v1', record.revision);
+      setSyncStatus({
+        kind: 'ok',
+        text: `Pushed ciphertext-only revision ${record.revision} (HTTP ${result.status}). Server cannot read your data.`,
+      });
+    } catch (err) {
+      setSyncStatus({
+        kind: 'err',
+        text: err instanceof Error ? err.message : 'Unable to encrypt vault before sync push.',
+      });
+    } finally {
+      setSyncBusy(false);
+    }
+  };
+
+  const handleSyncPull = async () => {
+    setSyncBusy(true);
+    setSyncStatus(null);
+    try {
+      const pulled = await pullEncryptedVault({
+        url: syncUrl,
+        bearerToken: syncToken,
+        allowLocalhost: allowLocalhostSync,
+      });
+      if (!pulled.ok) {
+        setSyncStatus({ kind: 'err', text: pulled.error });
+        return;
+      }
+      const localRecord: SyncedVaultRecord | null =
+        lastSyncedRev > 0
+          ? {
+              schema: 'blurbubble-sync-v1',
+              revision: lastSyncedRev,
+              updatedAt: new Date(0).toISOString(),
+              envelope: pulled.record.envelope,
+            }
+          : null;
+      const decision = mergeSyncRevision(localRecord, pulled.record);
+      const decrypted = await decryptBackupPayload<{
+        citizenState?: CitizenState;
+        fieldTests?: unknown[];
+        discoveryCases?: unknown[];
+      }>(decision.winner.envelope, passphrase);
+      if (decrypted.citizenState) onRestoreState(decrypted.citizenState);
+      if (Array.isArray(decrypted.fieldTests)) {
+        writeLocalJson('bb_field_tests_v1', decrypted.fieldTests);
+      }
+      if (Array.isArray(decrypted.discoveryCases)) {
+        writeLocalJson('bb_discovery_cases_v1', decrypted.discoveryCases);
+      }
+      setLastSyncedRev(decision.winner.revision);
+      writeLocalJson('bb_sync_last_rev_v1', decision.winner.revision);
+      setSyncStatus({
+        kind: 'ok',
+        text: `Pulled & decrypted revision ${decision.winner.revision}. ${decision.reason}`,
+      });
+    } catch (err) {
+      setSyncStatus({
+        kind: 'err',
+        text: err instanceof Error ? err.message : 'Failed to decrypt remote vault.',
+      });
+    } finally {
+      setSyncBusy(false);
     }
   };
 
@@ -243,6 +350,94 @@ export function StorageChoicePanel({ state, onRestoreState }: StorageChoicePanel
               </span>
             </div>
           </div>
+        </div>
+
+        {/* Optional Self-Hosted Encrypted Sync (Ciphertext-Only) */}
+        <div className="rounded-xl bg-slate-900/60 border border-slate-800 overflow-hidden">
+          <button
+            type="button"
+            id="btn-toggle-self-hosted-sync"
+            onClick={() => setSyncOpen((prev) => !prev)}
+            className="w-full px-4 py-3 flex items-center justify-between text-left hover:bg-slate-900 transition cursor-pointer"
+          >
+            <div className="flex items-center gap-2">
+              <RefreshCw className="w-3.5 h-3.5 text-cyan-400" />
+              <span className="text-xs font-bold text-white">
+                Optional Self-Hosted Encrypted Sync (WebDAV / PocketBase / REST JSON)
+              </span>
+            </div>
+            {syncOpen ? (
+              <ChevronUp className="w-4 h-4 text-slate-400 shrink-0" />
+            ) : (
+              <ChevronDown className="w-4 h-4 text-slate-400 shrink-0" />
+            )}
+          </button>
+
+          {syncOpen && (
+            <div className="px-4 pb-4 pt-1 border-t border-slate-800/80 space-y-3 text-xs">
+              <p className="text-[11px] text-slate-400 leading-relaxed">
+                Uses the passphrase above to encrypt everything locally (AES-256-GCM) before sending an HTTP <code className="text-slate-300">PUT</code>/<code className="text-slate-300">GET</code> JSON blob. Bearer tokens stay in memory only and are never saved to browser storage.
+              </p>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                <input
+                  id="input-self-hosted-sync-url"
+                  type="url"
+                  value={syncUrl}
+                  onChange={(e) => setSyncUrl(e.target.value)}
+                  placeholder="https://vault.example.org/blurbubble.json"
+                  className="px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 text-xs text-white placeholder:text-slate-600 focus:outline-none focus:border-cyan-500"
+                />
+                <input
+                  id="input-self-hosted-sync-token"
+                  type="password"
+                  value={syncToken}
+                  onChange={(e) => setSyncToken(e.target.value)}
+                  placeholder="Optional Bearer token (memory only)"
+                  className="px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 text-xs text-white placeholder:text-slate-600 focus:outline-none focus:border-cyan-500"
+                />
+              </div>
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <label className="flex items-center gap-2 text-[11px] text-slate-400 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={allowLocalhostSync}
+                    onChange={(e) => setAllowLocalhostSync(e.target.checked)}
+                    className="accent-cyan-400"
+                  />
+                  <span>Allow http://localhost for local LAN testing</span>
+                </label>
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    id="btn-sync-push-vault"
+                    disabled={syncBusy || passphrase.length < 8 || !syncUrl.trim()}
+                    onClick={handleSyncPush}
+                    className="px-3 py-1.5 rounded-lg bg-cyan-500/20 hover:bg-cyan-500/30 disabled:opacity-40 border border-cyan-500/40 text-cyan-200 text-xs font-bold cursor-pointer"
+                  >
+                    {syncBusy ? 'Syncing...' : 'Push Ciphertext'}
+                  </button>
+                  <button
+                    type="button"
+                    id="btn-sync-pull-vault"
+                    disabled={syncBusy || passphrase.length < 8 || !syncUrl.trim()}
+                    onClick={handleSyncPull}
+                    className="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 disabled:opacity-40 border border-slate-700 text-slate-200 text-xs font-bold cursor-pointer"
+                  >
+                    Pull &amp; Decrypt
+                  </button>
+                </div>
+              </div>
+              <div className="flex flex-wrap items-center justify-between gap-2 text-[10px] font-mono text-slate-500">
+                <span>Local synced revision: {lastSyncedRev}</span>
+                <span>Zero plaintext leaves device</span>
+              </div>
+              {syncStatus && (
+                <div className={`text-xs font-mono ${syncStatus.kind === 'ok' ? 'text-emerald-400' : 'text-rose-300'}`}>
+                  {syncStatus.text}
+                </div>
+              )}
+            </div>
+          )}
         </div>
       </div>
     </div>
