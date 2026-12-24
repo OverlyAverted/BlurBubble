@@ -4,9 +4,10 @@
 
 BlurBubble helps everyday people broadcast a rotating privacy opt-out signal (`BB-BLE-v1`, formerly labeled `RFC-9402` internally — not an IETF RFC) from their phone or a pocket BLE tag so compatible smart glasses and cameras can blur them in real time, while giving users local-first tools to check public uploads, draft takedown requests, and choose where their data lives.
 
-> **Simple Summary (Vision vs. Reality):**
-> - **Works right now:** Free offline photo/video/voice blurring, local cryptographic passports & C2PA manifests, open `BB-BLE-v1` TX/RX/Spatial reference SDK + ESP32-C3/nRF52840 firmware, live browser RX → redaction demo, public URL inspection + takedown notice drafts, and encrypted `.bbvault.json` local backups.
-> - **Still requires partners / real-world rollout (speculative today):** Automatic blurring on locked third-party smart glasses (e.g., Meta/Apple/Google must adopt `BB-BLE-v1`), crowd-level AoA/UWB silicon matching, commercial CA trust-list enrollment, automated walled-garden social scanning, and FCC/CE certified tag manufacturing.
+> **Plain-English Snapshot:**
+> - **What it is:** A free, privacy-first app that lets you blur faces and voices on your own device, carry a rotating digital "don't film me" Bluetooth signal (`BB-BLE-v1`), check public upload links, and draft takedown requests.
+> - **Where it stands today:** All core tools work **100% locally** right now—offline photo/video/voice redaction, cryptographic Privacy Passports & C2PA manifests, an open TX/RX/Spatial SDK + ESP32-C3/nRF52840 firmware, a 30-second two-device demo kit & serial-to-CSV converter, public URL checks + optional self-hosted SearXNG search, encrypted `.bbvault.json` backups, and optional self-hosted ciphertext-only sync.
+> - **Future prospects (needs partners & hardware):** Automatic blurring on locked third-party smart glasses (requires makers like Meta/Apple/Google to adopt `BB-BLE-v1`), centimeter-level crowd matching via **BLE 6.0 Channel Sounding** (Nordic nRF54L15 / Zephyr) or **UWB**, commercial CA trust-list enrollment, automated walled-garden social scanning, and FCC/CE-certified pocket tag manufacturing.
 
 ---
 
@@ -38,6 +39,11 @@ Everything below executes **100% locally in your browser or native wrapper** wit
   - Real **WebRTC / WebSocket** live beacon signaling between two devices (`/ws/beacon-signal`) alongside opt-in Web Bluetooth GATT inspection and **USB Web Serial** ESP32/nRF52 `BB-BLE-v1` firmware provisioning.
   - Ready-to-wrap **Capacitor** configuration (`capacitor.config.ts`) with native **iOS Swift** and **Android Kotlin** TX+RX BLE plugins (`0xFE69` / `0xFD70` / `0x04BB`).
   - **Open `BB-BLE-v1` Reference SDK** (`production_assets/sdk/`): Zero-allocation C99, Swift, Kotlin, and Rust decoders, stateful receiver engines (`-70 dBm` gate, 10s TTL, opcode arbitration), AoA/UWB spatial face-to-beacon matcher, conformance runner, fuzz/benchmark harness, and CMake/SwiftPM/Gradle packaging.
+  - **Two-Device Demo Kit & Serial Log Converter**: Unedited 30-second shot list (`production_assets/firmware/DEMO_30S_SHOTLIST.md`) and zero-dependency UART-to-CSV converter (`scripts/serial_to_field_test_csv.mjs`) feeding real CRC-verified captures straight into the Field-Test Logger.
+- **User-Controlled Storage, Discovery & Dual AI**:
+  - **Encrypted Backup & Optional Self-Hosted Sync**: Local-only default, AES-256-GCM `.bbvault.json` portable backups, and optional HTTPS ciphertext-only sync (`WebDAV` / `PocketBase` / REST JSON) with memory-only bearer tokens.
+  - **Honest Upload Discovery**: SSRF-hardened public URL metadata checker, optional self-hosted **SearXNG** open meta-search relay (no API key needed), local 64-bit dHash frame matcher, and GDPR/UK/BIPA/platform takedown drafts.
+  - **Dual AI Mode**: Offline **MediaPipe BlazeFace WASM** default + honest WebGPU/ONNX Runtime capability probe, plus optional server-side **Gemini** copilot strictly gated behind `GEMINI_API_KEY`.
 - **Installable Mobile PWA & OS Share Sheet**: Offline Workbox service worker, install button & offline status banner, and Android/Chromium **Web Share Target** (`POST /share-target`) accepting shared photos into temporary CacheStorage with immediate cleanup after intake.
 - **Dual-Mode Interface**: Minimal **Citizen Shield** landing experience with lifestyle presets and a **Tactical Pro / Simulator Lab** workspace for RF propagation modeling, Safe-Zone doorway QR placards, and `BB-BLE-v1` wire-packet inspection.
 
@@ -104,7 +110,7 @@ npm run dev
 # Strict TypeScript check
 npm run lint
 
-# Automated unit, crypto, wire-protocol, discovery API, trust-list & SSR tests (21 suites / 107 tests)
+# Automated unit, crypto, wire-protocol, discovery API, sync, trust-list & SSR tests (22 suites / 111 tests)
 npm test
 
 # BB-BLE-v1 OEM conformance vectors (10/10) & fuzz/throughput benchmark
@@ -129,6 +135,6 @@ npm run test:e2e
 - **[public/privacy.html](./public/privacy.html)** — Zero-PII privacy policy and App Store / Google Play Data Safety attestation.
 - **[docs/LICENSE.md](./docs/LICENSE.md)** — Full GNU GPLv3 license text.
 - **[production_assets/sdk/](./production_assets/sdk/)** & **[production_assets/capacitor/README.md](./production_assets/capacitor/README.md)** — `BB-BLE-v1` TX/RX/Spatial reference SDK and Capacitor BLE wrapper setup.
-- **[docs/hardware/](./docs/hardware/)** (`pcb_design_and_bom.md`, `fcc_ce_certifications.md`), **[docs/HARDWARE_ROADMAP.md](./docs/HARDWARE_ROADMAP.md)**, **[docs/COMPLIANCE.md](./docs/COMPLIANCE.md)**, **[docs/TECHNICAL_WHITE_PAPER.md](./docs/TECHNICAL_WHITE_PAPER.md)**, **[docs/FREQUENTLY_ASKED_QUESTIONS.md](./docs/FREQUENTLY_ASKED_QUESTIONS.md)**, and **[docs/ROADMAP_AND_BLINDSPOTS.md](./docs/ROADMAP_AND_BLINDSPOTS.md)**.
+- **[docs/hardware/](./docs/hardware/)** (`pcb_design_and_bom.md`, `fcc_ce_certifications.md`, `RANGING_BLE6_CS_AND_UWB.md`), **[production_assets/firmware/DEMO_30S_SHOTLIST.md](./production_assets/firmware/DEMO_30S_SHOTLIST.md)**, **[docs/HARDWARE_ROADMAP.md](./docs/HARDWARE_ROADMAP.md)**, **[docs/COMPLIANCE.md](./docs/COMPLIANCE.md)**, **[docs/TECHNICAL_WHITE_PAPER.md](./docs/TECHNICAL_WHITE_PAPER.md)**, **[docs/FREQUENTLY_ASKED_QUESTIONS.md](./docs/FREQUENTLY_ASKED_QUESTIONS.md)**, and **[docs/ROADMAP_AND_BLINDSPOTS.md](./docs/ROADMAP_AND_BLINDSPOTS.md)**.
 
 **Security disclosures**: See [SECURITY.md](./SECURITY.md) or email [overly.averted@icloud.com](mailto:overly.averted@icloud.com) (48-hour acknowledgement target).

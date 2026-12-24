@@ -251,19 +251,20 @@ export const HelpCenterModal: React.FC<HelpCenterModalProps> = ({
                       <div className="p-4 bg-emerald-950/15 border border-emerald-500/30 rounded-xl space-y-2">
                         <span className="text-emerald-400 text-xs font-bold block">Works Immediately On-Device Today</span>
                         <ul className="text-[11px] text-slate-300 space-y-1 list-disc pl-4">
-                          <li>Local Photo &amp; Webcam Redaction with zero-EXIF PNG download</li>
-                          <li>Real ECDSA P-256 Privacy Passports + offline QR verification</li>
-                          <li>Safe-Zone Doorway Signage PDF/Print &amp; venue pilot quotes</li>
-                          <li>Web Serial ESP32 Beacon firmware &amp; Web Bluetooth probes</li>
-                          <li>PBKDF2 / WebAuthn App Lock &amp; GPS Geofence rules</li>
+                          <li>Offline Photo, Video &amp; Voice Redaction (MediaPipe WASM default + zero-EXIF PNG/MP4/ZIP export)</li>
+                          <li>Two-Device <code className="text-emerald-300">BB-BLE-v1</code> Receiver Bench, 30s ESP32-C3 demo shot list &amp; serial-to-CSV logger</li>
+                          <li>Public URL Inspector, local 64-bit dHash matcher, optional self-hosted SearXNG search &amp; takedown drafts</li>
+                          <li>Real ECDSA P-256 Privacy Passports, C2PA-format manifests &amp; Safe-Zone doorway QR signage</li>
+                          <li>Encrypted <code className="text-emerald-300">.bbvault.json</code> backups, optional self-hosted ciphertext sync &amp; WebAuthn/PIN App Lock</li>
                         </ul>
                       </div>
                       <div className="p-4 bg-amber-950/15 border border-amber-500/30 rounded-xl space-y-2">
-                        <span className="text-amber-300 text-xs font-bold block">Protocol &amp; Ecosystem Simulators</span>
+                        <span className="text-amber-300 text-xs font-bold block">Future Prospects &amp; External Dependencies</span>
                         <ul className="text-[11px] text-slate-300 space-y-1 list-disc pl-4">
-                          <li>No software can force third-party locked cameras (e.g. Meta Ray-Ban) to blur unless the maker adopts BB-BLE-v1</li>
-                          <li>Audio Crawlers, Street Bystander Walks &amp; RF Threat Maps are visual sandboxes demonstrating opt-out behavior</li>
-                          <li>Web USB/Serial flashing &amp; physical BLE beacons test real radio emission frames</li>
+                          <li>Locked third-party smart glasses (Meta/Apple/Google) must adopt <code className="text-amber-200">BB-BLE-v1</code> to auto-blur automatically</li>
+                          <li>Crowd-level face-to-tag precision moves next to BLE 6.0 Channel Sounding (nRF54L15 / Zephyr) or UWB silicon</li>
+                          <li>Optional Gemini server AI, CA-backed C2PA trust-list enrollment &amp; SMTP email require server env configuration</li>
+                          <li>Audio Crawlers, Street Bystander Walks &amp; RF Threat Maps are visual sandboxes; ESP32/BLE tags test real radio frames</li>
                         </ul>
                       </div>
                     </div>
