@@ -19,10 +19,10 @@
     "cap:android": "npx cap open android"
   },
   "dependencies": {
-    "@capacitor/android": "8",
-    "@capacitor/cli": "8",
-    "@capacitor/core": "8",
-    "@capacitor/ios": "8",
+    "@capacitor/android": "^8.7.2",
+    "@capacitor/cli": "^8.7.2",
+    "@capacitor/core": "^8.7.2",
+    "@capacitor/ios": "^8.7.2",
     "@google/genai": "^3.7.0",
     "@mediapipe/tasks-vision": "^1.5.0",
     "@tailwindcss/vite": "^4.1.14",
