@@ -142,8 +142,8 @@ test('capacitor.config.ts defines compliant BlurBubble bundle identifiers and RF
   assert.equal(capacitorConfig.appId, 'com.blurbubble.shield');
   assert.equal(capacitorConfig.appName, 'BlurBubble');
   assert.equal(capacitorConfig.webDir, 'dist');
-  assert.equal(capacitorConfig.plugins.BlurBubbleBleBridge.serviceUuidCompact, '0xFE69');
-  assert.equal(capacitorConfig.plugins.BlurBubbleBleBridge.serviceUuidExtended, '0xFD70');
-  assert.equal(capacitorConfig.plugins.BlurBubbleBleBridge.manufacturerId, '0x04BB');
+  assert.equal(capacitorConfig.plugins?.BlurBubbleBleBridge?.serviceUuidCompact, '0xFE69');
+  assert.equal(capacitorConfig.plugins?.BlurBubbleBleBridge?.serviceUuidExtended, '0xFD70');
+  assert.equal(capacitorConfig.plugins?.BlurBubbleBleBridge?.manufacturerId, '0x04BB');
   assert.ok(CAPACITOR_CLI_BOOT_STEPS.length >= 4);
 });

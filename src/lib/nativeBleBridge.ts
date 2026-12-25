@@ -35,8 +35,45 @@ export interface BleGattProbeResult {
   reason?: string;
 }
 
+interface NativeNearbyBleDevicePayload {
+  id: string;
+  localName?: string;
+  rssiDbm?: number;
+  serviceUuids?: string[];
+  manufacturerCompanyIds?: number[];
+  manufacturerDataHexById?: Record<string, string>;
+  serviceDataHexByUuid?: Record<string, string>;
+  lastSeenEpochSec?: number;
+}
+
+interface NativeWifiNetworkPayload {
+  ssid?: string;
+  bssid?: string;
+  rssiDbm?: number;
+  security?: string;
+  ageSeconds?: number;
+}
+
+export interface NativeWifiScanResponse {
+  supported: boolean;
+  throttled: boolean;
+  nextScanAvailableInSec: number;
+  networks: NativeWifiNetworkPayload[];
+  reason?: string;
+}
+
+export interface NearbyScanCapabilities {
+  runtime: MobileBleRuntimePlatform;
+  nativeAllBleScan: boolean;
+  nativeWifiScan: boolean;
+  webBluetoothPicker: boolean;
+  webSerialAvailable: boolean;
+  wifiNote: string;
+  bleNote: string;
+}
+
 interface CapacitorBridgePlugin {
-  isHardwareSupported?: () => Promise<boolean | { supported: boolean }>;
+  isHardwareSupported?: () => Promise<boolean | { supported: boolean; supportsAllNearbyScan?: boolean; supportsWifiScan?: boolean }>;
   startSignal?: (options: {
     secretKey: string;
     compactFrameHex: string;
@@ -44,6 +81,10 @@ interface CapacitorBridgePlugin {
     rotationEpochSec: number;
   }) => Promise<boolean | { started: boolean }>;
   stopSignal?: () => Promise<boolean | { stopped: boolean }>;
+  startScanning?: (options?: { minRssiDbm?: number; includeAllNearby?: boolean }) => Promise<{ scanning?: boolean }>;
+  stopScanning?: () => Promise<{ stopped?: boolean }>;
+  getNearbyDevices?: () => Promise<{ devices?: NativeNearbyBleDevicePayload[] }>;
+  getNearbyWifiNetworks?: (options?: { forceRefresh?: boolean }) => Promise<NativeWifiScanResponse>;
 }
 
 function getCapacitorGlobal(): {
@@ -355,9 +396,109 @@ export async function probeNearbyBleRfc9402Device(
   }
 }
 
+export function detectNearbyScanCapabilities(): NearbyScanCapabilities {
+  const base = detectMobileBleRuntime();
+  const plugin = getCapacitorGlobal()?.Plugins?.BlurBubbleBleBridge;
+  const nativeAllBleScan = Boolean(plugin?.startScanning && plugin?.getNearbyDevices);
+  const nativeWifiScan = base.platform === 'capacitor-android' && Boolean(plugin?.getNearbyWifiNetworks);
+  const webBluetoothPicker = typeof navigator !== 'undefined' && 'bluetooth' in navigator;
+  const webSerialAvailable = typeof navigator !== 'undefined' && 'serial' in navigator;
+
+  let bleNote = '';
+  if (nativeAllBleScan) {
+    bleNote = `Native ${base.platform === 'capacitor-android' ? 'Android' : 'iOS'} continuous BLE scanning active (BB-BLE-v1, trackers, glasses cues, generic BLE).`;
+  } else if (webBluetoothPicker) {
+    bleNote = 'Browser mode supports picking one BLE device at a time via Web Bluetooth (Android/Desktop Chrome). Background multi-device sweeps require the native app or a USB ESP32-C3.';
+  } else {
+    bleNote = 'This browser lacks Web Bluetooth (e.g., iOS Safari). Use a USB ESP32-C3 receiver on desktop Chrome or wrap the app with Capacitor for real BLE scanning.';
+  }
+
+  let wifiNote = '';
+  if (nativeWifiScan) {
+    wifiNote = 'Android native Wi-Fi scanning available (throttled by OS to 4 scans per 2 minutes foreground).';
+  } else if (base.platform === 'capacitor-ios') {
+    wifiNote = 'Apple iOS blocks third-party apps from scanning nearby Wi-Fi network lists.';
+  } else {
+    wifiNote = 'Web browsers cannot scan nearby Wi-Fi networks. Wi-Fi hotspot detection is available in the Android Capacitor build.';
+  }
+
+  return {
+    runtime: base.platform,
+    nativeAllBleScan,
+    nativeWifiScan,
+    webBluetoothPicker,
+    webSerialAvailable,
+    bleNote,
+    wifiNote,
+  };
+}
+
+export async function startNativeNearbyScan(minRssiDbm = -95): Promise<{ started: boolean; message: string }> {
+  const plugin = getCapacitorGlobal()?.Plugins?.BlurBubbleBleBridge;
+  if (!plugin?.startScanning) {
+    return { started: false, message: 'Continuous native BLE scan plugin is not installed in browser mode.' };
+  }
+  try {
+    await plugin.startScanning({ minRssiDbm, includeAllNearby: true });
+    return { started: true, message: 'Continuous native BLE scan started.' };
+  } catch (err) {
+    return {
+      started: false,
+      message: err instanceof Error ? err.message : 'Native BLE scan permission denied or Bluetooth off.',
+    };
+  }
+}
+
+export async function stopNativeNearbyScan(): Promise<{ stopped: boolean }> {
+  const plugin = getCapacitorGlobal()?.Plugins?.BlurBubbleBleBridge;
+  if (!plugin?.stopScanning) return { stopped: false };
+  try {
+    await plugin.stopScanning();
+    return { stopped: true };
+  } catch {
+    return { stopped: false };
+  }
+}
+
+export async function getNativeNearbyDevices(): Promise<NativeNearbyBleDevicePayload[]> {
+  const plugin = getCapacitorGlobal()?.Plugins?.BlurBubbleBleBridge;
+  if (!plugin?.getNearbyDevices) return [];
+  try {
+    const res = await plugin.getNearbyDevices();
+    return Array.isArray(res?.devices) ? res.devices : [];
+  } catch {
+    return [];
+  }
+}
+
+export async function scanNativeWifiNetworks(forceRefresh = false): Promise<NativeWifiScanResponse> {
+  const caps = detectNearbyScanCapabilities();
+  const plugin = getCapacitorGlobal()?.Plugins?.BlurBubbleBleBridge;
+  if (!plugin?.getNearbyWifiNetworks) {
+    return {
+      supported: false,
+      throttled: false,
+      nextScanAvailableInSec: 0,
+      networks: [],
+      reason: caps.wifiNote,
+    };
+  }
+  try {
+    return await plugin.getNearbyWifiNetworks({ forceRefresh });
+  } catch (err) {
+    return {
+      supported: caps.nativeWifiScan,
+      throttled: false,
+      nextScanAvailableInSec: 0,
+      networks: [],
+      reason: err instanceof Error ? err.message : 'Unable to read Android Wi-Fi scan results.',
+    };
+  }
+}
+
 export const CAPACITOR_CLI_BOOT_STEPS = [
   'npm run cap:sync',
-  'npm install @capacitor/core @capacitor/cli @capacitor/ios @capacitor/android',
-  'Copy BlurBubbleBleCapacitorPlugin.swift + Info.plist.fragment.xml into ios/App/App',
-  'Copy BlurBubbleBleCapacitorPlugin.kt + AndroidManifest.permissions.xml into android/app/src/main',
+  'npm run cap:verify',
+  'npm run cap:android',
+  'npm run cap:ios',
 ];

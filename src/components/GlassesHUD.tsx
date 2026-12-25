@@ -13,6 +13,7 @@ import { GlassesWebcamInspector,GlassesWebcamViewport } from './glasses/GlassesW
 
 const GlassesScannerViewport = lazy(() => import('./glasses/GlassesScannerTab').then(m => ({ default: m.GlassesScannerViewport })));
 const GlassesScannerInspector = lazy(() => import('./glasses/GlassesScannerTab').then(m => ({ default: m.GlassesScannerInspector })));
+const RealNearbyScanner = lazy(() => import('./glasses/RealNearbyScanner').then(m => ({ default: m.RealNearbyScanner })));
 
 const AudioLab = lazy(() => import('./AudioLab'));
 const AiPrivacyModuleCard = lazy(() => import('./AiPrivacyModuleCard').then(m => ({ default: m.AiPrivacyModuleCard })));
@@ -34,6 +35,7 @@ export default function GlassesHUD({ citizenState, onChange, addLog, logs = [], 
   const [internalActiveTab, setInternalActiveTab] = useState<'webcam' | 'scanner' | 'audio-lab'>('webcam');
   const [showOpticsHud, setShowOpticsHud] = useState(false);
   const [showLiveBeaconLink, setShowLiveBeaconLink] = useState(false);
+  const [scannerMode, setScannerMode] = useState<'real' | 'simulator'>('real');
 
   const showSimulatorLab = !!citizenState.showSimulatorLab;
   const activeTab = externalActiveTab || internalActiveTab;
@@ -672,38 +674,82 @@ export default function GlassesHUD({ citizenState, onChange, addLog, logs = [], 
               redactedRecordSeconds={redactedRecordSeconds}
             />
           ) : (
-            <Suspense fallback={<div className="h-80 rounded-xl bg-slate-900/60 border border-slate-800 animate-pulse" />}>
-              <GlassesScannerViewport
-                scannerSubTab={scannerSubTab}
-                setScannerSubTab={setScannerSubTab}
-                scannedDevices={scannedDevices}
-                selectedScannerDevice={selectedScannerDevice}
-                setSelectedScannerDevice={setSelectedScannerDevice}
-                isScannerServiceRunning={isScannerServiceRunning}
-                setIsScannerServiceRunning={setIsScannerServiceRunning}
-                handleBroadcastShield={handleBroadcastShield}
-                setScannedDevices={setScannedDevices}
-                playHudSound={playHudSound}
-                isQrScanning={isQrScanning}
-                isRealCameraActive={isRealCameraActive}
-                setIsRealCameraActive={setIsRealCameraActive}
-                qrFacingMode={qrFacingMode}
-                setQrFacingMode={setQrFacingMode}
-                selectedQrCameraId={selectedQrCameraId}
-                setSelectedQrCameraId={setSelectedQrCameraId}
-                availableCameras={availableCameras}
-                qrVideoRef={qrVideoRef}
-                qrScanProgress={qrScanProgress}
-                qrScanMessage={qrScanMessage}
-                qrScanResult={qrScanResult}
-                setQrScanResult={setQrScanResult}
-                selectedQrHardwareId={selectedQrHardwareId}
-                setSelectedQrHardwareId={setSelectedQrHardwareId}
-                handleStartQrLink={handleStartQrLink}
-                compatibleHardwares={COMPATIBLE_HARDWARES}
-                linkedQrDevices={linkedQrDevices}
-              />
-            </Suspense>
+            <div className="space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex items-center gap-1 p-1 bg-slate-900 border border-slate-800 rounded-xl w-fit">
+                  <button
+                    type="button"
+                    id="btn-scanner-mode-real"
+                    onClick={() => setScannerMode('real')}
+                    className={`min-h-[40px] px-3.5 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap shrink-0 transition cursor-pointer ${
+                      scannerMode === 'real' ? 'bg-slate-800 text-white' : 'text-slate-400 hover:text-slate-200'
+                    }`}
+                  >
+                    Real Scanner
+                  </button>
+                  <button
+                    type="button"
+                    id="btn-scanner-mode-sim"
+                    onClick={() => setScannerMode('simulator')}
+                    className={`min-h-[40px] px-3.5 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap shrink-0 transition cursor-pointer ${
+                      scannerMode === 'simulator' ? 'bg-slate-800 text-white' : 'text-slate-400 hover:text-slate-200'
+                    }`}
+                  >
+                    Simulator Lab
+                  </button>
+                </div>
+                <span className="text-xs text-slate-400">
+                  {scannerMode === 'real' ? 'Hardware & browser detections only' : 'Demo radar & simulated QR pairing'}
+                </span>
+              </div>
+
+              <Suspense fallback={<div className="h-80 rounded-xl bg-slate-900/60 border border-slate-800 animate-pulse" />}>
+                {scannerMode === 'real' ? (
+                  <RealNearbyScanner
+                    onAddLog={(message) =>
+                      addLog({
+                        deviceModel: 'REAL_NEARBY_SCANNER',
+                        action: 'censored',
+                        shieldApplied: message,
+                        distance: 0,
+                        rotatedId: 'SCAN',
+                      })
+                    }
+                  />
+                ) : (
+                  <GlassesScannerViewport
+                    scannerSubTab={scannerSubTab}
+                    setScannerSubTab={setScannerSubTab}
+                    scannedDevices={scannedDevices}
+                    selectedScannerDevice={selectedScannerDevice}
+                    setSelectedScannerDevice={setSelectedScannerDevice}
+                    isScannerServiceRunning={isScannerServiceRunning}
+                    setIsScannerServiceRunning={setIsScannerServiceRunning}
+                    handleBroadcastShield={handleBroadcastShield}
+                    setScannedDevices={setScannedDevices}
+                    playHudSound={playHudSound}
+                    isQrScanning={isQrScanning}
+                    isRealCameraActive={isRealCameraActive}
+                    setIsRealCameraActive={setIsRealCameraActive}
+                    qrFacingMode={qrFacingMode}
+                    setQrFacingMode={setQrFacingMode}
+                    selectedQrCameraId={selectedQrCameraId}
+                    setSelectedQrCameraId={setSelectedQrCameraId}
+                    availableCameras={availableCameras}
+                    qrVideoRef={qrVideoRef}
+                    qrScanProgress={qrScanProgress}
+                    qrScanMessage={qrScanMessage}
+                    qrScanResult={qrScanResult}
+                    setQrScanResult={setQrScanResult}
+                    selectedQrHardwareId={selectedQrHardwareId}
+                    setSelectedQrHardwareId={setSelectedQrHardwareId}
+                    handleStartQrLink={handleStartQrLink}
+                    compatibleHardwares={COMPATIBLE_HARDWARES}
+                    linkedQrDevices={linkedQrDevices}
+                  />
+                )}
+              </Suspense>
+            </div>
           )}
         </div>
 
@@ -725,7 +771,7 @@ export default function GlassesHUD({ citizenState, onChange, addLog, logs = [], 
           </p>
 
           <AnimatePresence mode="wait">
-            {activeTab === 'scanner' ? (
+            {activeTab === 'scanner' && scannerMode === 'simulator' ? (
               <Suspense fallback={<div className="h-48 rounded-xl bg-slate-900/60 border border-slate-800 animate-pulse" />}>
                 <GlassesScannerInspector
                   scannedDevices={scannedDevices}
@@ -739,6 +785,13 @@ export default function GlassesHUD({ citizenState, onChange, addLog, logs = [], 
                   triggerHandshakeSimulation={triggerHandshakeSimulation}
                 />
               </Suspense>
+            ) : activeTab === 'scanner' ? (
+              <div className="border border-slate-800 rounded-xl p-4 space-y-2 text-xs text-slate-400">
+                <p className="font-medium text-white">Real Hardware Mode</p>
+                <p className="leading-relaxed">
+                  Only real Bluetooth, USB Serial, and Android Wi-Fi signals appear in this mode. Switch to Simulator Lab above to preview the demo radar and mock QR linking workflow.
+                </p>
+              </div>
             ) : activeTab === 'webcam' ? (
               <GlassesWebcamInspector
                 citizenState={citizenState}

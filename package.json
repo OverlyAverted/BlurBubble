@@ -12,11 +12,17 @@
     "lint": "tsc --noEmit",
     "test": "tsx --test tests/*.test.ts",
     "test:e2e": "playwright test",
-    "cap:sync": "npm run build && npx cap sync",
+    "cap:sync": "npm run build && npx cap sync && node scripts/bootstrap_native_app.mjs",
+    "cap:bootstrap": "node scripts/bootstrap_native_app.mjs",
+    "cap:verify": "node scripts/verify_native_readiness.mjs",
     "cap:ios": "npx cap open ios",
     "cap:android": "npx cap open android"
   },
   "dependencies": {
+    "@capacitor/android": "8",
+    "@capacitor/cli": "8",
+    "@capacitor/core": "8",
+    "@capacitor/ios": "8",
     "@google/genai": "^3.7.0",
     "@mediapipe/tasks-vision": "^1.5.0",
     "@tailwindcss/vite": "^4.1.14",

@@ -15,6 +15,8 @@ public class BlurBubbleBleCapacitorPlugin: CAPPlugin, CAPBridgedPlugin, CBPeriph
         CAPPluginMethod(name: "startScanning", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "stopScanning", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "getNearbyOptOutSignals", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "getNearbyDevices", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "getNearbyWifiNetworks", returnType: CAPPluginReturnPromise),
     ]
 
     private var peripheralManager: CBPeripheralManager?
@@ -26,7 +28,9 @@ public class BlurBubbleBleCapacitorPlugin: CAPPlugin, CAPBridgedPlugin, CBPeriph
     private var currentHexPayload: String = ""
     private var minRssiDbm: Int = -70
     private let ttlSeconds: TimeInterval = 10.0
+    private var includeAllNearby: Bool = false
     private var nearbySignals: [String: [String: Any]] = [:]
+    private var nearbyDevices: [String: [String: Any]] = [:]
     private let stateQueue = DispatchQueue(label: "com.blurbubble.ble.cache")
 
     // MARK: - Hardware Capability & Transmit (TX)
@@ -36,6 +40,8 @@ public class BlurBubbleBleCapacitorPlugin: CAPPlugin, CAPBridgedPlugin, CBPeriph
         call.resolve([
             "supported": auth != .denied && auth != .restricted,
             "supportsRxScanner": true,
+            "supportsAllNearbyScan": true,
+            "supportsWifiScan": false,
             "protocolId": "BB-BLE-v1"
         ])
     }
@@ -89,16 +95,19 @@ public class BlurBubbleBleCapacitorPlugin: CAPPlugin, CAPBridgedPlugin, CBPeriph
         if let gate = call.getInt("minRssiDbm") {
             minRssiDbm = gate
         }
+        includeAllNearby = call.getBool("includeAllNearby") ?? false
         isScanningRequested = true
+        let services: [CBUUID]? = includeAllNearby ? nil : [serviceFE69, serviceFD70]
         if centralManager == nil {
             centralManager = CBCentralManager(delegate: self, queue: DispatchQueue(label: "com.blurbubble.ble.scan"))
         } else if let manager = centralManager, manager.state == .poweredOn {
+            manager.stopScan()
             manager.scanForPeripherals(
-                withServices: [serviceFE69, serviceFD70],
+                withServices: services,
                 options: [CBCentralManagerScanOptionAllowDuplicatesKey: true]
             )
         }
-        call.resolve(["scanning": true, "minRssiDbm": minRssiDbm])
+        call.resolve(["scanning": true, "minRssiDbm": minRssiDbm, "includeAllNearby": includeAllNearby])
     }
 
     @objc func stopScanning(_ call: CAPPluginCall) {
@@ -123,10 +132,34 @@ public class BlurBubbleBleCapacitorPlugin: CAPPlugin, CAPBridgedPlugin, CBPeriph
         ])
     }
 
+    @objc func getNearbyDevices(_ call: CAPPluginCall) {
+        var results: [[String: Any]] = []
+        stateQueue.sync {
+            let now = Date().timeIntervalSince1970
+            nearbyDevices = nearbyDevices.filter {
+                let ts = $0.value["lastSeenEpochSec"] as? TimeInterval ?? 0
+                return (now - ts) <= 30.0
+            }
+            results = Array(nearbyDevices.values)
+        }
+        call.resolve(["devices": results])
+    }
+
+    @objc func getNearbyWifiNetworks(_ call: CAPPluginCall) {
+        call.resolve([
+            "supported": false,
+            "throttled": false,
+            "nextScanAvailableInSec": 0,
+            "networks": [],
+            "reason": "Apple iOS blocks third-party apps from scanning nearby Wi-Fi network lists."
+        ])
+    }
+
     public func centralManagerDidUpdateState(_ central: CBCentralManager) {
         if central.state == .poweredOn && isScanningRequested {
+            let services: [CBUUID]? = includeAllNearby ? nil : [serviceFE69, serviceFD70]
             central.scanForPeripherals(
-                withServices: [serviceFE69, serviceFD70],
+                withServices: services,
                 options: [CBCentralManagerScanOptionAllowDuplicatesKey: true]
             )
         }
@@ -139,7 +172,51 @@ public class BlurBubbleBleCapacitorPlugin: CAPPlugin, CAPBridgedPlugin, CBPeriph
         rssi RSSI: NSNumber
     ) {
         let rssiValue = RSSI.intValue
-        guard rssiValue >= minRssiDbm, rssiValue < 127 else { return }
+        guard rssiValue < 127 else { return }
+
+        if includeAllNearby {
+            var uuidStrings: [String] = []
+            if let uuids = advertisementData[CBAdvertisementDataServiceUUIDsKey] as? [CBUUID] {
+                uuidStrings = uuids.map { $0.uuidString }
+            }
+            var svcDataHex: [String: String] = [:]
+            if let svcData = advertisementData[CBAdvertisementDataServiceDataKey] as? [CBUUID: Data] {
+                for (uuid, data) in svcData {
+                    if !uuidStrings.contains(uuid.uuidString) { uuidStrings.append(uuid.uuidString) }
+                    svcDataHex[uuid.uuidString] = data.prefix(28).map { String(format: "%02X", $0) }.joined()
+                }
+            }
+            var companyIds: [Int] = []
+            var mfgDataHex: [String: String] = [:]
+            if let mfg = advertisementData[CBAdvertisementDataManufacturerDataKey] as? Data, mfg.count >= 2 {
+                let bytes = [UInt8](mfg)
+                let companyId = Int(bytes[0]) | (Int(bytes[1]) << 8)
+                companyIds.append(companyId)
+                let bodyHex = bytes.dropFirst(2).prefix(26).map { String(format: "%02X", $0) }.joined()
+                mfgDataHex[String(format: "0x%04X", companyId)] = bodyHex
+            }
+            let localName = (advertisementData[CBAdvertisementDataLocalNameKey] as? String) ?? peripheral.name ?? ""
+            let devId = peripheral.identifier.uuidString
+            let entry: [String: Any] = [
+                "id": devId,
+                "localName": localName,
+                "rssiDbm": rssiValue,
+                "serviceUuids": uuidStrings,
+                "manufacturerCompanyIds": companyIds,
+                "manufacturerDataHexById": mfgDataHex,
+                "serviceDataHexByUuid": svcDataHex,
+                "lastSeenEpochSec": Date().timeIntervalSince1970
+            ]
+            stateQueue.async {
+                if self.nearbyDevices.count > 150 {
+                    let cutoff = Date().timeIntervalSince1970 - 30.0
+                    self.nearbyDevices = self.nearbyDevices.filter { ($0.value["lastSeenEpochSec"] as? TimeInterval ?? 0) >= cutoff }
+                }
+                self.nearbyDevices[devId] = entry
+            }
+        }
+
+        guard rssiValue >= minRssiDbm else { return }
 
         var payload: Data?
         if let svcData = advertisementData[CBAdvertisementDataServiceDataKey] as? [CBUUID: Data],

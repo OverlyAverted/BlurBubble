@@ -1,18 +1,18 @@
 <!-- Merge these entries into ios/App/App/Info.plist before Apple App Store Connect submission -->
 <key>NSBluetoothAlwaysUsageDescription</key>
-<string>BlurBubble broadcasts encrypted RFC-9402 privacy opt-out beacons and pairs with personal Safe-Zone hardware tags.</string>
+<string>BlurBubble scans nearby Bluetooth devices for BB-BLE-v1 (Open Draft) opt-out tags, unwanted trackers, and generic beacons, and advertises your optional opt-out signal while active.</string>
 
 <key>NSBluetoothPeripheralUsageDescription</key>
-<string>BlurBubble emits low-energy privacy opt-out signals so compliant smart glasses mask your likeness automatically.</string>
+<string>BlurBubble advertises a rotating, anonymous BB-BLE-v1 (Open Draft) opt-out signal so participating compatible receivers can detect your privacy preference.</string>
 
 <key>NSCameraUsageDescription</key>
-<string>BlurBubble uses the camera solely on-device for live redaction testing in Smart Glasses HUD and offline QR passport verification.</string>
+<string>BlurBubble uses the camera solely on-device for live face/body redaction testing and offline QR code verification. Frames are not uploaded.</string>
 
 <key>NSMicrophoneUsageDescription</key>
-<string>BlurBubble samples ambient audio locally in memory to check ultrasonic and acoustic opt-out compliance without recording or uploading audio.</string>
+<string>BlurBubble uses the microphone locally in memory for acoustic checks and on-device voice redaction without uploading audio.</string>
 
 <key>NSLocationWhenInUseUsageDescription</key>
-<string>BlurBubble uses device location locally to activate your privacy shield automatically when entering saved Safe Zones.</string>
+<string>BlurBubble uses location locally on-device only when you enable Safe-Zone geofences to switch shield presets automatically.</string>
 
 <key>UIBackgroundModes</key>
 <array>

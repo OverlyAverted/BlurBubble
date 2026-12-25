@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>BlurBubble — Privacy Policy &amp; Zero-PII Architecture</title>
+    <meta name="description" content="Official privacy policy and App Store data-safety attestation for BlurBubble Privacy Shield (BB-BLE-v1 Open Draft)." />
+    <meta name="theme-color" content="#020617" />
+    <style>
+      body {
+        margin: 0;
+        font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+        background: #020617;
+        color: #e2e8f0;
+        line-height: 1.65;
+      }
+      main {
+        max-width: 780px;
+        margin: 0 auto;
+        padding: 48px 24px 80px;
+      }
+      h1, h2 {
+        color: #f8fafc;
+        letter-spacing: -0.02em;
+      }
+      h1 {
+        font-size: 2rem;
+        margin-bottom: 0.5rem;
+      }
+      h2 {
+        font-size: 1.15rem;
+        margin-top: 2rem;
+        color: #34d399;
+      }
+      .meta {
+        color: #94a3b8;
+        font-size: 0.875rem;
+        margin-bottom: 2rem;
+      }
+      .card {
+        background: #0f172a;
+        border: 1px solid #1e293b;
+        border-radius: 16px;
+        padding: 20px 24px;
+        margin: 24px 0;
+      }
+      a {
+        color: #34d399;
+      }
+      ul {
+        padding-left: 20px;
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>BlurBubble Privacy Policy</h1>
+      <div class="meta">BB-BLE-v1 (Open Draft, non-IETF) Localized Opt-Out Shield &middot; Effective 2026 &middot; Zero-PII Local-First Architecture</div>
+
+      <div class="card">
+        <strong>Summary ("Data Not Collected"):</strong> BlurBubble does not require accounts, does not collect personal profiles or ad identifiers, and runs all core privacy shield controls, cryptographic passports, and biometric masking locally on your device.
+      </div>
+
+      <h2>1. Data Stored Locally on Your Device</h2>
+      <ul>
+        <li><strong>Preferences &amp; Shield Rules:</strong> Saved in browser/app <code>localStorage</code> on your own device (privacy mode, radius, registered beacon names, schedules, and audit log events).</li>
+        <li><strong>Nearby Device Sighting Log (Local Only):</strong> When you run the Real Nearby Scanner, sighting records (device label, category, RSSI, and 5-minute time buckets) are capped to 200 entries for 24 hours strictly in local storage and never uploaded.</li>
+        <li><strong>Cryptographic Signing Keys:</strong> Your ECDSA P-256 identity keypair is generated and stored locally inside IndexedDB (<code>blurbubble_crypto_keystore</code>). Private keys are never transmitted to any server.</li>
+        <li><strong>Lock PIN, Whitelist &amp; Encrypted Backups:</strong> Optional Lock PINs are salted and hashed locally via 100,000-iteration PBKDF2-SHA256; opt-in face whitelist descriptors stay strictly inside <code>localStorage</code>; portable backups use passphrase-derived AES-256-GCM encryption.</li>
+        <li><strong>OS Share Sheet Temporary Intake:</strong> Images shared to the installed PWA via the OS Share Sheet are placed briefly in local CacheStorage (<code>blurbubble-share-intake-v1</code>) solely to hand them off to the redactor and are deleted immediately upon intake.</li>
+      </ul>
+
+      <h2>2. Hardware Sensor Permissions</h2>
+      <ul>
+        <li><strong>Camera:</strong> Used solely for real-time on-device redaction in Smart Glasses HUD and offline QR passport scanning. Camera frames never leave device memory unless you explicitly trigger an optional AI scene check.</li>
+        <li><strong>Microphone:</strong> Used strictly for local Web Audio acoustic analysis and on-device voice redaction (formant pitch shift, vocoder, or mute). Audio buffers are processed locally and never uploaded.</li>
+        <li><strong>Location (GPS):</strong> Used strictly on-device when enabled to detect entry/exit across user-defined Safe-Zone geofence coordinates.</li>
+        <li><strong>Bluetooth, Wi-Fi &amp; USB Serial:</strong> Used strictly when you tap Scan/Pair to detect nearby BB-BLE-v1 beacons, unwanted trackers, or generic BLE devices, read nearby Wi-Fi network lists on Android (where permitted by the OS, throttled to 4 scans per 2 minutes foreground; Apple iOS restricts third-party Wi-Fi scanning), or flash ESP32/nRF52 hardware over USB. Native iOS/Android wrappers add BB-BLE-v1 BLE peripheral advertising.</li>
+      </ul>
+
+      <h2>3. Optional Server Endpoints &amp; Self-Hosted Sync</h2>
+      <p>
+        Core shield protection, nearby BLE scanning, batch photo redaction, ZIP exports, and voice masking work 100% offline without any server dependency. Only explicit user-triggered features—such as live WebRTC peer beacon signaling (<code>/ws/beacon-signal</code>), optional AI analysis endpoints, optional self-hosted ciphertext-only vault sync (AES-256-GCM encrypted before leaving your device), or commercial venue hardware pilot RFQs (<code>POST /api/venue/pilot-request</code>)—communicate over the network.
+      </p>
+
+      <h2>4. Contact, Security &amp; Open-Source Licensing</h2>
+      <p>
+        BlurBubble consumer edition (v2.6.0) is published under GNU GPLv3 alongside paid commercial/OEM licensing tracks. Security and licensing inquiries: <a href="mailto:overly.averted@icloud.com">overly.averted@icloud.com</a>. Return to the <a href="/">BlurBubble Dashboard</a> anytime to export encrypted backups or wipe all local keys and whitelists via Factory Reset.
+      </p>
+    </main>
+  </body>
+</html>

@@ -24,40 +24,59 @@ BlurBubble automatically reads `process.env.APP_URL` at runtime (`server/lib/seo
 
 ---
 
-## 2. Android & iOS Store Signing (Capacitor)
+## 2. Android & iOS Store Signing (Capacitor 8.7.2 — Already Scaffolded!)
 
-Native packaging requires **macOS + Xcode** (for iOS) and **Android Studio + JDK 17+** (for Android), plus your own Apple Developer ($99/yr) and Google Play Developer ($25) accounts.
+The repo already includes bootstrapped **`android/`** (API 24–36, Java 21, Kotlin 2.1.20) and **`ios/`** (iOS 15+, Swift Package Manager) projects with `BlurBubbleBleBridge`, `PrivacyInfo.xcprivacy`, merged permissions, and opaque RGB store icons (`production_assets/store/`).
 
-### Step A — Scaffold native projects locally
+Run this anytime after changing web code:
 ```bash
 npm ci
-npm install @capacitor/core @capacitor/cli @capacitor/ios @capacitor/android
-npm run build
-npx cap add ios && npx cap add android
-npx cap sync
+npm run cap:sync
+npm run cap:verify
 ```
-Copy the native BLE plugins from `production_assets/capacitor/` (`BlurBubbleBleCapacitorPlugin.swift` and `BlurBubbleBleCapacitorPlugin.kt`) and add the permission keys listed in `production_assets/capacitor/README.md`.
 
-### Step B — Android Play Store Signing
-1. Generate an upload keystore (store securely outside git):
+### Automated Cloud Builds (No Mac Needed to Compile Check!)
+Go to **GitHub → Actions → Mobile Native Build (Android & iOS) → Run workflow** (or push a `v*` tag). It compiles:
+- **Android**: real installable debug APK (`blurbubble-android-debug-apk`) on `ubuntu-latest` (Java 21).
+- **iOS**: real unsigned Simulator `.app` (`blurbubble-ios-simulator-app`) on `macos-latest` (Xcode + SPM).
+
+### Step A — Android Play Store Signing (Google Play Account: $25 one-time)
+1. Generate an upload keystore (store securely outside git; `*.jks` and `android/key.properties` are gitignored):
    ```bash
    keytool -genkey -v -keystore blurbubble-upload.jks \
      -alias blurbubble-upload -keyalg RSA -keysize 2048 -validity 10000
    ```
-2. Create `android/key.properties` (never commit):
+2. Create `android/key.properties` locally (never commit):
    ```properties
    storePassword=YOUR_STORE_PASSWORD
    keyPassword=YOUR_KEY_PASSWORD
    keyAlias=blurbubble-upload
    storeFile=/absolute/path/to/blurbubble-upload.jks
    ```
-3. Build a signed App Bundle (`.aab`) in Android Studio (**Build → Generate Signed App Bundle**) or `./gradlew bundleRelease`, then upload to Google Play **Internal Testing**.
+3. Open `npm run cap:android` in Android Studio → **Build → Generate Signed App Bundle (`.aab`)**, or run `./gradlew bundleRelease`, then upload to **Google Play Internal Testing**.
+4. **Play Store Declarations**:
+   - **Privacy Policy URL**: `https://YOUR_DOMAIN/privacy.html` (already updated for `BB-BLE-v1` Open Draft, local-only sighting log, and optional self-hosted sync).
+   - **App Icon**: `production_assets/store/play-icon-512.png` (512×512 opaque RGB).
+   - **Location / Wi-Fi Declaration**: `BLUETOOTH_SCAN` and `NEARBY_WIFI_DEVICES` carry `neverForLocation`. Keep `ACCESS_FINE_LOCATION` only if shipping on-device Safe-Zone geofences / Android Wi-Fi scan results, and explain clearly that location never leaves the device.
+   - **Foreground/Background check**: Disclose exact behavior honestly; do **not** claim the app forces locked third-party smart glasses to blur.
 
-### Step C — iOS App Store / TestFlight Signing
-1. Open the project in Xcode: `npx cap open ios`.
-2. Select target **App → Signing & Capabilities → Automatically manage signing**, choose your Apple Developer **Team**, and verify Bundle Identifier matches `com.blurbubble.shield` (from `capacitor.config.ts`).
-3. Confirm `Info.plist` includes Bluetooth, Camera, and Microphone usage descriptions from `production_assets/capacitor/README.md`.
-4. Run **Product → Archive → Distribute App → App Store Connect (TestFlight)**.
+### Step B — iOS App Store / TestFlight Signing (Apple Developer: $99/yr, macOS + Xcode required)
+1. Open the project on a Mac: `npm run cap:ios` (`ios/App/App.xcodeproj`).
+2. Wait for Swift Package Manager (`CapApp-SPM` → `capacitor-swift-pm 8.7.2`) to resolve automatically (no CocoaPods required).
+3. Select target **App → Signing & Capabilities → Automatically manage signing**, choose your Apple Developer **Team**, and verify Bundle Identifier is `com.blurbubble.shield`.
+4. Confirm `PrivacyInfo.xcprivacy` is listed in **Build Phases → Copy Bundle Resources** and `BlurBubbleBleCapacitorPlugin.swift` is in **Compile Sources** (already wired by `npm run cap:bootstrap`).
+5. App Icon (`production_assets/store/app-icon-1024.png`, opaque 1024×1024 RGB with zero alpha) is already installed at `AppIcon-512@2x.png`.
+6. Run **Product → Archive → Distribute App → App Store Connect (TestFlight)**.
+7. **Apple App Review Notes (Important)**:
+   - Clarify honestly that `BB-BLE-v1` is an **open draft protocol**, not an IETF RFC, and that BLE advertising notifies participating compatible receivers rather than modifying locked third-party cameras.
+   - Note that iOS Wi-Fi network scanning is honestly reported as unsupported (`supported: false`) due to iOS platform rules.
+
+### Step C — Required Physical-Phone Testing Before Public Launch
+Before submitting to Apple/Google review:
+- Test BLE peripheral advertising + scanning on **two physical phones** (and/or phone + ESP32-C3 USB receiver).
+- Confirm Bluetooth, Camera, Microphone, and Location permission prompts display cleanly and graceful fallbacks appear when denied.
+- Verify Android Wi-Fi scan throttling countdown (`4 scans / 2 min`) on real Android 13+ hardware.
+- Verify VoiceOver / TalkBack readability, offline cold launch, and background/foreground resume behavior.
 
 ---
 

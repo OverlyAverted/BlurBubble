@@ -58,6 +58,11 @@ Thumbs.db
 *.bbvault.json
 service-account*.json
 firebase-applet-config.json
+android/key.properties
+android/local.properties
+*.aab
+*.apk
+*.ipa
 
 # Test artifacts
 test-results/
