@@ -137,7 +137,7 @@ https://github.com/blurbubble-privacy/rfc9402-standard
 
   const appStoreMetadata = {
     appName: "BlurBubble Privacy Shield",
-    subtitle: "Stop Recording Me - BB-BLE-v1 Signal Manager",
+    subtitle: "Digital camouflage for everyday life",
     primaryCategory: "Utilities",
     secondaryCategory: "Security",
     ageRating: "4+ (No Unrestricted Web Access)",

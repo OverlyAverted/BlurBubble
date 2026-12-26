@@ -48,6 +48,9 @@ import {
 import { useRedactorLiveExport } from './useRedactorLiveExport';
 import { SmartRedactionToolsBar } from './SmartRedactionToolsBar';
 import { LiveRxRedactionBridge } from './LiveRxRedactionBridge';
+import { MetadataAndCloakWorkbench } from './MetadataAndCloakWorkbench';
+import { AudioFileRedactorPanel } from './AudioFileRedactorPanel';
+import { UltrasonicBeaconDetector } from './UltrasonicBeaconDetector';
 
 interface PhotoPrivacyRedactorProps {
   citizenState: CitizenState;
@@ -63,6 +66,7 @@ export const PhotoPrivacyRedactor: React.FC<PhotoPrivacyRedactorProps> = ({
   onOpenAdvancedHud,
 }) => {
   const [sourceMode, setSourceMode] = useState<'photo' | 'camera'>('photo');
+  const [extraTool, setExtraTool] = useState<'none' | 'metadata' | 'audio' | 'ultrasonic'>('none');
   const [maskMode, setMaskMode] = useState<PrivacyLevel>(
     citizenState.privacyLevel === 'none' ? 'strict_blur' : citizenState.privacyLevel
   );
@@ -912,6 +916,50 @@ export const PhotoPrivacyRedactor: React.FC<PhotoPrivacyRedactorProps> = ({
             receiptStatus={receiptStatus}
           />
         </div>
+      </div>
+
+      {/* On-Device Media & Acoustic Shield Companion Tools */}
+      <div className="pt-2 space-y-3">
+        <div className="flex flex-wrap items-center gap-2 border-t border-slate-900 pt-4">
+          <span className="text-xs text-slate-400 mr-1">More on-device tools:</span>
+          {([
+            { id: 'metadata', label: 'Metadata, C2PA & Cloak' },
+            { id: 'audio', label: 'Audio Clip Redactor' },
+            { id: 'ultrasonic', label: 'Ultrasonic Sweep (18–22 kHz)' },
+          ] as const).map((tool) => {
+            const active = extraTool === tool.id;
+            return (
+              <button
+                key={tool.id}
+                type="button"
+                onClick={() => setExtraTool(active ? 'none' : tool.id)}
+                className={`min-h-[40px] sm:min-h-[36px] px-3 py-1.5 rounded-xl text-xs font-medium transition cursor-pointer whitespace-nowrap border ${
+                  active
+                    ? 'bg-emerald-500/15 border-emerald-500/40 text-emerald-300'
+                    : 'bg-slate-900/70 hover:bg-slate-900 border-slate-800 text-slate-300'
+                }`}
+              >
+                {tool.label}
+              </button>
+            );
+          })}
+        </div>
+
+        {extraTool === 'metadata' && <MetadataAndCloakWorkbench />}
+        {extraTool === 'audio' && <AudioFileRedactorPanel />}
+        {extraTool === 'ultrasonic' && (
+          <UltrasonicBeaconDetector
+            onEventLogged={(ev) =>
+              addLog({
+                deviceModel: `Ultrasonic ${(ev.peakFreqHz / 1000).toFixed(2)} kHz`,
+                action: 'discovered',
+                shieldApplied: `${ev.classification.replace('_', ' ')} (+${ev.snrDb} dB, ${(ev.durationMs / 1000).toFixed(1)}s)`,
+                distance: 0,
+                rotatedId: ev.id,
+              })
+            }
+          />
+        )}
       </div>
     </div>
   );

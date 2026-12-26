@@ -2,6 +2,7 @@ import { Activity, Check, CheckCircle2, Sliders, Zap } from 'lucide-react';
 import { motion } from 'motion/react';
 import { useEffect, useState } from 'react';
 import { DEFAULT_VIBRATION_PATTERNS, VibrationPatternPreset } from '../../data/privacyBeaconMocks';
+import { readLocalJson, writeLocalJson } from '../../lib/persistenceAdapter';
 import { DetectionLog } from '../../types';
 
 interface BeaconVibrationCustomizerProps {
@@ -13,17 +14,9 @@ export function BeaconVibrationCustomizer({
   onAddLog,
   playLocalSoundTest,
 }: BeaconVibrationCustomizerProps) {
-  const [vibrationPatterns, setVibrationPatterns] = useState<Record<string, VibrationPatternPreset>>(() => {
-    try {
-      const saved = localStorage.getItem('blurbubble_custom_vibrations');
-      if (saved) {
-        return JSON.parse(saved);
-      }
-    } catch (e) {
-      console.error(e);
-    }
-    return DEFAULT_VIBRATION_PATTERNS;
-  });
+  const [vibrationPatterns, setVibrationPatterns] = useState<Record<string, VibrationPatternPreset>>(() =>
+    readLocalJson<Record<string, VibrationPatternPreset>>('blurbubble_custom_vibrations', DEFAULT_VIBRATION_PATTERNS)
+  );
 
   const [activeTestingPatternId, setActiveTestingPatternId] = useState<string | null>(null);
   const [visualVibrationTicks, setVisualVibrationTicks] = useState<boolean>(false);
@@ -333,7 +326,7 @@ export function BeaconVibrationCustomizer({
                           },
                         };
                         setVibrationPatterns(updated);
-                        localStorage.setItem('blurbubble_custom_vibrations', JSON.stringify(updated));
+                        writeLocalJson('blurbubble_custom_vibrations', updated);
                         setCustomizerSuccessMsg(
                           `Successfully saved updated pattern for '${currentItem.name}'! Persistent browser storage active.`
                         );

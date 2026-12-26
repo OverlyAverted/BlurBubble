@@ -224,3 +224,42 @@ export function analyzeRssiThresholds(
     totalValidSamples: runs.filter((r) => r.crcVerified).length,
   };
 }
+
+export const CALIBRATED_RX_GATE_STORAGE_KEY = 'bb_calibrated_rx_gate_dbm_v1';
+
+export interface EnvironmentRssiSummary {
+  environment: HardwareFieldTestRun['environment'];
+  runCount: number;
+  analysis: RssiSweepAnalysis | null;
+}
+
+export function analyzeRssiByEnvironment(
+  runs: HardwareFieldTestRun[],
+  targetDistanceMeters = 6
+): EnvironmentRssiSummary[] {
+  const envs: HardwareFieldTestRun['environment'][] = ['outdoor_street', 'indoor_venue', 'lab_bench'];
+  return envs.map((env) => {
+    const subset = runs.filter((r) => r.environment === env);
+    return {
+      environment: env,
+      runCount: subset.length,
+      analysis: analyzeRssiThresholds(subset, targetDistanceMeters),
+    };
+  });
+}
+
+export function buildFirmwareCalibrationSnippet(params: {
+  thresholdDbm: number;
+  environment: string;
+  sampleCount: number;
+  f1Score: number;
+}): string {
+  const clamped = Math.max(-95, Math.min(-35, Math.round(params.thresholdDbm)));
+  const dateStr = new Date().toISOString().slice(0, 10);
+  return [
+    `// BlurBubble BB-BLE-v1 calibrated proximity gate (${dateStr})`,
+    `// Environment: ${params.environment} | Valid samples: ${params.sampleCount} | F1: ${params.f1Score.toFixed(3)}`,
+    `#define BB_RSSI_PROXIMITY_GATE_DBM (${clamped})`,
+  ].join('\n');
+}
+

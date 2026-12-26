@@ -123,6 +123,19 @@ export const generateFirmwareSchema = z.object({
   beaconPowerDb: boundedNumber(-20, 20, 4),
 });
 
+export const explainAuditSchema = z.object({
+  findings: z
+    .array(
+      z.object({
+        title: boundedString(120, "Finding"),
+        group: boundedString(40, "general"),
+        status: z.enum(["exposure", "caution", "protected", "unavailable"]).catch("caution"),
+      })
+    )
+    .max(30)
+    .catch([]),
+});
+
 export function parseWithSchema<S extends z.ZodType>(schema: S, input: unknown): z.output<S> {
   const safeInput = input && typeof input === "object" ? input : {};
   const result = schema.safeParse(safeInput);

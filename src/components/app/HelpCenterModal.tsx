@@ -485,7 +485,11 @@ export const HelpCenterModal: React.FC<HelpCenterModalProps> = ({
                             label: '🔍 Check Official Audit Proof',
                             desc: 'Inspect compliance receipts and protocol verification state.',
                             actionLabel: 'Open Activity Log ➔',
-                            target: () => { onLaunchApp('citizen', 'logs'); setShowHelpCenter(false); }
+                            target: () => {
+                              setCitizenState(prev => ({ ...prev, interfaceMode: 'tactical', showAuditLogs: true }));
+                              onLaunchApp('citizen', 'overview');
+                              setShowHelpCenter(false);
+                            }
                           },
                           {
                             id: 'ticketSubmitted' as const,

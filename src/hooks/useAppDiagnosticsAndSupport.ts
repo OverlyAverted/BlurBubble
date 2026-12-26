@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import type { SupportTicket, TourStepsState } from '../components/app/HelpCenterModal';
+import { readLocalJson, writeLocalJson } from '../lib/persistenceAdapter';
 import type { DetectionLog } from '../types';
 
 const INITIAL_TOUR_STEPS: TourStepsState = {
@@ -38,34 +39,20 @@ export function useAppDiagnosticsAndSupport({
   triggerAlert,
   onCloseQuickActions,
 }: UseAppDiagnosticsAndSupportOptions) {
-  const [tourSteps, setTourSteps] = useState<TourStepsState>(() => {
-    try {
-      const saved = localStorage.getItem('bb_tour_steps');
-      return saved ? (JSON.parse(saved) as TourStepsState) : INITIAL_TOUR_STEPS;
-    } catch {
-      return INITIAL_TOUR_STEPS;
-    }
-  });
+  const [tourSteps, setTourSteps] = useState<TourStepsState>(() =>
+    readLocalJson<TourStepsState>('bb_tour_steps', INITIAL_TOUR_STEPS)
+  );
 
   useEffect(() => {
-    try {
-      localStorage.setItem('bb_tour_steps', JSON.stringify(tourSteps));
-    } catch {}
+    writeLocalJson('bb_tour_steps', tourSteps);
   }, [tourSteps]);
 
-  const [supportTickets, setSupportTickets] = useState<SupportTicket[]>(() => {
-    try {
-      const saved = localStorage.getItem('bb_support_tickets');
-      return saved ? (JSON.parse(saved) as SupportTicket[]) : INITIAL_SUPPORT_TICKETS;
-    } catch {
-      return INITIAL_SUPPORT_TICKETS;
-    }
-  });
+  const [supportTickets, setSupportTickets] = useState<SupportTicket[]>(() =>
+    readLocalJson<SupportTicket[]>('bb_support_tickets', INITIAL_SUPPORT_TICKETS)
+  );
 
   useEffect(() => {
-    try {
-      localStorage.setItem('bb_support_tickets', JSON.stringify(supportTickets));
-    } catch {}
+    writeLocalJson('bb_support_tickets', supportTickets);
   }, [supportTickets]);
 
   const [feedbackEmail, setFeedbackEmail] = useState('privacy@blurbubble.local');

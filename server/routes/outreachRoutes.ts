@@ -20,7 +20,7 @@ export function registerOutreachRoutes(router: express.Router): void {
   router.get("/outreach/find-competitions", async (_req, res) => {
     try {
       const ai = getGeminiClient();
-      const prompt = `You are BlurBubble's Executive Business Development AI. Provide a JSON list of top major tech companies (smart glasses / AR / AI wearables developers) and prestigious hardware/privacy competitions, grants, and standards bodies actively seeking privacy compliance standards like RFC-9402.
+      const prompt = `You are BlurBubble's Executive Business Development AI. Provide a JSON list of top major tech companies (smart glasses / AR / AI wearables developers) and prestigious hardware/privacy competitions, grants, and standards bodies actively seeking open opt-out privacy specifications like BB-BLE-v1 (an independent open draft, non-IETF).
 
 Return JSON with an array "competitionsAndTechTargets" where each element has:
 - id: string
@@ -93,18 +93,18 @@ Return JSON with an array "competitionsAndTechTargets" where each element has:
         req.body
       );
 
-      const prompt = `Draft a high-impact executive pitch presentation package for BlurBubble (Stop Recording Me) targeted at ${targetName} (${targetType}).
+      const prompt = `Draft a high-impact executive pitch presentation package for BlurBubble ("Digital camouflage for everyday life") targeted at ${targetName} (${targetType}).
 Sender: ${senderName}
 Target Email: ${contactEmail}
 
 Generate structured JSON with:
 1. emailSubject: a compelling subject line for tech executives / competition judges
-2. executiveSummary: 2-sentence executive summary of BlurBubble's BLE/RF opt-out beacon and RFC-9402 compliance architecture
-3. emailBody: formal 4-paragraph technical partnership pitch email with clear call to action to review the live dashboard & RFC-9402 spec sheet
+2. executiveSummary: 2-sentence executive summary of BlurBubble's BB-BLE-v1 (open draft, non-IETF) BLE opt-out beacon and on-device media redaction architecture
+3. emailBody: formal 4-paragraph technical partnership pitch email with clear call to action to review the live dashboard & BB-BLE-v1 open draft spec sheet
 4. pitchDeckSlides: array of 4 slides (title, bulletPoints array) outlining:
    - Slide 1: The Problem (Unconsented Wearable AI & Camera Recording Risks)
-   - Slide 2: The BlurBubble Solution (Tactical BLE/RF Beacon & Optical Censorship Engine)
-   - Slide 3: RFC-9402 Standard & Architecture (Automated Handshake & Privacy Shield)
+   - Slide 2: The BlurBubble Solution (BB-BLE-v1 Opt-Out Beacon & On-Device Redaction)
+   - Slide 3: BB-BLE-v1 Open Draft Architecture (Proposed Opt-Out Frame & Privacy Shield)
    - Slide 4: Strategic Partnership & Integration Roadmap
 5. targetEmailAddress: string`;
 

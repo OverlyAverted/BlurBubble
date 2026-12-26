@@ -105,7 +105,8 @@ test('SimpleCitizenShield renders citizen shield status, masking controls, and s
 
   assert.match(html, /PRIVACY SHIELD ACTIVE|Privacy Shield/i);
   assert.match(html, /1-Click Privacy Presets/);
-  assert.match(html, /Blur Photo \/ Camera \(Zero EXIF\)/i);
+  assert.doesNotMatch(html, /id="simple-actions-dropdown-btn"/);
+  assert.doesNotMatch(html, /Blur Photo \/ Camera \(Zero EXIF\)|simple-widgets-dropdown-btn/i);
   assert.doesNotMatch(html, /cdn\.jsdelivr\.net/i);
 });
 

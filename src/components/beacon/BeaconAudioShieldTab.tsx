@@ -2,6 +2,7 @@ import { Volume2,Zap } from 'lucide-react';
 import { motion } from 'motion/react';
 import React,{ useState } from 'react';
 import { CitizenState } from '../../types';
+import { UltrasonicBeaconDetector } from '../glasses/UltrasonicBeaconDetector';
 
 interface BeaconAudioShieldTabProps {
   state: CitizenState;
@@ -23,6 +24,15 @@ export const BeaconAudioShieldTab: React.FC<BeaconAudioShieldTabProps> = ({
 
   return (
     <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} className="space-y-6">
+    <UltrasonicBeaconDetector
+      onEventLogged={(ev) =>
+        onAddLog?.({
+          level: ev.classification === 'possible_beacon' ? 'warning' : 'info',
+          message: `Ultrasonic tone (${(ev.peakFreqHz / 1000).toFixed(2)} kHz, +${ev.snrDb} dB, ${(ev.durationMs / 1000).toFixed(1)}s) — ${ev.classification.replace('_', ' ')}`,
+          category: 'acoustic',
+        })
+      }
+    />
     <div className="bg-slate-950 border border-slate-800 rounded-2xl overflow-hidden shadow-2xl backdrop-blur-md">
       <div className="bg-slate-900 border-b border-slate-850/80 px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div className="flex items-center gap-2">

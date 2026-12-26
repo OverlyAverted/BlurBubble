@@ -37,13 +37,13 @@ export function registerVenueRoutes(router: express.Router): void {
         `- **License Track:** ${licenseTrack}`,
         `- **Zone Signer ID:** ${zoneSignerId}`,
         `- **Floor Area:** ${floorAreaSqm.toLocaleString()} m² across ${entryPoints} entry point(s)`,
-        `- **Signal Perimeter:** ${rangeMeters}m (RFC-9402 BLE 0xFE69 / 0xFD70)`,
+        `- **Signal Perimeter:** ${rangeMeters}m (BB-BLE-v1 Open Draft BLE 0xFE69 / 0xFD70)`,
         `- **Recommended Anchor Batch:** ${recommendedAnchors} beacon node(s)`,
         `- **Estimated Year-1 Total:** $${estimatedAnnualTotalUsd.toLocaleString()}`,
         `- **Requested At:** ${timestamp}`,
         ``,
         `## Deployment Notes`,
-        notes || "Standard doorway Safe-Zone placard & pre-flashed RFC-9402 anchor pack.",
+        notes || "Standard doorway Safe-Zone placard & pre-flashed BB-BLE-v1 anchor pack.",
       ].join("\n");
 
       const resendResult = await sendResendEmail({

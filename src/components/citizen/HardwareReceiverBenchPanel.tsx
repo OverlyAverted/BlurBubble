@@ -28,7 +28,10 @@ import {
   type HardwareFieldTestRun,
 } from '../../lib/hardwareFieldTest';
 import {
+  analyzeRssiByEnvironment,
   analyzeRssiThresholds,
+  buildFirmwareCalibrationSnippet,
+  CALIBRATED_RX_GATE_STORAGE_KEY,
   parseFieldTestImportText,
 } from '../../lib/fieldTestAnalyzer';
 import { downloadJson, downloadText } from '../../lib/downloadBlob';
@@ -84,6 +87,11 @@ export function HardwareReceiverBenchPanel({
   const [notes, setNotes] = useState('');
   const [importFeedback, setImportFeedback] = useState<string | null>(null);
   const [copiedCmd, setCopiedCmd] = useState(false);
+  const [calibratedGateDbm, setCalibratedGateDbm] = useState<number>(() =>
+    readLocalJson<number>(CALIBRATED_RX_GATE_STORAGE_KEY, -70)
+  );
+  const [copiedSnippet, setCopiedSnippet] = useState(false);
+  const [gateFeedback, setGateFeedback] = useState<string | null>(null);
 
   const serialConverterCmd =
     'node scripts/serial_to_field_test_csv.mjs --in bench_capture.log --out blurbubble-field-tests.csv --device esp32_c3 --receiver "Phone Camera" --env outdoor_street --distance 3';
@@ -139,6 +147,30 @@ export function HardwareReceiverBenchPanel({
 
   const summary = useMemo(() => summarizeFieldTestRuns(runs), [runs]);
   const rssiAnalysis = useMemo(() => analyzeRssiThresholds(runs, 6), [runs]);
+  const envCalibration = useMemo(() => analyzeRssiByEnvironment(runs, 6), [runs]);
+
+  const handleApplyCalibratedGate = (dbm: number) => {
+    const safe = Math.max(-95, Math.min(-35, Math.round(dbm)));
+    setCalibratedGateDbm(safe);
+    writeLocalJson(CALIBRATED_RX_GATE_STORAGE_KEY, safe);
+    setGateFeedback(`Saved calibrated RX gate: ${safe} dBm`);
+  };
+
+  const handleCopyFirmwareSnippet = async (thresholdDbm: number, envLabel: string, sampleCount: number, f1Score: number) => {
+    const snippet = buildFirmwareCalibrationSnippet({
+      thresholdDbm,
+      environment: envLabel,
+      sampleCount,
+      f1Score,
+    });
+    try {
+      await navigator.clipboard.writeText(snippet);
+      setCopiedSnippet(true);
+      setTimeout(() => setCopiedSnippet(false), 1800);
+    } catch {
+      // Clipboard may be unavailable
+    }
+  };
 
   const handleImportLogsFile = async (file: File | null) => {
     if (!file) return;
@@ -604,6 +636,90 @@ export function HardwareReceiverBenchPanel({
             ))}
           </div>
         )}
+      </div>
+
+      {/* Environment-Split RSSI Calibration & Firmware Export */}
+      <div className="bg-slate-950/75 border border-slate-800 rounded-2xl p-5 space-y-3">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h3 className="text-sm font-bold text-white flex items-center gap-2">
+              <Activity className="w-4 h-4 text-emerald-400" />
+              <span>Environment RSSI Calibration &amp; Firmware Export</span>
+            </h3>
+            <p className="text-xs text-slate-400 mt-0.5 tabular-nums">
+              Active RX gate: <span className="font-mono text-emerald-400">{calibratedGateDbm} dBm</span> · Compares real logged runs per environment (target ≤ 6 m, CRC verified).
+            </p>
+          </div>
+          {rssiAnalysis && (
+            <div className="flex flex-wrap gap-2 shrink-0">
+              <button
+                type="button"
+                id="btn-apply-calibrated-gate"
+                onClick={() => handleApplyCalibratedGate(rssiAnalysis.recommendedThresholdDbm)}
+                className="min-h-[38px] px-3 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-xs font-bold cursor-pointer whitespace-nowrap"
+              >
+                Apply {rssiAnalysis.recommendedThresholdDbm} dBm Gate
+              </button>
+              <button
+                type="button"
+                id="btn-copy-firmware-calibration"
+                onClick={() =>
+                  void handleCopyFirmwareSnippet(
+                    rssiAnalysis.recommendedThresholdDbm,
+                    'all_environments',
+                    rssiAnalysis.totalValidSamples,
+                    rssiAnalysis.bestPoint.f1Score
+                  )
+                }
+                className="min-h-[38px] px-3 rounded-lg bg-slate-900 hover:bg-slate-800 border border-slate-700 text-slate-200 text-xs font-bold flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
+              >
+                {copiedSnippet ? <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400" /> : <Copy className="w-3.5 h-3.5" />}
+                <span>{copiedSnippet ? 'Copied #define' : 'Copy Firmware #define'}</span>
+              </button>
+            </div>
+          )}
+        </div>
+
+        {gateFeedback && <div className="text-[11px] font-mono text-emerald-400">{gateFeedback}</div>}
+
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 text-xs">
+          {envCalibration.map((entry) => {
+            const label =
+              entry.environment === 'outdoor_street'
+                ? 'Outdoor Street'
+                : entry.environment === 'indoor_venue'
+                  ? 'Indoor Venue'
+                  : 'Lab Bench';
+            return (
+              <div
+                key={entry.environment}
+                className="rounded-xl bg-slate-900/70 border border-slate-800 p-3 space-y-1 tabular-nums"
+              >
+                <div className="font-semibold text-white">{label}</div>
+                <div className="text-[11px] text-slate-400">
+                  {entry.runCount} run{entry.runCount === 1 ? '' : 's'}
+                  {entry.analysis && (
+                    <>
+                      {' · '}
+                      Best {entry.analysis.recommendedThresholdDbm} dBm
+                      {' · '}
+                      F1 {entry.analysis.bestPoint.f1Score.toFixed(2)}
+                    </>
+                  )}
+                </div>
+                {entry.analysis && (
+                  <button
+                    type="button"
+                    onClick={() => handleApplyCalibratedGate(entry.analysis!.recommendedThresholdDbm)}
+                    className="mt-1 text-[11px] font-semibold text-emerald-400 hover:text-emerald-300 cursor-pointer"
+                  >
+                    Use {entry.analysis.recommendedThresholdDbm} dBm
+                  </button>
+                )}
+              </div>
+            );
+          })}
+        </div>
       </div>
 
       {/* 30-Second Two-Device Demo Kit & Serial Converter */}

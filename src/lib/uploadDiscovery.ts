@@ -1,5 +1,5 @@
 export type TakedownJurisdiction = 'gdpr_eu' | 'uk_osa' | 'bipa_us' | 'platform_privacy';
-export type TakedownCaseStatus = 'draft' | 'sent' | 'resolved';
+export type TakedownCaseStatus = 'draft' | 'sent' | 'follow_up_due' | 'resolved';
 
 export interface DiscoveryWatchItem {
   id: string;
@@ -18,6 +18,9 @@ export interface TakedownCase {
   reason: string;
   noticeText: string;
   createdAt: string;
+  sentAt?: string;
+  followUpDueAt?: string;
+  frameHashes?: string[];
 }
 
 export interface UrlInspectionResult {

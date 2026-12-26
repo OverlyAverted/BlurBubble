@@ -35,7 +35,7 @@ export async function renderVenuePlacardPngBlob(opts: RenderVenuePlacardOptions)
   // Top protocol bar
   ctx.fillStyle = '#10b981';
   ctx.font = 'bold 28px monospace';
-  ctx.fillText('BLURBUBBLE // RFC-9402 SAFE ZONE', 100, 140);
+  ctx.fillText('BLURBUBBLE · BB-BLE-v1 SAFE ZONE', 100, 140);
 
   ctx.fillStyle = '#94a3b8';
   ctx.font = '24px monospace';

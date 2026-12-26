@@ -63,6 +63,7 @@ export const VIEW_GROUPS: ViewGroup[] = [
       { value: 'citizen:overview', label: 'Main Dashboard', icon: '📊', desc: 'Your general status, signal charts, and widget layout', capabilityTier: 'real' },
       { value: 'citizen:settings', label: 'Alerts & Sound Settings', icon: '⚙️', desc: 'Change sounds, pocket buzz alerts, and notifications', capabilityTier: 'real' },
       { value: 'citizen:faces', label: 'My Blurred Faces', icon: '👤', desc: 'Add photos of your face so smart cameras blur them', capabilityTier: 'real' },
+      { value: 'citizen:google_maps_radar', label: 'Privacy Radar Map', icon: '🗺️', desc: 'Interactive map with nearby camera markers & safe perimeters', capabilityTier: 'real' },
       { value: 'citizen:wifi', label: 'Home WiFi Rules', icon: '📶', desc: 'Turn shield on/off automatically when you join home WiFi', capabilityTier: 'real' },
       { value: 'citizen:perimeter', label: 'Safe School Zones', icon: '📍', desc: 'Pick safe places on a map where recording is blocked', capabilityTier: 'real' },
       { value: 'citizen:hierarchy', label: 'What Rule Wins?', icon: '⚖️', desc: 'Sort your safety rules so the app knows which to follow first', capabilityTier: 'real' },
@@ -70,6 +71,7 @@ export const VIEW_GROUPS: ViewGroup[] = [
       { value: 'citizen:pairing', label: 'Pair My Badge', icon: '🔌', desc: 'Link physical keychains or pocket buttons', capabilityTier: 'real' },
       { value: 'citizen:retention', label: 'Clean Out My History', icon: '💾', desc: 'Decide when the app automatically wipes old records', capabilityTier: 'real' },
       { value: 'citizen:legal', label: 'Safety Quiz', icon: '📖', desc: 'A fun quick test to learn how privacy laws protect you', capabilityTier: 'real' },
+      { value: 'citizen:audio_shield', label: 'Acoustic Shield Settings', icon: '🎙️', desc: 'Simulate vocal scrambling, watermarking & mic saturation', capabilityTier: 'simulator' },
     ]
   },
   {
@@ -79,6 +81,7 @@ export const VIEW_GROUPS: ViewGroup[] = [
     options: [
       { value: 'glasses:scanner', label: 'Local Devices Finder', icon: '📡', desc: 'Scan for nearby active Bluetooth signals and tracking gear', capabilityTier: 'real' },
       { value: 'glasses:webcam', label: 'Live Camera & Photo Redactor', icon: '📷', desc: 'Blur faces on your camera or uploaded photos with zero EXIF', capabilityTier: 'real' },
+      { value: 'glasses:audio-lab', label: 'Vocal Scrambler Lab', icon: '🔊', desc: 'Test simulated voice anonymization and acoustic filtering', capabilityTier: 'simulator' },
     ]
   },
   {
@@ -89,10 +92,10 @@ export const VIEW_GROUPS: ViewGroup[] = [
       { value: 'tech:safe_zone', label: 'Safe Zone & Commercial Launch Kit', icon: '🏢', desc: 'Generate signed QR doorway signs, hardware estimates & quote requests', capabilityTier: 'real' },
       { value: 'tech:crypto', label: 'ECC-256 Web Crypto Shield Vault', icon: '🔑', desc: 'Inspect real-time browser ECDSA public keys & signed payloads', capabilityTier: 'real' },
       { value: 'tech:sdk_code', label: 'Tech & Guides: SDK & Developer Code', icon: '💻', desc: 'Open-source code, mobile SDK integration & ESP32 USB flasher', capabilityTier: 'real' },
-      { value: 'tech:hardware', label: 'Tech & Hardware Specs & RF Lab', icon: '⚡', desc: 'Hardware specs, BLE transceiver & protocol test vectors', capabilityTier: 'real' },
+      { value: 'tech:hardware', label: 'Tech & Hardware Specs & RF Lab', icon: '⚡', desc: 'Hardware specs, BLE transceiver & protocol test vectors', capabilityTier: 'simulator' },
       { value: 'tech:oem', label: 'BigTech & OEM Compliance SDK', icon: '🔌', desc: 'Reference templates for Apple, Google, Meta, DJI adoption', capabilityTier: 'simulator' },
-      { value: 'tech:pitch', label: 'Tech & Pitch Deck Presentation', icon: '🚀', desc: 'Investment pitch deck, grants, forum scout & startup roadmap', capabilityTier: 'real' },
-      { value: 'tech:timeline', label: 'R&D Roadmap & Tech Architecture', icon: '🛡️', desc: 'A technical timeline of privacy architecture & milestones', capabilityTier: 'real' },
+      { value: 'tech:pitch', label: 'Tech & Pitch Deck Presentation', icon: '🚀', desc: 'Investment pitch deck, grants, forum scout & startup roadmap', capabilityTier: 'simulator' },
+      { value: 'tech:timeline', label: 'R&D Roadmap & Tech Architecture', icon: '🛡️', desc: 'A technical timeline of privacy architecture & milestones', capabilityTier: 'simulator' },
     ]
   }
 ];

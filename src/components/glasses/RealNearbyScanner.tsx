@@ -39,14 +39,24 @@ import {
 import { extractRfc9402HexFromSerialLine } from '../../lib/rfc9402WireProtocol';
 import { downloadJson, downloadText } from '../../lib/downloadBlob';
 import { readLocalJson, writeLocalJson } from '../../lib/persistenceAdapter';
+import {
+  DEFAULT_FOLLOW_ALERT_SETTINGS,
+  dispatchLocalFollowNotification,
+  evaluateFollowAlerts,
+  type FollowAlertSettings,
+} from '../../lib/followAlertEngine';
+import { FollowAlertSettingsStrip } from './FollowAlertSettingsStrip';
 
 const SIGHTING_STORAGE_KEY = 'bb_nearby_sightings_v1';
+const ALERT_SETTINGS_KEY = 'bb_follow_alert_settings_v1';
+const ALERT_COOLDOWN_KEY = 'bb_follow_alert_cooldowns_v1';
 
 const CATEGORY_TABS: Array<{ id: 'all' | SignalCategory; label: string }> = [
   { id: 'all', label: 'All' },
   { id: 'bb_ble_v1', label: 'BB-BLE-v1' },
   { id: 'tracker', label: 'Trackers' },
   { id: 'glasses_cue', label: 'Glasses' },
+  { id: 'ai_wearable', label: 'AI Pins' },
   { id: 'generic_ble', label: 'BLE' },
   { id: 'wifi_ap', label: 'Wi-Fi' },
 ];
@@ -55,6 +65,7 @@ const CATEGORY_LABELS: Record<SignalCategory, string> = {
   bb_ble_v1: 'Opt-Out Tag',
   tracker: 'Possible Tracker',
   glasses_cue: 'Possible Glasses',
+  ai_wearable: 'Possible AI Wearable',
   generic_ble: 'Generic BLE',
   wifi_ap: 'Wi-Fi AP',
 };
@@ -79,6 +90,8 @@ function categoryToneClass(cat: SignalCategory): string {
     case 'tracker':
       return 'text-rose-400';
     case 'glasses_cue':
+      return 'text-amber-300';
+    case 'ai_wearable':
       return 'text-amber-300';
     case 'wifi_ap':
       return 'text-amber-300';
@@ -115,12 +128,30 @@ export function RealNearbyScanner({ onAddLog }: RealNearbyScannerProps) {
   const [sightings, setSightings] = useState<NearbySightingRecord[]>(() =>
     pruneSightingRecords(readLocalJson<NearbySightingRecord[]>(SIGHTING_STORAGE_KEY, []))
   );
+  const [alertSettings, setAlertSettings] = useState<FollowAlertSettings>(() =>
+    readLocalJson<FollowAlertSettings>(ALERT_SETTINGS_KEY, DEFAULT_FOLLOW_ALERT_SETTINGS)
+  );
 
   const pollTimerRef = useRef<number | null>(null);
+  const alertCooldownRef = useRef<Record<string, number>>(
+    readLocalJson<Record<string, number>>(ALERT_COOLDOWN_KEY, {})
+  );
 
   useEffect(() => {
     writeLocalJson(SIGHTING_STORAGE_KEY, sightings);
-  }, [sightings]);
+    const due = evaluateFollowAlerts(sightings, alertSettings, alertCooldownRef.current);
+    if (due.length > 0) {
+      const first = due[0];
+      alertCooldownRef.current = { ...alertCooldownRef.current, [first.fingerprint]: Date.now() };
+      writeLocalJson(ALERT_COOLDOWN_KEY, alertCooldownRef.current);
+      void dispatchLocalFollowNotification(first);
+      onAddLog?.(`Follow-tracker alert triggered: ${first.title}`);
+    }
+  }, [sightings, alertSettings, onAddLog]);
+
+  useEffect(() => {
+    writeLocalJson(ALERT_SETTINGS_KEY, alertSettings);
+  }, [alertSettings]);
 
   useEffect(() => {
     if (wifiCooldownSec <= 0) return;
@@ -385,6 +416,12 @@ export function RealNearbyScanner({ onAddLog }: RealNearbyScannerProps) {
 
   return (
     <div className="space-y-4 font-sans">
+      <FollowAlertSettingsStrip
+        settings={alertSettings}
+        onChange={setAlertSettings}
+        onFeedback={(msg) => setStatusMessage(msg)}
+      />
+
       {/* Honest OS Capability & Control Surface */}
       <div className="bg-slate-900 border border-slate-800 rounded-2xl p-4 sm:p-5 space-y-4">
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">

@@ -119,7 +119,7 @@ test('Web NFC payload builder rejects unsafe schemes, UWB beats BLE indoors, and
   assert.equal(matter.serviceUuids.extended, '0xFD70');
 
   const sdk = buildGlassesSdkContract();
-  assert.equal(sdk.protocol, 'RFC-9402');
+  assert.equal(sdk.protocol, 'BB-BLE-v1 (Open Draft, non-IETF)');
   assert.ok(sdk.supportedTargets.length >= 3);
 });
 

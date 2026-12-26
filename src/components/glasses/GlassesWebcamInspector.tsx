@@ -12,6 +12,7 @@ import {
   Zap,
 } from 'lucide-react';
 import { CitizenState, DetectionLog } from '../../types';
+import { VisionBackendPanel } from './VisionBackendPanel';
 
 export interface GlassesWebcamInspectorProps {
   citizenState: CitizenState;
@@ -596,6 +597,8 @@ export const GlassesWebcamInspector: React.FC<GlassesWebcamInspectorProps> = ({
           </div>
         </div>
       </div>
+
+      <VisionBackendPanel />
 
       <button
         id="reset-ai-target-btn"

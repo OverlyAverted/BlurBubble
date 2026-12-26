@@ -46,7 +46,7 @@ export function SimpleShieldHeroDropdowns({
       animate={{ opacity: 1, y: 0 }}
       exit={{ opacity: 0, y: -6 }}
       transition={{ duration: 0.16 }}
-      className="p-4 rounded-2xl bg-slate-950/98 border border-slate-800 shadow-2xl space-y-3"
+      className="p-4 rounded-2xl bg-slate-950/95 border border-slate-800 shadow-2xl space-y-3"
     >
       {activeDropdown === 'preset' && (
         <div className="space-y-3">

@@ -30,7 +30,7 @@ export interface MatterBeaconManifest {
 
 export interface GlassesSdkContract {
   schema: 'blurbubble-glasses-sdk-v1';
-  protocol: 'RFC-9402';
+  protocol: 'BB-BLE-v1 (Open Draft, non-IETF)';
   supportedTargets: string[];
   requiredPermissions: string[];
   optOutActions: Record<string, string>;
@@ -173,7 +173,7 @@ export function buildMatterEsp32C6Manifest(params: {
 export function buildGlassesSdkContract(): GlassesSdkContract {
   return {
     schema: 'blurbubble-glasses-sdk-v1',
-    protocol: 'RFC-9402',
+    protocol: 'BB-BLE-v1 (Open Draft, non-IETF)',
     supportedTargets: ['Android XR', 'Ray-Ban Meta Partner Bridge', 'Snap Spectacles', 'Brilliant Labs Frame'],
     requiredPermissions: ['BLUETOOTH_SCAN', 'CAMERA_OPTICAL_PRE_ENCODE_MASK'],
     optOutActions: {

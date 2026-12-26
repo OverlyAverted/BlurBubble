@@ -39,7 +39,7 @@ export default function OSHomeLauncher({ citizenState, setCitizenState, onLaunch
     { id: 'scanner', name: 'Device Finder', icon: Radio, color: 'text-blue-400 bg-blue-950/40 border-blue-500/20', view: 'glasses' as const, tab: 'scanner' },
     { id: 'safe_zone', name: 'Safe-Zone Kit', icon: Building2, color: 'text-emerald-400 bg-emerald-950/40 border-emerald-500/25', view: 'tech' as const, tab: 'safe_zone' },
     { id: 'faces', name: 'Blur Faces', icon: User, color: 'text-pink-400 bg-pink-950/40 border-pink-500/20', view: 'citizen' as const, tab: 'faces' },
-    { id: 'tags', name: 'My Gear', icon: Smartphone, color: 'text-orange-400 bg-orange-950/40 border-orange-500/20', view: 'citizen' as const, tab: 'tags' },
+    { id: 'tags', name: 'My Gear', icon: Smartphone, color: 'text-orange-400 bg-orange-950/40 border-orange-500/20', view: 'citizen' as const, tab: 'pairing' },
     { id: 'wifi', name: 'WiFi Rules', icon: Wifi, color: 'text-teal-400 bg-teal-950/40 border-teal-500/20', view: 'citizen' as const, tab: 'wifi' },
     { id: 'lock', name: 'App Lock', icon: Lock, color: 'text-rose-400 bg-rose-950/40 border-rose-500/20', view: 'citizen' as const, tab: 'biometric' },
     { id: 'settings', name: 'Alert Sound', icon: Settings, color: 'text-slate-300 bg-slate-800/40 border-slate-700/20', view: 'citizen' as const, tab: 'settings' },

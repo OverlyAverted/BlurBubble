@@ -223,9 +223,11 @@ export default function PrivacyBeacon({ state, onChange, logs, onClearLogs, acti
     }
     const tabToCategoryMap: Record<string, 'defense' | 'rules' | 'hardware' | 'compliance'> = {
       overview: 'defense',
-      settings: 'defense',
       faces: 'defense',
-      wifi: 'defense',
+      google_maps_radar: 'defense',
+      audio_shield: 'defense',
+      wifi: 'rules',
+      settings: 'rules',
       hierarchy: 'rules',
       perimeter: 'rules',
       biometric: 'rules',
@@ -530,7 +532,7 @@ export default function PrivacyBeacon({ state, onChange, logs, onClearLogs, acti
                   type="button"
                   onClick={() => setIsToolsMenuOpen(true)}
                   className="flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-bold bg-emerald-500 hover:bg-emerald-400 text-slate-950 shadow-[0_0_15px_rgba(16,185,129,0.3)] transition font-mono uppercase tracking-wider cursor-pointer"
-                  title="Open full menu with all 20+ Privacy Tools & Features"
+                  title="Open full menu with all Privacy Tools & Features"
                 >
                   <LayoutGrid className="w-3.5 h-3.5" />
                   <span>Tools &amp; Menus</span>
@@ -618,37 +620,49 @@ export default function PrivacyBeacon({ state, onChange, logs, onClearLogs, acti
                     </span>
                   </div>
                   <div className="flex overflow-x-auto sm:grid sm:grid-cols-5 gap-1.5 pb-1 sm:pb-0">
-                    {([
-                      { id: 'all' as DefenseSubCategory, label: 'All Controls', icon: <Layers className="w-3.5 h-3.5" />, desc: '9 items' },
-                      { id: 'signal' as DefenseSubCategory, label: 'Signal & WiFi', icon: <Radio className="w-3.5 h-3.5" />, desc: '3 items' },
-                      { id: 'acoustic' as DefenseSubCategory, label: 'Sound & Audio', icon: <Volume2 className="w-3.5 h-3.5" />, desc: '3 items' },
-                      { id: 'identity' as DefenseSubCategory, label: 'Identity', icon: <User className="w-3.5 h-3.5" />, desc: '2 items' },
-                      { id: 'system' as DefenseSubCategory, label: 'Settings', icon: <Settings2 className="w-3.5 h-3.5" />, desc: '1 item' }
-                    ]).map((sub) => {
-                      const isActive = defenseSubCategory === sub.id;
-                      return (
-                        <button
-                          key={sub.id}
-                          id={`defense-subcat-${sub.id}-btn`}
-                          type="button"
-                          onClick={() => {
-                            setDefenseSubCategory(sub.id);
-                            playLocalSoundTest('tactical_click', 50);
-                          }}
-                          className={`shrink-0 min-w-[112px] sm:min-w-0 min-h-[44px] flex flex-col items-center justify-center p-2 rounded-lg border text-center transition-all cursor-pointer ${
-                            isActive
-                              ? "bg-emerald-500/10 border-emerald-500/40 text-emerald-400 shadow-[0_0_10px_rgba(16,185,129,0.1)]"
-                              : "bg-slate-900/30 border-slate-850 text-slate-400 hover:text-slate-200 hover:bg-slate-900/60 hover:border-slate-800"
-                          }`}
-                        >
-                          <div className="flex items-center gap-1">
-                            {sub.icon}
-                            <span className="text-[10px] font-bold block leading-none">{sub.label}</span>
-                          </div>
-                          <span className="text-[8px] text-slate-500 font-sans mt-0.5 block font-mono">{sub.desc}</span>
-                        </button>
-                      );
-                    })}
+                    {(() => {
+                      const visibleModules = ALL_PRIVACY_MODULES.filter((m) => state.showSimulatorLab || m.tier === 'real');
+                      const countSub = (id: DefenseSubCategory) =>
+                        id === 'all'
+                          ? visibleModules.length
+                          : visibleModules.filter((m) => m.subCategory === id).length;
+                      return ([
+                        { id: 'all' as DefenseSubCategory, label: 'All Controls', icon: <Layers className="w-3.5 h-3.5" /> },
+                        { id: 'signal' as DefenseSubCategory, label: 'Signal & WiFi', icon: <Radio className="w-3.5 h-3.5" /> },
+                        { id: 'acoustic' as DefenseSubCategory, label: 'Sound & Audio', icon: <Volume2 className="w-3.5 h-3.5" /> },
+                        { id: 'identity' as DefenseSubCategory, label: 'Identity', icon: <User className="w-3.5 h-3.5" /> },
+                        { id: 'system' as DefenseSubCategory, label: 'Settings', icon: <Settings2 className="w-3.5 h-3.5" /> }
+                      ] as const)
+                        .filter((sub) => sub.id === 'all' || countSub(sub.id) > 0)
+                        .map((sub) => {
+                        const isActive = defenseSubCategory === sub.id;
+                        const itemCount = countSub(sub.id);
+                        return (
+                          <button
+                            key={sub.id}
+                            id={`defense-subcat-${sub.id}-btn`}
+                            type="button"
+                            onClick={() => {
+                              setDefenseSubCategory(sub.id);
+                              playLocalSoundTest('tactical_click', 50);
+                            }}
+                            className={`shrink-0 min-w-[112px] sm:min-w-0 min-h-[44px] flex flex-col items-center justify-center p-2 rounded-lg border text-center transition-all cursor-pointer ${
+                              isActive
+                                ? "bg-emerald-500/10 border-emerald-500/40 text-emerald-400 shadow-[0_0_10px_rgba(16,185,129,0.1)]"
+                                : "bg-slate-900/30 border-slate-850 text-slate-400 hover:text-slate-200 hover:bg-slate-900/60 hover:border-slate-800"
+                            }`}
+                          >
+                            <div className="flex items-center gap-1">
+                              {sub.icon}
+                              <span className="text-[10px] font-bold block leading-none">{sub.label}</span>
+                            </div>
+                            <span className="text-[8px] text-slate-500 font-sans mt-0.5 block font-mono">
+                              {itemCount} {itemCount === 1 ? 'item' : 'items'}
+                            </span>
+                          </button>
+                        );
+                      });
+                    })()}
                   </div>
                 </div>
               )}
@@ -659,7 +673,7 @@ export default function PrivacyBeacon({ state, onChange, logs, onClearLogs, acti
                   .filter((item) => {
                     if (!state.showSimulatorLab && item.tier !== 'real') return false;
                     if (selectedCategory === "compliance") return item.id === "legal";
-                    if (selectedCategory === "rules") return item.id === "perimeter" || item.id === "hierarchy" || item.id === "biometric";
+                    if (selectedCategory === "rules") return item.category === "rules";
                     if (selectedCategory === "hardware") return item.id === "retention" || item.id === "pairing";
                     if (selectedCategory === "defense") {
                       if (defenseSubCategory === "all") return true;

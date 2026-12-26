@@ -16,6 +16,7 @@ interface LazySearchOverlayProps {
   setTechTab: (tab: any) => void;
   setCitizenState: React.Dispatch<React.SetStateAction<CitizenState>>;
   setIsPassportOpen: (open: boolean) => void;
+  setIsViewSelectorOpen?: (open: boolean) => void;
   setIsCustomizerExpanded: (open: boolean) => void;
   setAlertsMuted: React.Dispatch<React.SetStateAction<boolean>>;
   setVocalAlertsEnabled: (v: boolean) => void;
@@ -37,6 +38,7 @@ export default function LazySearchOverlay({
   setTechTab,
   setCitizenState,
   setIsPassportOpen,
+  setIsViewSelectorOpen,
   setIsCustomizerExpanded,
   setAlertsMuted,
   setVocalAlertsEnabled,
@@ -59,6 +61,7 @@ export default function LazySearchOverlay({
         setTechTab,
         setCitizenState,
         setIsPassportOpen,
+        setIsViewSelectorOpen,
         setIsCustomizerExpanded,
         setLanguage,
         setAlertsMuted,
@@ -78,6 +81,7 @@ export default function LazySearchOverlay({
       setTechTab,
       setCitizenState,
       setIsPassportOpen,
+      setIsViewSelectorOpen,
       setIsCustomizerExpanded,
       setLanguage,
       setAlertsMuted,

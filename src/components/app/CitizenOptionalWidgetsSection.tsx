@@ -294,7 +294,7 @@ export const CitizenOptionalWidgetsSection: React.FC<CitizenOptionalWidgetsSecti
               {onNavigateToTab && (
                 <button
                   type="button"
-                  onClick={() => onNavigateToTab('tags')}
+                  onClick={() => onNavigateToTab('pairing')}
                   className="text-xs font-mono text-emerald-400 hover:text-emerald-300 transition cursor-pointer flex items-center gap-1"
                 >
                   <span>Manage All Tags</span>

@@ -9,6 +9,8 @@ import {
 } from 'lucide-react';
 import { CitizenState } from '../../types';
 import { LEGAL_TUTORIAL_QUESTIONS } from '../../data/privacyBeaconMocks';
+import { PhoneLeakAuditPanel } from './PhoneLeakAuditPanel';
+import { BlindSpotsFieldGuide } from './BlindSpotsFieldGuide';
 
 interface BeaconLegalTabProps {
   state: CitizenState;
@@ -34,10 +36,37 @@ export const BeaconLegalTab: React.FC<BeaconLegalTabProps> = ({
   const [tutorialStep, setTutorialStep] = useState(0);
   const [tutorialAnswers, setTutorialAnswers] = useState<Record<number, number>>({});
   const [tutorialFeedback, setTutorialFeedback] = useState<string | null>(null);
+  const [legalSubTab, setLegalSubTab] = useState<'rights' | 'audit' | 'guide'>('rights');
 
   return (
     <>
     <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="space-y-6">
+    <div className="flex flex-wrap gap-1.5 p-1 bg-slate-900/80 border border-slate-800 rounded-2xl w-full sm:w-fit">
+      {([
+        { id: 'rights', label: 'Rights & Declaration' },
+        { id: 'audit', label: 'Phone Leak Audit' },
+        { id: 'guide', label: 'Blind-Spots Guide' },
+      ] as const).map((tab) => (
+        <button
+          key={tab.id}
+          type="button"
+          onClick={() => setLegalSubTab(tab.id)}
+          className={`flex-1 sm:flex-initial min-h-[40px] sm:min-h-[36px] px-3.5 py-1.5 rounded-xl text-xs font-semibold transition cursor-pointer whitespace-nowrap ${
+            legalSubTab === tab.id
+              ? 'bg-emerald-500/15 text-emerald-300 border border-emerald-500/35'
+              : 'text-slate-400 hover:text-white border border-transparent'
+          }`}
+        >
+          {tab.label}
+        </button>
+      ))}
+    </div>
+
+    {legalSubTab === 'audit' && <PhoneLeakAuditPanel />}
+    {legalSubTab === 'guide' && <BlindSpotsFieldGuide />}
+
+    {legalSubTab === 'rights' && (
+    <>
     <div className="bg-slate-950/40 border border-slate-800 rounded-xl p-5 space-y-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h3 className="text-sm font-semibold text-white flex items-center gap-1.5 font-sans">
@@ -508,6 +537,8 @@ export const BeaconLegalTab: React.FC<BeaconLegalTabProps> = ({
         })()
       )}
     </div>
+    </>
+    )}
   </motion.div>
 
 {/* Fullscreen Wallet Overlay for Presenting to Authorities */}

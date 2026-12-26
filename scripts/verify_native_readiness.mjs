@@ -113,7 +113,7 @@ if (fs.existsSync(path.join(ROOT, 'android'))) {
   check('android versionName synced to package.json', appGradle.includes(`versionName "${pkg.version}"`), pkg.version);
 
   const manifest = fs.readFileSync(path.join(ROOT, 'android/app/src/main/AndroidManifest.xml'), 'utf8');
-  for (const perm of ['BLUETOOTH_SCAN', 'BLUETOOTH_ADVERTISE', 'BLUETOOTH_CONNECT', 'NEARBY_WIFI_DEVICES', 'CAMERA']) {
+  for (const perm of ['BLUETOOTH_SCAN', 'BLUETOOTH_ADVERTISE', 'BLUETOOTH_CONNECT', 'NEARBY_WIFI_DEVICES', 'CAMERA', 'POST_NOTIFICATIONS']) {
     check(`AndroidManifest includes ${perm}`, manifest.includes(`android.permission.${perm}`));
   }
 } else {

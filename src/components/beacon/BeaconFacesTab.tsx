@@ -13,7 +13,7 @@ import { BeaconFacesShieldGrids } from './BeaconFacesShieldGrids';
 interface BeaconFacesTabProps {
   state: CitizenState;
   onChange: (newState: CitizenState) => void;
-  onNavigateTab: (tab: 'scrub') => void;
+  onNavigateTab: (tab: 'overview') => void;
   playLocalSoundTest: (soundType: string, volumePercent: number) => void;
 }
 
@@ -251,19 +251,19 @@ export const BeaconFacesTab: React.FC<BeaconFacesTabProps> = ({
               <div className="space-y-1">
                 <h4 className="text-sm font-semibold text-white flex items-center gap-2">
                   <Video className="w-4 h-4 text-blue-400" />
-                  Looking for Retroactive Face-Scrubbing?
+                  Track Uploads &amp; Takedown Requests
                 </h4>
                 <p className="text-xs text-slate-400 max-w-md leading-relaxed">
-                  We have promoted the Web Face-Scrubber to its own dedicated Retroactive Scrub dashboard! Complete with DPA/GDPR letter templates, continuous auto-sweeping settings, and individual video-clip progress timelines.
+                  Open the main Shield Overview and select &ldquo;Uploads &amp; Takedowns&rdquo; to generate GDPR/privacy removal requests, compare video frames locally, and export calendar follow-ups.
                 </p>
               </div>
               <button
                 id="faces-to-scrub-shortcut"
                 type="button"
-                onClick={() => onNavigateTab('scrub')}
-                className="bg-blue-500 hover:bg-blue-600 text-slate-950 font-bold text-xs px-4 py-2 rounded-lg transition shrink-0"
+                onClick={() => onNavigateTab('overview')}
+                className="bg-blue-500 hover:bg-blue-600 text-slate-950 font-bold text-xs px-4 py-2 rounded-lg transition shrink-0 cursor-pointer"
               >
-                Open Scrub Dashboard →
+                Open Shield Overview →
               </button>
             </div>
           </div>

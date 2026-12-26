@@ -4,6 +4,7 @@ export type SignalCategory =
   | 'bb_ble_v1'
   | 'tracker'
   | 'glasses_cue'
+  | 'ai_wearable'
   | 'generic_ble'
   | 'wifi_ap';
 
@@ -79,7 +80,16 @@ const GLASSES_COMPANY_IDS: Record<number, string> = {
   0x01ab: 'Meta Platforms (0x01AB)',
   0x058e: 'Meta Platforms Technologies (0x058E)',
   0x0d53: 'Luxottica Group (0x0D53)',
+  0x03c2: 'Snap Inc. (0x03C2)',
 };
+
+const AI_WEARABLE_NAME_PATTERNS: Array<{ pattern: RegExp; label: string }> = [
+  { pattern: /\b(plaud|note\s*pin)\b/i, label: 'Possible Plaud AI Recorder' },
+  { pattern: /\b(limitless|pendant)\b/i, label: 'Possible Limitless / AI Pendant' },
+  { pattern: /\b(omi|friend[-_\s]?dev|bee[-_\s]?pioneer|compass\s*ai)\b/i, label: 'Possible AI Ambient Wearable' },
+  { pattern: /\b(humane|ai\s*pin|rabbit\s*r1)\b/i, label: 'Possible AI Pin / Handheld' },
+  { pattern: /\b(brilliant\s*labs|monocle|even\s*g1)\b/i, label: 'Possible AI Smart Eyewear' },
+];
 
 const WIFI_CAMERA_OR_HOTSPOT_PATTERNS: Array<{ pattern: RegExp; label: string; note: string }> = [
   { pattern: /^DIRECT-[A-Z0-9]{2}/i, label: 'Wi-Fi Direct Peer Hotspot', note: 'Direct device-to-device hotspot often used by cameras, glasses, TVs, or file transfer.' },
@@ -307,7 +317,7 @@ export function classifyNearbySignal(input: RawNearbySignalInput): ClassifiedNea
     };
   }
 
-  // 4. Possible Smart Glasses cues (Meta / Luxottica ecosystem IDs — honest false-positive note!)
+  // 4. Possible Smart Glasses cues (Meta / Luxottica / Snap ecosystem IDs — honest false-positive note!)
   const matchedGlassesCompany = Array.from(companyIds).find((id) => id in GLASSES_COMPANY_IDS);
   const hasMetaUuid = normalizedUuids.includes('FD5F');
   if (matchedGlassesCompany !== undefined || hasMetaUuid) {
@@ -317,17 +327,44 @@ export function classifyNearbySignal(input: RawNearbySignalInput): ClassifiedNea
         : 'Meta Ecosystem Service (0xFD5F)';
     const matchedId =
       matchedGlassesCompany !== undefined ? formatCompanyIdHex(matchedGlassesCompany) : '0xFD5F';
+    const isSnap = matchedGlassesCompany === 0x03c2;
     return {
       id: input.id,
       fingerprint: computeEphemeralFingerprint({ category: 'glasses_cue', matchedIdentifier: matchedId, rawId: input.id }),
       transport: input.transport,
       category: 'glasses_cue',
       confidence: 'possible_cue',
-      label: 'Possible Meta/Luxottica Device',
+      label: isSnap ? 'Possible Snap Device / Spectacles' : 'Possible Meta/Luxottica Device',
       detailLabel: input.localName?.trim() || matchedLabel,
       matchedIdentifier: matchedId,
-      reason: `Advertises ${matchedLabel}, used across Meta/Ray-Ban smart glasses and related wearables.`,
-      caveat: 'Important: A Company ID alone cannot confirm active recording or even glasses vs. VR headsets or audio accessories.',
+      reason: `Advertises ${matchedLabel}, used across ${isSnap ? 'Snap Spectacles' : 'Meta/Ray-Ban smart glasses'} and related wearables.`,
+      caveat: 'Important: A Company ID alone cannot confirm active recording or distinguish glasses from VR headsets or other accessories.',
+      rssiDbm,
+      zone,
+      timestamp,
+      ageSeconds: null,
+      wifiSecurity: null,
+      bbDecoded: null,
+    };
+  }
+
+  // 4b. Possible AI Wearable / Continuous Mic Pendant heuristic (name-only cue)
+  const rawName = (input.localName || '').trim();
+  const matchedAiWearable = rawName
+    ? AI_WEARABLE_NAME_PATTERNS.find((entry) => entry.pattern.test(rawName))
+    : undefined;
+  if (matchedAiWearable) {
+    return {
+      id: input.id,
+      fingerprint: computeEphemeralFingerprint({ category: 'ai_wearable', matchedIdentifier: rawName.slice(0, 24), rawId: input.id }),
+      transport: input.transport,
+      category: 'ai_wearable',
+      confidence: 'possible_cue',
+      label: matchedAiWearable.label,
+      detailLabel: rawName,
+      matchedIdentifier: 'Name cue',
+      reason: `Broadcast name "${rawName}" matches known AI pendant, recorder pin, or smart-eyewear naming patterns.`,
+      caveat: 'Device names can be spoofed or shared by unrelated products, and cannot confirm whether a microphone or camera is actively recording.',
       rssiDbm,
       zone,
       timestamp,

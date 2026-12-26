@@ -1,9 +1,9 @@
 import express from "express";
-import { Type } from "@google/genai";
 import {
   analyzeAudioSchema,
   assistantSchema,
   complianceGeneratorSchema,
+  explainAuditSchema,
   parseWithSchema,
   threatAnalysisSchema,
 } from "../lib/schemas";
@@ -17,7 +17,7 @@ import {
 } from "../lib/serverHelpers";
 
 export function registerGeminiRoutes(router: express.Router): void {
-  // 1. Gemini 4 Threat Analysis & Shield Optimizer
+  // 1. Stateless Threat Analysis & Shield Optimizer (store: false — zero server retention)
   router.post("/gemini/threat-analysis", async (req, res) => {
     try {
       const ai = getGeminiClient();
@@ -28,38 +28,35 @@ export function registerGeminiRoutes(router: express.Router): void {
         currentShieldPower,
       } = parseWithSchema(threatAnalysisSchema, req.body);
 
-      const prompt = `You are the BlurBubble AI Tactical Defense Core powered by Gemini. Analyze this privacy threat telemetry:
+      const prompt = `You are the BlurBubble AI Privacy Advisor. Analyze this local privacy telemetry:
 - RF Environment: ${JSON.stringify(rfEnv).slice(0, 1000)}
 - Detected Smart Cameras / Scanners: ${JSON.stringify(devices).slice(0, 1500)}
 - Ambient RF Noise: ${noiseLevel} dBm
 - Current Shield Power: ${currentShieldPower}%
 
-Evaluate threat vectors and output JSON with:
-1. threatLevel ('LOW' | 'MEDIUM' | 'HIGH' | 'CRITICAL')
-2. vulnerabilityScore (number 0 to 100)
-3. recommendedShieldPower (number 0 to 100)
-4. recommendedPrivacyLevel ('strict_blur' | 'pixelate' | 'emoji' | 'magic_removal' | 'black_bar')
-5. recommendedRangeMeters (number 5 to 50)
-6. tacticalSummary (a concise 2-sentence tactical summary)
-7. keyThreats (array of strings detailing detected threats)
-8. suggestedCountermeasures (array of strings with recommended defense steps)`;
+Evaluate threat vectors and return structured JSON matching the schema.`;
 
-      const response = await ai.models.generateContent({
+      const interaction = await ai.interactions.create({
         model: GEMINI_MODEL,
-        contents: prompt,
-        config: {
-          responseMimeType: "application/json",
-          responseSchema: {
-            type: Type.OBJECT,
+        input: prompt,
+        store: false,
+        response_format: {
+          type: "text",
+          mime_type: "application/json",
+          schema: {
+            type: "object",
             properties: {
-              threatLevel: { type: Type.STRING },
-              vulnerabilityScore: { type: Type.NUMBER },
-              recommendedShieldPower: { type: Type.NUMBER },
-              recommendedPrivacyLevel: { type: Type.STRING },
-              recommendedRangeMeters: { type: Type.NUMBER },
-              tacticalSummary: { type: Type.STRING },
-              keyThreats: { type: Type.ARRAY, items: { type: Type.STRING } },
-              suggestedCountermeasures: { type: Type.ARRAY, items: { type: Type.STRING } },
+              threatLevel: { type: "string", enum: ["LOW", "MEDIUM", "HIGH", "CRITICAL"] },
+              vulnerabilityScore: { type: "number" },
+              recommendedShieldPower: { type: "number" },
+              recommendedPrivacyLevel: {
+                type: "string",
+                enum: ["strict_blur", "pixelate", "emoji", "magic_removal", "black_bar"],
+              },
+              recommendedRangeMeters: { type: "number" },
+              tacticalSummary: { type: "string" },
+              keyThreats: { type: "array", items: { type: "string" } },
+              suggestedCountermeasures: { type: "array", items: { type: "string" } },
             },
             required: [
               "threatLevel",
@@ -75,61 +72,59 @@ Evaluate threat vectors and output JSON with:
         },
       });
 
-      res.json(safeParseJson(response.text, "threat-analysis"));
+      res.json(safeParseJson(interaction.output_text, "threat-analysis"));
     } catch (error) {
       handleRouteError(res, "Threat Analysis API", error);
     }
   });
 
-  // 2. Gemini 4 Vision AI Optical Frame Analysis
+  // 2. Stateless Vision AI Optical Frame Analysis (store: false)
   router.post("/gemini/analyze-frame", async (req, res) => {
     try {
       const ai = getGeminiClient();
       const body = req.body && typeof req.body === "object" ? req.body : {};
       const { mimeType, data } = parseImageDataUrl(body.imageBase64);
 
-      const imagePart = {
-        inlineData: {
-          mimeType,
-          data,
-        },
-      };
-      const textPart = {
-        text: `Analyze this optical frame captured by BlurBubble Smart Glasses.
-Detect all potential privacy violations (exposed human faces, license plates, smart recording badges, security cameras, visible ID cards, computer screens).
-Provide a structured JSON output with:
-1. privacyViolationsFound (boolean)
-2. detectedSubjectsCount (number)
-3. riskDescription (short text summary of optical risks)
-4. blurRegions (array of objects with: label, confidence, riskLevel ('LOW'|'MEDIUM'|'HIGH'), suggestedFilter ('pixelate'|'strict_blur'|'magic_removal'|'black_bar'))
-5. opticalDefenseAdvice (tactical advice for lens filters)`,
-      };
-
-      const response = await ai.models.generateContent({
+      const interaction = await ai.interactions.create({
         model: GEMINI_MODEL,
-        contents: { parts: [imagePart, textPart] },
-        config: {
-          responseMimeType: "application/json",
-          responseSchema: {
-            type: Type.OBJECT,
+        store: false,
+        input: [
+          {
+            type: "image",
+            mime_type: mimeType,
+            data,
+          },
+          {
+            type: "text",
+            text: `Analyze this optical frame for privacy risks (exposed human faces, license plates, smart recording badges, security cameras, visible ID cards, computer screens). Return structured JSON matching the schema.`,
+          },
+        ],
+        response_format: {
+          type: "text",
+          mime_type: "application/json",
+          schema: {
+            type: "object",
             properties: {
-              privacyViolationsFound: { type: Type.BOOLEAN },
-              detectedSubjectsCount: { type: Type.NUMBER },
-              riskDescription: { type: Type.STRING },
+              privacyViolationsFound: { type: "boolean" },
+              detectedSubjectsCount: { type: "number" },
+              riskDescription: { type: "string" },
               blurRegions: {
-                type: Type.ARRAY,
+                type: "array",
                 items: {
-                  type: Type.OBJECT,
+                  type: "object",
                   properties: {
-                    label: { type: Type.STRING },
-                    confidence: { type: Type.NUMBER },
-                    riskLevel: { type: Type.STRING },
-                    suggestedFilter: { type: Type.STRING },
+                    label: { type: "string" },
+                    confidence: { type: "number" },
+                    riskLevel: { type: "string", enum: ["LOW", "MEDIUM", "HIGH"] },
+                    suggestedFilter: {
+                      type: "string",
+                      enum: ["pixelate", "strict_blur", "magic_removal", "black_bar"],
+                    },
                   },
                   required: ["label", "confidence", "riskLevel", "suggestedFilter"],
                 },
               },
-              opticalDefenseAdvice: { type: Type.STRING },
+              opticalDefenseAdvice: { type: "string" },
             },
             required: [
               "privacyViolationsFound",
@@ -142,13 +137,13 @@ Provide a structured JSON output with:
         },
       });
 
-      res.json(safeParseJson(response.text, "analyze-frame"));
+      res.json(safeParseJson(interaction.output_text, "analyze-frame"));
     } catch (error) {
       handleRouteError(res, "Frame Analysis API", error);
     }
   });
 
-  // 3. Gemini 4 Acoustic Crawler & Voice Classifier
+  // 3. Stateless Acoustic Defense & Voice Risk Analysis (store: false)
   router.post("/gemini/analyze-audio", async (req, res) => {
     try {
       const ai = getGeminiClient();
@@ -159,34 +154,36 @@ Provide a structured JSON output with:
         sampleContext,
       } = parseWithSchema(analyzeAudioSchema, req.body);
 
-      const prompt = `You are BlurBubble Acoustic Defense AI powered by Gemini. Analyze the following telemetry:
+      const prompt = `You are BlurBubble Acoustic Defense AI. Analyze this local audio summary (BB-BLE-v1 open draft, non-IETF):
 - Ambient Audio Level: ${decibelLevel} dB
 - Frequency Peaks (Hz): ${JSON.stringify(frequencyPeaks)}
 - Target Indexing Platform: ${platformTarget}
 - Context: ${sampleContext}
 
-Return JSON with:
-1. voiceFingerprintDetected (boolean)
-2. biometricCaptureRisk ('NONE' | 'LOW' | 'MEDIUM' | 'HIGH' | 'CRITICAL')
-3. suspectedDeviceType (string like "Parabolic Mic", "Platform Audio Harvester", "Smart Assistant", "Ultrasonic Tracking Beacon")
-4. acousticCountermeasure (string describing phase-inversion or acoustic white-noise modulation)
-5. auditNotes (string explanation)
-6. rfc9402ComplianceStatus ('COMPLIANT' | 'OPT_OUT_IGNORED' | 'VIOLATION_DETECTED')`;
+Return structured JSON matching the schema.`;
 
-      const response = await ai.models.generateContent({
+      const interaction = await ai.interactions.create({
         model: GEMINI_MODEL,
-        contents: prompt,
-        config: {
-          responseMimeType: "application/json",
-          responseSchema: {
-            type: Type.OBJECT,
+        input: prompt,
+        store: false,
+        response_format: {
+          type: "text",
+          mime_type: "application/json",
+          schema: {
+            type: "object",
             properties: {
-              voiceFingerprintDetected: { type: Type.BOOLEAN },
-              biometricCaptureRisk: { type: Type.STRING },
-              suspectedDeviceType: { type: Type.STRING },
-              acousticCountermeasure: { type: Type.STRING },
-              auditNotes: { type: Type.STRING },
-              rfc9402ComplianceStatus: { type: Type.STRING },
+              voiceFingerprintDetected: { type: "boolean" },
+              biometricCaptureRisk: {
+                type: "string",
+                enum: ["NONE", "LOW", "MEDIUM", "HIGH", "CRITICAL"],
+              },
+              suspectedDeviceType: { type: "string" },
+              acousticCountermeasure: { type: "string" },
+              auditNotes: { type: "string" },
+              rfc9402ComplianceStatus: {
+                type: "string",
+                enum: ["COMPLIANT", "OPT_OUT_IGNORED", "VIOLATION_DETECTED"],
+              },
             },
             required: [
               "voiceFingerprintDetected",
@@ -200,13 +197,13 @@ Return JSON with:
         },
       });
 
-      res.json(safeParseJson(response.text, "analyze-audio"));
+      res.json(safeParseJson(interaction.output_text, "analyze-audio"));
     } catch (error) {
       handleRouteError(res, "Audio Analysis API", error);
     }
   });
 
-  // 4. Gemini 4 Legal Opt-Out & Cease-and-Desist Generator
+  // 4. Stateless Legal Opt-Out & Cease-and-Desist Generator (store: false)
   router.post("/gemini/compliance-generator", async (req, res) => {
     try {
       const ai = getGeminiClient();
@@ -217,35 +214,31 @@ Return JSON with:
       const jurisdiction = parsedCompliance.jurisdiction;
       const timestamp = parsedCompliance.timestamp || new Date().toISOString();
 
-      const prompt = `You are BlurBubble Privacy Legal AI Counsel powered by Gemini. Draft a formal Legal Cease-and-Desist Notice & Opt-Out demand letter under RFC-9402, CCPA, BIPA, GDPR, and EU AI Act for:
+      const prompt = `Draft a formal Legal Cease-and-Desist Notice & Opt-Out demand letter referencing the BlurBubble BB-BLE-v1 (open draft, non-IETF) opt-out signal alongside statutory rights under CCPA, BIPA, GDPR, and EU AI Act for:
 - Offending System/Entity: ${offenderName}
 - Violation Type: ${violationType}
 - Broadcast Beacon Hash: ${beaconId}
 - Jurisdiction: ${jurisdiction}
 - Incident Timestamp: ${timestamp}
 
-Return structured JSON with:
-1. letterTitle (string)
-2. noticeHeader (string)
-3. legalBodyText (formal 3-paragraph legal demand letter)
-4. citedRegulations (array of string legal citations)
-5. mandatoryRemedies (array of strings of required compliance actions)
-6. complianceHash (a cryptographic-styled verification string)`;
+Return structured JSON matching the schema. Include a concise 3-paragraph legalBodyText.`;
 
-      const response = await ai.models.generateContent({
+      const interaction = await ai.interactions.create({
         model: GEMINI_MODEL,
-        contents: prompt,
-        config: {
-          responseMimeType: "application/json",
-          responseSchema: {
-            type: Type.OBJECT,
+        input: prompt,
+        store: false,
+        response_format: {
+          type: "text",
+          mime_type: "application/json",
+          schema: {
+            type: "object",
             properties: {
-              letterTitle: { type: Type.STRING },
-              noticeHeader: { type: Type.STRING },
-              legalBodyText: { type: Type.STRING },
-              citedRegulations: { type: Type.ARRAY, items: { type: Type.STRING } },
-              mandatoryRemedies: { type: Type.ARRAY, items: { type: Type.STRING } },
-              complianceHash: { type: Type.STRING },
+              letterTitle: { type: "string" },
+              noticeHeader: { type: "string" },
+              legalBodyText: { type: "string" },
+              citedRegulations: { type: "array", items: { type: "string" } },
+              mandatoryRemedies: { type: "array", items: { type: "string" } },
+              complianceHash: { type: "string" },
             },
             required: [
               "letterTitle",
@@ -259,35 +252,58 @@ Return structured JSON with:
         },
       });
 
-      res.json(safeParseJson(response.text, "compliance-generator"));
+      res.json(safeParseJson(interaction.output_text, "compliance-generator"));
     } catch (error) {
       handleRouteError(res, "Compliance Generator API", error);
     }
   });
 
-  // 5. Gemini 4 AI Tactical Privacy Copilot Chat
+  // 5. Stateless Privacy Copilot Chat (store: false)
   router.post("/gemini/assistant", async (req, res) => {
     try {
       const { message, systemContext } = parseWithSchema(assistantSchema, req.body);
       const ai = getGeminiClient();
 
-      const response = await ai.models.generateContent({
+      const interaction = await ai.interactions.create({
         model: GEMINI_MODEL,
-        contents: message,
-        config: {
-          systemInstruction: `You are BlurBubble's AI Tactical Privacy Copilot powered by Gemini. You are an expert in RFC-9402 privacy broadcast protocols, RF shielding, optical face obfuscation, acoustic anti-recording countermeasures, and digital sovereignty.
-Current system state: ${JSON.stringify(systemContext).slice(0, 1500)}
-Provide concise, authoritative, tactical responses with bullet points, threat mitigations, and exact shield commands.`,
-        },
+        input: message,
+        store: false,
+        system_instruction: `You are BlurBubble's Privacy Assistant. You specialize in the BB-BLE-v1 open draft privacy opt-out specification (non-IETF), BLE smart-glasses/tracker detection, ultrasonic audio beacons, C2PA metadata privacy, on-device media redaction, and everyday surveillance defenses.
+Current system summary: ${JSON.stringify(systemContext).slice(0, 1500)}
+Respond concisely in plain English with practical bullet points and honest hardware limits.`,
       });
 
-      const reply = response.text?.trim();
+      const reply = interaction.output_text?.trim();
       if (!reply) {
         throw new ApiError(502, "No reply received from Gemini model.");
       }
       res.json({ reply });
     } catch (error) {
       handleRouteError(res, "Tactical Copilot API", error);
+    }
+  });
+
+  // 6. Stateless Phone Leak Audit Explainer (receives ONLY anonymized finding titles & statuses)
+  router.post("/gemini/explain-audit", async (req, res) => {
+    try {
+      const { findings } = parseWithSchema(explainAuditSchema, req.body);
+      const ai = getGeminiClient();
+
+      const interaction = await ai.interactions.create({
+        model: GEMINI_MODEL,
+        store: false,
+        system_instruction:
+          "You are a calm, practical consumer privacy coach. Explain what matters most from the anonymized browser audit summary below in 4-6 short plain-English bullets, prioritizing highest-impact fixes first. Never exaggerate or invent risks not present in the list.",
+        input: `Anonymized phone/browser leak audit summary:\n${JSON.stringify(findings, null, 2)}`,
+      });
+
+      const summary = interaction.output_text?.trim();
+      if (!summary) {
+        throw new ApiError(502, "No explanation received from Gemini model.");
+      }
+      res.json({ summary });
+    } catch (error) {
+      handleRouteError(res, "Audit Explainer API", error);
     }
   });
 }

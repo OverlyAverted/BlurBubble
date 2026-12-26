@@ -9,8 +9,26 @@ async function startServer() {
   const app = createApiApp();
   const PORT = 3000;
 
-  // Vite Middleware handling for dev and prod
-  if (process.env.NODE_ENV !== "production") {
+  const isProduction = process.env.NODE_ENV === "production";
+  const distPath = path.join(process.cwd(), "dist");
+  const indexPath = path.join(distPath, "index.html");
+  let hasDist = fs.existsSync(indexPath);
+
+  if (!isProduction && process.env.DISABLE_HMR === "true" && !hasDist) {
+    try {
+      const { build } = await import("vite");
+      console.log("Building compact preview bundle for HMR-disabled environment...");
+      await build();
+      hasDist = fs.existsSync(indexPath);
+    } catch (err) {
+      console.warn("Preview bundle build failed; falling back to Vite middleware.", err);
+    }
+  }
+
+  const useDistBundle = isProduction || (process.env.DISABLE_HMR === "true" && hasDist);
+
+  // Vite Middleware handling for local HMR dev, bundled dist/ for prod and HMR-disabled previews
+  if (!useDistBundle) {
     const { createServer: createViteServer } = await import("vite");
     const vite = await createViteServer({
       server: { middlewareMode: true },
@@ -18,11 +36,21 @@ async function startServer() {
     });
     app.use(vite.middlewares);
   } else {
-    const distPath = path.join(process.cwd(), "dist");
-    const indexPath = path.join(distPath, "index.html");
-    const cachedIndexHtml = fs.existsSync(indexPath)
-      ? applySeoOriginToHtml(fs.readFileSync(indexPath, "utf8"), process.env.APP_URL)
-      : "";
+    const cachedIndexHtml =
+      isProduction && fs.existsSync(indexPath)
+        ? applySeoOriginToHtml(fs.readFileSync(indexPath, "utf8"), process.env.APP_URL)
+        : "";
+    if (!isProduction) {
+      // Avoid 70+ background Workbox precache bursts on rate-limited dev preview proxies
+      app.get("/sw.js", (_req, res) => {
+        res.setHeader("Cache-Control", "no-store");
+        res
+          .type("application/javascript")
+          .send(
+            "self.addEventListener('install',()=>self.skipWaiting());self.addEventListener('activate',()=>self.registration.unregister());"
+          );
+      });
+    }
     app.use((req, res, next) => {
       if (tryServeGzippedAsset(req, res, distPath)) return;
       next();
@@ -37,14 +65,24 @@ async function startServer() {
           } else if (filePath.endsWith(".tflite")) {
             res.setHeader("Content-Type", "application/octet-stream");
             res.setHeader("Cache-Control", "public, max-age=31536000, immutable");
+          } else if (
+            filePath.includes(`${path.sep}assets${path.sep}`) &&
+            /\.(?:js|css)$/.test(filePath)
+          ) {
+            res.setHeader("Cache-Control", "public, max-age=31536000, immutable");
           }
         },
       })
     );
     app.get("*", (_req, res) => {
-      if (cachedIndexHtml) {
+      const htmlSource =
+        cachedIndexHtml ||
+        (fs.existsSync(indexPath)
+          ? applySeoOriginToHtml(fs.readFileSync(indexPath, "utf8"), process.env.APP_URL)
+          : "");
+      if (htmlSource) {
         const nonce = typeof res.locals.cspNonce === "string" ? res.locals.cspNonce : "";
-        const html = nonce ? injectCspNonce(cachedIndexHtml, nonce) : cachedIndexHtml;
+        const html = nonce ? injectCspNonce(htmlSource, nonce) : htmlSource;
         return res.type("html").send(html);
       }
       return res.sendFile(indexPath);

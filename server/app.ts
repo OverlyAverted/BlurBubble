@@ -135,8 +135,21 @@ export function createApiApp(options: ApiAppOptions = {}): express.Express {
     res.type("application/xml").send(renderSitemapXml(process.env.APP_URL));
   });
 
-  // Per-IP sliding window rate limiter for /api/* routes
+  // Per-IP sliding window rate limiters for /api/* routes (stricter on AI, automation & email)
+  const strictLimit = (maxRequests: number) =>
+    createApiRateLimiter({
+      windowMs: options.rateLimiter?.windowMs,
+      maxRequests: options.rateLimiter?.maxRequests
+        ? Math.min(options.rateLimiter.maxRequests, maxRequests)
+        : maxRequests,
+      maxEntries: options.rateLimiter?.maxEntries,
+    });
+
   app.use("/api", createApiRateLimiter(options.rateLimiter));
+  app.use("/api/gemini", strictLimit(20));
+  app.use("/api/automation", strictLimit(10));
+  app.use("/api/outreach/send-presentation", strictLimit(5));
+  app.use("/api/venue/pilot-request", strictLimit(10));
 
   const apiRouter = express.Router();
   registerGeminiRoutes(apiRouter);

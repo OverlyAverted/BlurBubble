@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import {
   AlertCircle,
+  CalendarPlus,
   Check,
   Copy,
   Download,
@@ -11,6 +12,7 @@ import {
   Search,
   ShieldAlert,
   Trash2,
+  Video,
 } from 'lucide-react';
 import {
   buildTakedownNotice,
@@ -24,6 +26,12 @@ import {
 } from '../../lib/uploadDiscovery';
 import { downloadText } from '../../lib/downloadBlob';
 import { readLocalJson, writeLocalJson } from '../../lib/persistenceAdapter';
+import {
+  buildTakedownFollowUpIcs,
+  compareDHashSets,
+  computeFollowUpDueDate,
+  computeVideoMultiFrameDHashes,
+} from '../../lib/takedownCalendar';
 
 const TAKEDOWN_STORAGE_KEY = 'bb_discovery_cases_v1';
 
@@ -36,6 +44,9 @@ export function UploadDiscoveryPanel() {
 
   const [refHash, setRefHash] = useState<string | null>(null);
   const [candHash, setCandHash] = useState<string | null>(null);
+  const [refClipHashes, setRefClipHashes] = useState<string[]>([]);
+  const [candClipHashes, setCandClipHashes] = useState<string[]>([]);
+  const [clipHashing, setClipHashing] = useState(false);
   const [matchError, setMatchError] = useState<string | null>(null);
 
   const [cases, setCases] = useState<TakedownCase[]>(() =>
@@ -143,13 +154,48 @@ export function UploadDiscoveryPanel() {
     }
   };
 
-  const matchOutcome =
-    refHash && candHash
-      ? {
-          distance: hammingDistanceHex64(refHash, candHash),
-          ...classifyDHashMatch(hammingDistanceHex64(refHash, candHash)),
-        }
+  const handleHashVideoFile = async (file: File | undefined, slot: 'ref' | 'cand') => {
+    if (!file) return;
+    setMatchError(null);
+    setClipHashing(true);
+    try {
+      const hashes = await computeVideoMultiFrameDHashes(file, 5);
+      if (slot === 'ref') {
+        setRefClipHashes(hashes);
+        setRefHash(hashes[0] ?? null);
+      } else {
+        setCandClipHashes(hashes);
+        setCandHash(hashes[0] ?? null);
+      }
+    } catch (err) {
+      setMatchError(err instanceof Error ? err.message : 'Unable to sample frames from local video.');
+    } finally {
+      setClipHashing(false);
+    }
+  };
+
+  const multiFrameOutcome =
+    refClipHashes.length > 0 || candClipHashes.length > 0
+      ? compareDHashSets(
+          refClipHashes.length > 0 ? refClipHashes : refHash ? [refHash] : [],
+          candClipHashes.length > 0 ? candClipHashes : candHash ? [candHash] : []
+        )
       : null;
+
+  const matchOutcome =
+    multiFrameOutcome
+      ? {
+          distance: multiFrameOutcome.bestDistance,
+          ...multiFrameOutcome.classification,
+          extra: `Best pair across ${multiFrameOutcome.comparedPairs} frame comparisons (avg ${multiFrameOutcome.averageDistance}/64)`,
+        }
+      : refHash && candHash
+        ? {
+            distance: hammingDistanceHex64(refHash, candHash),
+            ...classifyDHashMatch(hammingDistanceHex64(refHash, candHash)),
+            extra: null as string | null,
+          }
+        : null;
 
   const handleCreateTakedownCase = () => {
     const targetUrl = inspectResult?.url || urlInput.trim();
@@ -187,7 +233,21 @@ export function UploadDiscoveryPanel() {
   };
 
   const cycleCaseStatus = (id: string, nextStatus: TakedownCaseStatus) => {
-    setCases((prev) => prev.map((c) => (c.id === id ? { ...c, status: nextStatus } : c)));
+    setCases((prev) =>
+      prev.map((c) => {
+        if (c.id !== id) return c;
+        if (nextStatus === 'sent' && !c.sentAt) {
+          const sentAt = new Date().toISOString();
+          return {
+            ...c,
+            status: nextStatus,
+            sentAt,
+            followUpDueAt: computeFollowUpDueDate(sentAt, c.jurisdiction),
+          };
+        }
+        return { ...c, status: nextStatus };
+      })
+    );
   };
 
   return (
@@ -363,14 +423,50 @@ export function UploadDiscoveryPanel() {
           </label>
         </div>
 
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <label className="rounded-xl border border-dashed border-slate-700 hover:border-emerald-500/50 bg-slate-900/50 p-3 text-xs cursor-pointer space-y-1">
+            <span className="font-bold text-white flex items-center gap-1.5">
+              <Video className="w-3.5 h-3.5 text-emerald-400" />
+              <span>Reference Video Clip (5 frames)</span>
+            </span>
+            <input
+              type="file"
+              accept="video/*"
+              className="sr-only"
+              onChange={(e) => void handleHashVideoFile(e.target.files?.[0], 'ref')}
+            />
+            <span className="text-[11px] font-mono text-emerald-400 block">
+              {clipHashing ? 'Sampling locally...' : refClipHashes.length > 0 ? `${refClipHashes.length} frame hashes ready` : 'Optional local clip...'}
+            </span>
+          </label>
+          <label className="rounded-xl border border-dashed border-slate-700 hover:border-cyan-500/50 bg-slate-900/50 p-3 text-xs cursor-pointer space-y-1">
+            <span className="font-bold text-white flex items-center gap-1.5">
+              <Video className="w-3.5 h-3.5 text-cyan-400" />
+              <span>Candidate Video Clip (5 frames)</span>
+            </span>
+            <input
+              type="file"
+              accept="video/*"
+              className="sr-only"
+              onChange={(e) => void handleHashVideoFile(e.target.files?.[0], 'cand')}
+            />
+            <span className="text-[11px] font-mono text-cyan-300 block">
+              {clipHashing ? 'Sampling locally...' : candClipHashes.length > 0 ? `${candClipHashes.length} frame hashes ready` : 'Optional local clip...'}
+            </span>
+          </label>
+        </div>
+
         {matchError && <div className="text-xs text-rose-300">{matchError}</div>}
 
         {matchOutcome && (
-          <div className="rounded-xl bg-slate-900/70 border border-slate-700 p-3 text-xs flex flex-wrap items-center justify-between gap-2">
-            <span className="font-bold text-white">{matchOutcome.label}</span>
-            <span className="font-mono text-emerald-400">
-              {matchOutcome.similarityPercent}% similarity (Hamming distance {matchOutcome.distance}/64)
-            </span>
+          <div className="rounded-xl bg-slate-900/70 border border-slate-700 p-3 text-xs space-y-1">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span className="font-bold text-white">{matchOutcome.label}</span>
+              <span className="font-mono text-emerald-400 tabular-nums">
+                {matchOutcome.similarityPercent}% similarity (Hamming distance {matchOutcome.distance}/64)
+              </span>
+            </div>
+            {matchOutcome.extra && <div className="text-[11px] text-slate-400">{matchOutcome.extra}</div>}
           </div>
         )}
       </div>
@@ -445,8 +541,24 @@ export function UploadDiscoveryPanel() {
                     >
                       <option value="draft">Draft</option>
                       <option value="sent">Sent</option>
+                      <option value="follow_up_due">Follow-Up Due</option>
                       <option value="resolved">Resolved</option>
                     </select>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        downloadText(
+                          buildTakedownFollowUpIcs(item),
+                          `blurbubble-followup-${item.id}.ics`,
+                          'text/calendar;charset=utf-8'
+                        )
+                      }
+                      className="p-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-cyan-300 cursor-pointer"
+                      aria-label="Download .ics follow-up reminder"
+                      title="Download calendar reminder (.ics)"
+                    >
+                      <CalendarPlus className="w-3.5 h-3.5" />
+                    </button>
                     <button
                       type="button"
                       onClick={() => handleCopyNotice(item)}

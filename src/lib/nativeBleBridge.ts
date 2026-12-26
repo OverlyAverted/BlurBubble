@@ -137,7 +137,7 @@ export function detectMobileBleRuntime(): MobileBleRuntimeCapabilities {
       canAdvertisePeripheral: true,
       canScanCentral: true,
       bridgePluginDetected: true,
-      summary: 'React Native WebView host detected; routing RFC-9402 startSignal/stopSignal commands to native bridge.',
+      summary: 'React Native WebView host detected; routing BB-BLE-v1 startSignal/stopSignal commands to native bridge.',
     };
   }
 
@@ -181,7 +181,7 @@ export async function startNativeBleBroadcast(params: {
         runtime: runtime.platform,
         mode: 'native-peripheral-active',
         frameHex: params.compactFrameHex,
-        message: `Native ${runtime.platform} peripheral broadcasting 0xFE69 RFC-9402 beacon.`,
+        message: `Native ${runtime.platform} peripheral broadcasting 0xFE69 BB-BLE-v1 beacon.`,
       };
     } catch (err) {
       return {
@@ -207,7 +207,7 @@ export async function startNativeBleBroadcast(params: {
       runtime: 'react-native-webview',
       mode: 'native-peripheral-active',
       frameHex: params.compactFrameHex,
-      message: 'Dispatched RFC-9402 peripheral broadcast command to React Native host bridge.',
+      message: 'Dispatched BB-BLE-v1 peripheral broadcast command to React Native host bridge.',
     };
   }
 

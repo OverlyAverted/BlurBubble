@@ -327,7 +327,6 @@ export default function App() {
 
   const [buzzing, setBuzzing] = useState(false);
   const [showHapticRings, setShowHapticRings] = useState(false);
-  const [isQuickActionsOpen, setIsQuickActionsOpen] = useState(false);
 
   const [activeToast, setActiveToast] = useState<AlertToastItem | null>(null);
 
@@ -407,12 +406,11 @@ export default function App() {
     deepScanProgress,
     deepScanStep,
     deepScanStatus,
-    startDeepScan,
     resetSupportAndTour,
   } = useAppDiagnosticsAndSupport({
     addLog,
     triggerAlert,
-    onCloseQuickActions: () => setIsQuickActionsOpen(false),
+    onCloseQuickActions: () => {},
   });
 
   useEffect(() => {
@@ -665,11 +663,32 @@ export default function App() {
           showCopilot={showCopilot}
           setShowCopilot={setShowCopilot}
           setIsSearchOpen={setIsSearchOpen}
-          setIsAppStoreLaunchModalOpen={setIsAppStoreLaunchModalOpen}
           setIsVoiceCommandModalOpen={setIsVoiceCommandModalOpen}
           setShowHelpCenter={setShowHelpCenter}
           setShowEmergencyConfirm={setShowEmergencyConfirm}
           onDeactivateEmergencyShield={deactivateEmergencyShield}
+          onOpenPassport={() => setIsPassportOpen(true)}
+          onTriggerEmergencyCloak={() => {
+            setCitizenState(prev => ({
+              ...prev,
+              isBroadcasting: true,
+              rangeMeters: 50,
+              privacyLevel: 'magic_removal',
+              ultrasonicMicSaturationEnabled: true,
+              acousticWatermarkingEnabled: true,
+              irDisruptionEnabled: true,
+              emergencyPrivacyActive: true,
+            }));
+            haptics.trigger('heavy');
+            addLog({
+              deviceModel: 'EMERGENCY_PANIC_CLOAK',
+              action: 'censored',
+              shieldApplied: 'FULL_CLOAK_ENGAGED_MAX_DEFENSE',
+              distance: 0,
+              rotatedId: 'BB-CLOAK-MAX-50M',
+            });
+            triggerAlert('Emergency Ghost Cloak Active', 'Broadcast escalated to 50m maximum privacy shielding.', 'blocking');
+          }}
         />
 
         <ControlAndMetricsBars
@@ -807,25 +826,15 @@ export default function App() {
         </main>
 
         <QuickActionsAndToasts
-          activeView={activeView}
-          citizenTab={citizenTab}
           citizenState={citizenState}
-          setCitizenState={setCitizenState}
           activeToast={activeToast}
           setActiveToast={setActiveToast}
           showHapticRings={showHapticRings}
           buzzing={buzzing}
-          isQuickActionsOpen={isQuickActionsOpen}
-          setIsQuickActionsOpen={setIsQuickActionsOpen}
           isDeepScanning={isDeepScanning}
           deepScanProgress={deepScanProgress}
           deepScanStep={deepScanStep}
           deepScanStatus={deepScanStatus}
-          onStartDeepScan={startDeepScan}
-          onShowEmergencyConfirm={() => setShowEmergencyConfirm(true)}
-          onDeactivateEmergencyShield={deactivateEmergencyShield}
-          addLog={addLog}
-          triggerAlert={triggerAlert}
         />
 
         <AppFooterAndMobileNav
@@ -918,6 +927,7 @@ export default function App() {
               setTechTab={setTechTab}
               setCitizenState={setCitizenState}
               setIsPassportOpen={setIsPassportOpen}
+              setIsViewSelectorOpen={setIsViewSelectorOpen}
               setIsCustomizerExpanded={setIsCustomizerExpanded}
               setAlertsMuted={setAlertsMuted}
               setVocalAlertsEnabled={setVocalAlertsEnabled}

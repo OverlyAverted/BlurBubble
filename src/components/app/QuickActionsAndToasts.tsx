@@ -7,11 +7,6 @@ import {
   CheckCircle2,
   BatteryWarning,
   Smartphone,
-  EyeOff,
-  RefreshCw,
-  Sparkles,
-  ChevronDown,
-  ChevronUp,
 } from 'lucide-react';
 import { CitizenState } from '../../types';
 
@@ -24,51 +19,27 @@ export interface AlertToastItem {
 }
 
 export interface QuickActionsAndToastsProps {
-  activeView: 'citizen' | 'glasses' | 'tech';
-  citizenTab: string;
   citizenState: CitizenState;
-  setCitizenState: React.Dispatch<React.SetStateAction<CitizenState>>;
   activeToast: AlertToastItem | null;
   setActiveToast: React.Dispatch<React.SetStateAction<AlertToastItem | null>>;
   showHapticRings: boolean;
   buzzing: boolean;
-  isQuickActionsOpen: boolean;
-  setIsQuickActionsOpen: React.Dispatch<React.SetStateAction<boolean>>;
   isDeepScanning: boolean;
   deepScanProgress: number;
   deepScanStep: number;
   deepScanStatus: string;
-  onStartDeepScan: () => void;
-  onShowEmergencyConfirm: () => void;
-  onDeactivateEmergencyShield: () => void;
-  addLog: (newLog: any) => void;
-  triggerAlert: (
-    title: string,
-    body: string,
-    type: 'blocking' | 'child_blocking' | 'video_found' | 'video_deleted' | 'battery_warning'
-  ) => void;
 }
 
 export const QuickActionsAndToasts: React.FC<QuickActionsAndToastsProps> = ({
-  activeView,
-  citizenTab,
   citizenState,
-  setCitizenState,
   activeToast,
   setActiveToast,
   showHapticRings,
   buzzing,
-  isQuickActionsOpen,
-  setIsQuickActionsOpen,
   isDeepScanning,
   deepScanProgress,
   deepScanStep,
   deepScanStatus,
-  onStartDeepScan,
-  onShowEmergencyConfirm,
-  onDeactivateEmergencyShield,
-  addLog,
-  triggerAlert,
 }) => {
   return (
     <>
@@ -169,154 +140,6 @@ export const QuickActionsAndToasts: React.FC<QuickActionsAndToastsProps> = ({
           </motion.div>
         )}
       </AnimatePresence>
-
-      {activeView === 'citizen' && citizenTab === 'overview' && (
-        <div className="fixed bottom-[calc(4.75rem+env(safe-area-inset-bottom))] lg:bottom-6 right-4 sm:right-6 z-50 flex flex-col items-end gap-3 font-sans">
-          <AnimatePresence>
-            {isQuickActionsOpen && (
-              <motion.div
-                initial={{ opacity: 0, scale: 0.95, y: 15 }}
-                animate={{ opacity: 1, scale: 1, y: 0 }}
-                exit={{ opacity: 0, scale: 0.95, y: 15 }}
-                className="bg-slate-950/95 border border-slate-800/80 rounded-2xl p-4 shadow-2xl w-[min(18rem,calc(100vw-2rem))] max-h-[calc(100dvh-7rem)] overflow-y-auto backdrop-blur-xl flex flex-col gap-3 glow-emerald text-white"
-              >
-                <div className="border-b border-slate-900 pb-2 flex items-center justify-between">
-                  <span className="text-[10px] font-extrabold uppercase tracking-widest text-emerald-400">Core Quick Actions</span>
-                  <span className="text-[9px] text-slate-500 font-mono">1-TAP</span>
-                </div>
-
-                <button
-                  id="qa-emergency-shield-btn"
-                  type="button"
-                  onClick={() => {
-                    if (citizenState.emergencyPrivacyActive) {
-                      onDeactivateEmergencyShield();
-                      setIsQuickActionsOpen(false);
-                    } else {
-                      onShowEmergencyConfirm();
-                      setIsQuickActionsOpen(false);
-                    }
-                  }}
-                  className={`flex items-start gap-3 p-2.5 rounded-xl border text-left transition cursor-pointer ${
-                    citizenState.emergencyPrivacyActive
-                      ? 'bg-red-500/10 border-red-500/40 hover:bg-red-500/20 text-red-200'
-                      : 'bg-slate-900/60 border-slate-800 hover:bg-slate-850/80 text-slate-300'
-                  }`}
-                >
-                  <div className={`p-2 rounded-lg shrink-0 ${citizenState.emergencyPrivacyActive ? 'bg-red-500/20 text-red-400' : 'bg-slate-800 text-slate-400'}`}>
-                    <ShieldAlert className="w-4 h-4" />
-                  </div>
-                  <div className="flex-1 min-w-0">
-                    <div className="flex items-center justify-between">
-                      <span className="text-xs font-bold">Emergency Shield</span>
-                      <span className={`text-[8px] font-mono px-1 py-0.2 rounded font-bold uppercase ${citizenState.emergencyPrivacyActive ? 'bg-red-500/20 text-red-400' : 'bg-slate-850 text-slate-500'}`}>
-                        {citizenState.emergencyPrivacyActive ? 'ACTIVE' : 'OFF'}
-                      </span>
-                    </div>
-                    <p className="text-[10px] text-slate-500 mt-0.5 leading-snug">Escalate local opt-out profile and strict privacy settings.</p>
-                  </div>
-                </button>
-
-                <button
-                  id="qa-pause-all-btn"
-                  type="button"
-                  onClick={() => {
-                    const isCurrentlyBroadcasting = citizenState.isBroadcasting;
-                    if (isCurrentlyBroadcasting) {
-                      setCitizenState({
-                        ...citizenState,
-                        isBroadcasting: false,
-                        emergencyPrivacyActive: false
-                      });
-                      addLog({
-                        deviceModel: 'ALL_NEARBY_DEVICES',
-                        action: 'ignored',
-                        shieldApplied: 'NONE (PAUSED)',
-                        distance: 0,
-                        rotatedId: 'STANDBY_MODE_ACTIVE'
-                      });
-                      triggerAlert(
-                        'Privacy Broadcast Paused',
-                        'Localized opt-out broadcast signal paused.',
-                        'battery_warning'
-                      );
-                    } else {
-                      setCitizenState({
-                        ...citizenState,
-                        isBroadcasting: true
-                      });
-                      addLog({
-                        deviceModel: 'ALL_NEARBY_DEVICES',
-                        action: 'censored',
-                        shieldApplied: 'STRICT BLUR',
-                        distance: 0,
-                        rotatedId: 'REACTIVE_BROADCAST_ACTIVE'
-                      });
-                      triggerAlert(
-                        'Privacy Broadcast Resumed',
-                        'Localized BB-BLE-v1 opt-out profile active.',
-                        'blocking'
-                      );
-                    }
-                    setIsQuickActionsOpen(false);
-                  }}
-                  className={`flex items-start gap-3 p-2.5 rounded-xl border text-left transition cursor-pointer ${
-                    !citizenState.isBroadcasting
-                      ? 'bg-amber-500/10 border-amber-500/40 hover:bg-amber-500/20 text-amber-200'
-                      : 'bg-slate-900/60 border-slate-800 hover:bg-slate-850/80 text-slate-300'
-                  }`}
-                >
-                  <div className={`p-2 rounded-lg shrink-0 ${!citizenState.isBroadcasting ? 'bg-amber-500/20 text-amber-400' : 'bg-slate-800 text-slate-400'}`}>
-                    <EyeOff className="w-4 h-4" />
-                  </div>
-                  <div className="flex-1 min-w-0">
-                    <div className="flex items-center justify-between">
-                      <span className="text-xs font-bold">{citizenState.isBroadcasting ? 'Pause All' : 'Resume Broadcast'}</span>
-                      <span className={`text-[8px] font-mono px-1 py-0.2 rounded font-bold uppercase ${!citizenState.isBroadcasting ? 'bg-amber-500/20 text-amber-400' : 'bg-emerald-500/20 text-emerald-400'}`}>
-                        {citizenState.isBroadcasting ? 'BROADCASTING' : 'PAUSED'}
-                      </span>
-                    </div>
-                    <p className="text-[10px] text-slate-500 mt-0.5 leading-snug">Toggle opt-out broadcasts and simulation rules.</p>
-                  </div>
-                </button>
-
-                <button
-                  id="qa-deep-scan-btn"
-                  type="button"
-                  onClick={onStartDeepScan}
-                  className="flex items-start gap-3 p-2.5 rounded-xl border border-slate-800 bg-slate-900/60 hover:bg-slate-850/80 text-slate-300 text-left transition cursor-pointer group/ds w-full"
-                >
-                  <div className="p-2 rounded-lg bg-slate-800 text-slate-400 group-hover/ds:bg-emerald-500/20 group-hover/ds:text-emerald-400 shrink-0 transition">
-                    <RefreshCw className="w-4 h-4" />
-                  </div>
-                  <div className="flex-1 min-w-0">
-                    <span className="text-xs font-bold block text-white group-hover/ds:text-emerald-400 transition">Deep Scan (Sim)</span>
-                    <p className="text-[10px] text-slate-500 mt-0.5 leading-snug">Run interactive 2.4 GHz diagnostic and state integrity sweep.</p>
-                  </div>
-                </button>
-              </motion.div>
-            )}
-          </AnimatePresence>
-
-          <button
-            id="quick-actions-floating-trigger"
-            type="button"
-            onClick={() => setIsQuickActionsOpen(!isQuickActionsOpen)}
-            title="Open Quick Actions floating helper menu"
-            className={`min-h-[44px] flex items-center gap-2 px-4 py-3 rounded-full font-bold text-xs border shadow-2xl transition-all duration-300 cursor-pointer whitespace-nowrap ${
-              isQuickActionsOpen
-                ? 'bg-emerald-500 text-slate-950 border-emerald-400 scale-105 shadow-emerald-500/20'
-                : citizenState.emergencyPrivacyActive
-                  ? 'bg-red-600 hover:bg-red-500 text-white border-red-500 scale-100 hover:scale-105 shadow-red-500/20'
-                  : 'bg-slate-900 hover:bg-slate-850 text-white border-slate-800 hover:border-slate-700 scale-100 hover:scale-105 shadow-[0_10px_30px_rgba(0,0,0,0.6)]'
-            }`}
-          >
-            <Sparkles className="w-4 h-4" />
-            <span>QUICK ACTIONS</span>
-            {isQuickActionsOpen ? <ChevronDown className="w-3.5 h-3.5 shrink-0" /> : <ChevronUp className="w-3.5 h-3.5 shrink-0" />}
-          </button>
-        </div>
-      )}
 
       <AnimatePresence>
         {isDeepScanning && (

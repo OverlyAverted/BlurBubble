@@ -2,7 +2,7 @@ import crypto from "node:crypto";
 import express from "express";
 import { GoogleGenAI } from "@google/genai";
 
-export const GEMINI_MODEL = "gemini-4-hydrogen";
+export const GEMINI_MODEL = "gemini-helium";
 export const MAX_IMAGE_BASE64_CHARS = 7_000_000; // ~5 MB decoded image ceiling
 
 export class ApiError extends Error {

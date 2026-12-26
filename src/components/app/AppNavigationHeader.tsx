@@ -21,7 +21,6 @@ import {
   Award,
   Battery,
   Map,
-  Rocket,
   ShieldAlert,
   Sliders,
   X,
@@ -65,11 +64,12 @@ export interface AppNavigationHeaderProps {
   showCopilot: boolean;
   setShowCopilot: React.Dispatch<React.SetStateAction<boolean>>;
   setIsSearchOpen: (open: boolean) => void;
-  setIsAppStoreLaunchModalOpen: (open: boolean) => void;
   setIsVoiceCommandModalOpen: (open: boolean) => void;
   setShowHelpCenter: (open: boolean) => void;
   setShowEmergencyConfirm: (open: boolean) => void;
   onDeactivateEmergencyShield: () => void;
+  onOpenPassport: () => void;
+  onTriggerEmergencyCloak: () => void;
 }
 
 export const AppNavigationHeader: React.FC<AppNavigationHeaderProps> = ({
@@ -94,29 +94,33 @@ export const AppNavigationHeader: React.FC<AppNavigationHeaderProps> = ({
   showCopilot,
   setShowCopilot,
   setIsSearchOpen,
-  setIsAppStoreLaunchModalOpen,
   setIsVoiceCommandModalOpen,
   setShowHelpCenter,
   setShowEmergencyConfirm,
   onDeactivateEmergencyShield,
+  onOpenPassport,
+  onTriggerEmergencyCloak,
 }) => {
   const { language, setLanguage, t } = useI18n();
   const [isQuickToolsOpen, setIsQuickToolsOpen] = React.useState(false);
+  const [isActionsOpen, setIsActionsOpen] = React.useState(false);
   const controlsContainerRef = React.useRef<HTMLDivElement>(null);
 
   React.useEffect(() => {
-    if (!isViewSelectorOpen && !isQuickToolsOpen) return;
+    if (!isViewSelectorOpen && !isQuickToolsOpen && !isActionsOpen) return;
     const handlePointerDown = (event: MouseEvent | TouchEvent) => {
       const target = event.target as Node | null;
       if (controlsContainerRef.current && target && !controlsContainerRef.current.contains(target)) {
         setIsViewSelectorOpen(false);
         setIsQuickToolsOpen(false);
+        setIsActionsOpen(false);
       }
     };
     const handleKeyDown = (event: KeyboardEvent) => {
       if (event.key === 'Escape') {
         setIsViewSelectorOpen(false);
         setIsQuickToolsOpen(false);
+        setIsActionsOpen(false);
       }
     };
     document.addEventListener('mousedown', handlePointerDown);
@@ -127,7 +131,7 @@ export const AppNavigationHeader: React.FC<AppNavigationHeaderProps> = ({
       document.removeEventListener('touchstart', handlePointerDown);
       document.removeEventListener('keydown', handleKeyDown);
     };
-  }, [isViewSelectorOpen, isQuickToolsOpen, setIsViewSelectorOpen]);
+  }, [isViewSelectorOpen, isQuickToolsOpen, isActionsOpen, setIsViewSelectorOpen]);
 
   const activeFullValue = `${activeView}:${activeView === 'citizen' ? citizenTab : activeView === 'glasses' ? glassesTab : activeView === 'tech' ? techTab : 'main'}`;
   let activeOption = null as (typeof VIEW_GROUPS)[number]['options'][number] | null;
@@ -166,7 +170,7 @@ export const AppNavigationHeader: React.FC<AppNavigationHeaderProps> = ({
                   {t('app.version')}
                 </span>
               </div>
-              <p className="hidden xl:block text-[11px] text-slate-400 truncate max-w-[220px] leading-snug" title={t('app.subtitle')}>
+              <p className="hidden 2xl:block text-[11px] text-slate-400 truncate max-w-[200px] leading-snug" title={t('app.subtitle')}>
                 {t('app.subtitle')}
               </p>
             </div>
@@ -225,8 +229,8 @@ export const AppNavigationHeader: React.FC<AppNavigationHeaderProps> = ({
             </button>
           </nav>
 
-          <div ref={controlsContainerRef} className="flex flex-col sm:flex-row items-stretch sm:items-center justify-end gap-2 w-full sm:w-auto sm:ml-auto min-w-0 relative">
-            <div className="flex items-center gap-2 w-full sm:w-auto z-30">
+          <div ref={controlsContainerRef} className="flex flex-col sm:flex-row sm:flex-wrap lg:flex-nowrap items-stretch sm:items-center justify-end gap-2 w-full sm:w-auto sm:ml-auto min-w-0 relative">
+            <div className={`relative sm:static flex items-center gap-2 w-full sm:w-auto min-w-0 ${isActionsOpen || isViewSelectorOpen ? 'z-40' : 'z-30'}`}>
               <button
                 id="back-to-home-btn"
                 type="button"
@@ -235,9 +239,10 @@ export const AppNavigationHeader: React.FC<AppNavigationHeaderProps> = ({
                   setCitizenTab('overview');
                   setIsViewSelectorOpen(false);
                   setIsQuickToolsOpen(false);
+                  setIsActionsOpen(false);
                   setIsCustomizerExpanded(false);
                 }}
-                className={`flex-1 sm:flex-initial flex items-center justify-center gap-1.5 px-2.5 py-2 rounded-xl text-xs font-bold transition-all border whitespace-nowrap ${
+                className={`lg:hidden shrink-0 min-h-[38px] flex items-center justify-center gap-1.5 px-2.5 py-2 rounded-xl text-xs font-bold transition-all border whitespace-nowrap ${
                   activeView === 'citizen' && citizenTab === 'overview'
                     ? 'bg-emerald-500/10 border-emerald-500/30 text-emerald-400 cursor-default'
                     : 'bg-slate-900/90 border-slate-800 text-slate-300 hover:bg-slate-850 hover:text-white hover:border-slate-700 hover:shadow-[0_0_12px_rgba(16,185,129,0.15)] cursor-pointer'
@@ -245,36 +250,96 @@ export const AppNavigationHeader: React.FC<AppNavigationHeaderProps> = ({
                 title="Go back to the Main Dashboard"
               >
                 <Home className={`w-3.5 h-3.5 shrink-0 ${activeView === 'citizen' && citizenTab === 'overview' ? 'text-emerald-400' : 'text-slate-400'}`} />
-                <span className="hidden xl:inline">{t('nav.home')}</span>
+                <span className="hidden sm:inline">{t('nav.home')}</span>
               </button>
 
-              <button
-                id="global-app-search-trigger"
-                type="button"
-                onClick={() => setIsSearchOpen(true)}
-                className="flex-1 sm:flex-initial flex items-center justify-center gap-1.5 px-2.5 py-2 rounded-xl text-xs font-bold bg-slate-900/90 hover:bg-slate-900 border border-slate-800 hover:border-emerald-500/40 text-slate-300 hover:text-white transition shadow-lg cursor-pointer group shrink-0 whitespace-nowrap"
-                title="Search screens, settings, controls & tools (Ctrl+K)"
-              >
-                <Search className="w-3.5 h-3.5 text-emerald-400 group-hover:scale-110 transition-transform shrink-0" />
-                <span className="hidden xl:inline">Search...</span>
-                <kbd className="hidden xl:inline-flex items-center gap-0.5 px-1.5 py-0.5 text-[9px] font-mono text-slate-400 bg-slate-950 border border-slate-800 rounded">
-                  ⌘K
-                </kbd>
-              </button>
+              {/* Single Actions Dropdown placed directly between Home and Main Dashboard */}
+              <div className={`relative shrink-0 ${isActionsOpen ? 'z-50' : 'z-30'}`}>
+                <button
+                  id="simple-actions-dropdown-btn"
+                  type="button"
+                  onClick={() => {
+                    setIsActionsOpen(v => !v);
+                    setIsQuickToolsOpen(false);
+                    setIsViewSelectorOpen(false);
+                  }}
+                  className={`min-h-[38px] flex items-center gap-1.5 px-2.5 py-2 rounded-xl text-xs font-semibold border transition cursor-pointer whitespace-nowrap ${
+                    isActionsOpen
+                      ? 'bg-emerald-500/15 border-emerald-500/50 text-emerald-300'
+                      : 'bg-slate-900/90 hover:bg-slate-900 border-slate-800 hover:border-emerald-500/40 text-slate-200'
+                  }`}
+                >
+                  <Award className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
+                  <span>{t('simple.actions')}</span>
+                  <ChevronDown className={`w-3.5 h-3.5 text-slate-400 transition-transform ${isActionsOpen ? 'rotate-180 text-emerald-400' : ''}`} />
+                </button>
 
-              <PWAInstallButton />
-            </div>
+                {isActionsOpen && (
+                  <div className="absolute left-0 sm:left-auto sm:right-0 mt-2 w-64 max-w-[calc(100vw-1.5rem)] max-h-[min(420px,calc(100dvh-10rem))] overflow-y-auto bg-slate-950 border border-slate-700/90 rounded-2xl shadow-[0_24px_50px_rgba(0,0,0,0.85)] z-50 p-2 space-y-1">
+                    <div className="px-2.5 py-1.5 text-[11px] font-medium text-slate-400 border-b border-slate-900 flex items-center justify-between">
+                      <span>{t('simple.quickTools')}</span>
+                      <button
+                        type="button"
+                        onClick={() => setIsActionsOpen(false)}
+                        className="text-slate-500 hover:text-white cursor-pointer p-1"
+                        aria-label="Close actions menu"
+                      >
+                        <X className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
 
-            <div className="flex items-center gap-2 w-full sm:w-auto min-w-0">
-              <div className={`relative flex-1 sm:flex-initial sm:w-44 md:w-48 xl:w-56 min-w-0 ${isViewSelectorOpen ? 'z-50' : 'z-30'}`}>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setIsActionsOpen(false);
+                        onOpenPassport();
+                      }}
+                      className="w-full min-h-[42px] flex items-center gap-2.5 px-2.5 py-2 rounded-xl text-xs font-semibold text-emerald-300 hover:bg-slate-900 transition text-left cursor-pointer"
+                    >
+                      <Award className="w-4 h-4 text-emerald-400 shrink-0" />
+                      <span>{t('simple.passport')}</span>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setIsActionsOpen(false);
+                        setActiveView('citizen');
+                        setCitizenTab('pairing');
+                      }}
+                      className="w-full min-h-[42px] flex items-center gap-2.5 px-2.5 py-2 rounded-xl text-xs font-semibold text-slate-200 hover:bg-slate-900 transition text-left cursor-pointer"
+                    >
+                      <Radio className="w-4 h-4 text-blue-400 shrink-0" />
+                      <span>{t('simple.manageDevices')}</span>
+                    </button>
+
+                    <div className="pt-1 border-t border-slate-900">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setIsActionsOpen(false);
+                          onTriggerEmergencyCloak();
+                        }}
+                        className="w-full min-h-[42px] flex items-center gap-2.5 px-2.5 py-2 rounded-xl text-xs font-bold text-rose-300 bg-red-500/10 hover:bg-red-500/20 border border-red-500/30 transition text-left cursor-pointer"
+                      >
+                        <Zap className="w-4 h-4 text-rose-400 shrink-0" />
+                        <span>{t('simple.emergencyCloak')}</span>
+                      </button>
+                    </div>
+                  </div>
+                )}
+              </div>
+
+              <div className={`sm:relative flex-1 sm:flex-initial sm:w-44 md:w-48 xl:w-52 min-w-0 ${isViewSelectorOpen ? 'z-50' : 'z-30'}`}>
                 <button
                   id="main-view-selector-trigger"
                   type="button"
                   onClick={() => {
                     setIsQuickToolsOpen(false);
+                    setIsActionsOpen(false);
                     setIsViewSelectorOpen(prev => !prev);
                   }}
-                  className="w-full flex items-center justify-between gap-2 bg-slate-900/90 hover:bg-slate-900/100 px-3 py-2 rounded-xl border border-slate-800 text-left transition shadow-lg select-none cursor-pointer group focus:outline-none"
+                  className="w-full min-h-[38px] flex items-center justify-between gap-2 bg-slate-900/90 hover:bg-slate-900/100 px-3 py-2 rounded-xl border border-slate-800 text-left transition shadow-lg select-none cursor-pointer group focus:outline-none"
                 >
                   <div className="flex items-center gap-2 overflow-hidden min-w-0">
                     <span className="text-slate-500 text-[10px] font-extrabold uppercase tracking-widest shrink-0">{t('nav.screen')}</span>
@@ -321,27 +386,17 @@ export const AppNavigationHeader: React.FC<AppNavigationHeaderProps> = ({
                       }`}
                     >
                       <span>⚙️</span>
-                      <span>Interface Options</span>
+                      <span>Settings</span>
                     </button>
                   </div>
                 </div>
 
                 {!isCustomizerExpanded && (
                   <div>
-                    <div className="flex flex-wrap items-center justify-between gap-2 px-3.5 py-2.5 bg-slate-900/70 border-b border-slate-800/70">
-                      <button
-                        id="toggle-simulator-lab-screens-btn"
-                        type="button"
-                        onClick={() => setCitizenState(prev => ({ ...prev, showSimulatorLab: !prev.showSimulatorLab }))}
-                        className={`flex items-center gap-2 px-2.5 py-1.5 rounded-lg text-[11px] font-bold border transition cursor-pointer ${
-                          citizenState.showSimulatorLab
-                            ? 'bg-amber-500/15 border-amber-500/40 text-amber-300'
-                            : 'bg-slate-950 border-slate-800 text-slate-400 hover:text-white'
-                        }`}
-                      >
-                        <FlaskConical className="w-3.5 h-3.5 text-amber-400" />
-                        <span>Simulator Lab: {citizenState.showSimulatorLab ? 'ON' : 'OFF'}</span>
-                      </button>
+                    <div className="flex items-center justify-between gap-2 px-4 py-2 bg-slate-900/60 border-b border-slate-800/70">
+                      <span className="text-[10px] font-mono uppercase tracking-wider text-slate-400">
+                        Jump to Screen
+                      </span>
                       <div className="flex items-center gap-2 text-[10px] font-mono text-slate-400">
                         <button
                           type="button"
@@ -434,40 +489,6 @@ export const AppNavigationHeader: React.FC<AppNavigationHeaderProps> = ({
 
                 {isCustomizerExpanded && (
                   <div className="p-3 bg-slate-950 flex flex-col gap-3">
-                    <div className="bg-slate-900/80 p-2.5 rounded-xl border border-slate-800/80 space-y-1.5">
-                      <div className="flex items-center justify-between text-[9px] font-extrabold text-slate-400 uppercase tracking-wider px-0.5">
-                        <span>Dashboard Experience</span>
-                        <span className="text-emerald-400 font-mono font-bold">
-                          {(citizenState.interfaceMode || 'simple') === 'simple' ? 'Simple Mode' : 'Tactical Pro'}
-                        </span>
-                      </div>
-                      <div className="grid grid-cols-2 gap-1.5">
-                        <button
-                          type="button"
-                          onClick={() => setCitizenState(prev => ({ ...prev, interfaceMode: 'simple' }))}
-                          className={`py-1.5 px-2 rounded-lg text-xs font-bold font-mono transition flex items-center justify-center gap-1.5 cursor-pointer ${
-                            (citizenState.interfaceMode || 'simple') === 'simple'
-                              ? 'bg-emerald-500/20 border border-emerald-500/40 text-emerald-300 shadow-[0_0_8px_rgba(16,185,129,0.2)] font-black'
-                              : 'bg-slate-950 border border-slate-800 text-slate-400 hover:text-white'
-                          }`}
-                        >
-                          <span>🌱</span>
-                          <span>Simple Mode</span>
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => setCitizenState(prev => ({ ...prev, interfaceMode: 'tactical' }))}
-                          className={`py-1.5 px-2 rounded-lg text-xs font-bold font-mono transition flex items-center justify-center gap-1.5 cursor-pointer ${
-                            citizenState.interfaceMode === 'tactical'
-                              ? 'bg-emerald-500/20 border border-emerald-500/40 text-emerald-300 shadow-[0_0_8px_rgba(16,185,129,0.2)] font-black'
-                              : 'bg-slate-950 border border-slate-800 text-slate-400 hover:text-white'
-                          }`}
-                        >
-                          <span>⚡</span>
-                          <span>Tactical Pro</span>
-                        </button>
-                      </div>
-                    </div>
 
                     <button
                       id="toggle-simulator-lab-options-btn"
@@ -639,7 +660,6 @@ export const AppNavigationHeader: React.FC<AppNavigationHeaderProps> = ({
 
                     <div className="border-t border-slate-800/80 pt-2 flex flex-col gap-1.5">
                       <div className="text-[9px] font-extrabold text-slate-400 uppercase tracking-wider px-0.5 flex items-center gap-1">
-                        <span>🌐</span>
                         <span>App Language</span>
                       </div>
                       <div className="grid grid-cols-3 gap-1.5">
@@ -663,29 +683,34 @@ export const AppNavigationHeader: React.FC<AppNavigationHeaderProps> = ({
                         })}
                       </div>
                     </div>
-
-                    <div className="border-t border-slate-800/80 pt-2.5">
-                      <button
-                        id="app-store-launch-readiness-btn"
-                        type="button"
-                        onClick={() => {
-                          setIsViewSelectorOpen(false);
-                          setIsAppStoreLaunchModalOpen(true);
-                        }}
-                        className="w-full flex items-center justify-between px-3 py-2 rounded-xl text-xs font-bold font-mono bg-cyan-500/10 hover:bg-cyan-500/20 border border-cyan-500/30 text-cyan-300 hover:text-white transition cursor-pointer"
-                      >
-                        <div className="flex items-center gap-2">
-                          <Rocket className="w-3.5 h-3.5 text-cyan-400" />
-                          <span>App Store &amp; PWA Launch Center</span>
-                        </div>
-                        <span className="text-[10px] text-cyan-400 font-bold">OPEN ➔</span>
-                      </button>
-                    </div>
                   </div>
                 )}
               </div>
             )}
           </div>
+          </div>
+
+            <div className={`flex items-center justify-end gap-2 w-full sm:w-auto shrink-0 ${isQuickToolsOpen ? 'z-50' : 'z-30'}`}>
+              <button
+                id="global-app-search-trigger"
+                type="button"
+                onClick={() => {
+                  setIsActionsOpen(false);
+                  setIsQuickToolsOpen(false);
+                  setIsViewSelectorOpen(false);
+                  setIsSearchOpen(true);
+                }}
+                className="flex-1 sm:flex-initial min-h-[38px] flex items-center justify-center gap-1.5 px-2.5 py-2 rounded-xl text-xs font-bold bg-slate-900/90 hover:bg-slate-900 border border-slate-800 hover:border-emerald-500/40 text-slate-300 hover:text-white transition shadow-lg cursor-pointer group shrink-0 whitespace-nowrap"
+                title="Search screens, settings, controls & tools (Ctrl+K)"
+              >
+                <Search className="w-3.5 h-3.5 text-emerald-400 group-hover:scale-110 transition-transform shrink-0" />
+                <span className="sm:hidden 2xl:inline">Search</span>
+                <kbd className="hidden xl:inline-flex items-center gap-0.5 px-1.5 py-0.5 text-[9px] font-mono text-slate-400 bg-slate-950 border border-slate-800 rounded">
+                  ⌘K
+                </kbd>
+              </button>
+
+              <PWAInstallButton />
 
               {/* Streamlined Quick Menu Dropdown containing header shortcuts */}
               <div className={`relative shrink-0 ${isQuickToolsOpen ? 'z-50' : 'z-30'}`}>
@@ -694,9 +719,10 @@ export const AppNavigationHeader: React.FC<AppNavigationHeaderProps> = ({
                   type="button"
                   onClick={() => {
                     setIsQuickToolsOpen(v => !v);
+                    setIsActionsOpen(false);
                     setIsViewSelectorOpen(false);
                   }}
-                  className="min-h-[38px] sm:min-h-0 flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold bg-slate-900/90 hover:bg-slate-900 border border-slate-800 hover:border-emerald-500/40 text-slate-300 hover:text-white transition cursor-pointer whitespace-nowrap"
+                  className="min-h-[38px] flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold bg-slate-900/90 hover:bg-slate-900 border border-slate-800 hover:border-emerald-500/40 text-slate-300 hover:text-white transition cursor-pointer whitespace-nowrap"
                   title="Open Quick Tools, Emergency Shield, Guide, Voice & Widget Controls"
                 >
                   <Sliders className="w-3.5 h-3.5 text-emerald-400" />
@@ -772,54 +798,6 @@ export const AppNavigationHeader: React.FC<AppNavigationHeaderProps> = ({
                       <Bot className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
                       <span>AI Privacy Copilot</span>
                     </button>
-
-                    <button
-                      type="button"
-                      onClick={() => setVocalAlertsEnabled(!vocalAlertsEnabled)}
-                      className="w-full flex items-center justify-between gap-2 px-2.5 py-2 rounded-xl text-xs font-semibold text-slate-200 hover:bg-slate-900 transition text-left cursor-pointer"
-                    >
-                      <span className="flex items-center gap-2.5">
-                        {vocalAlertsEnabled ? <Volume2 className="w-3.5 h-3.5 text-emerald-400" /> : <VolumeX className="w-3.5 h-3.5 text-slate-500" />}
-                        <span>Speech Alerts</span>
-                      </span>
-                      <span className={`text-[10px] font-mono ${vocalAlertsEnabled ? 'text-emerald-400' : 'text-slate-500'}`}>
-                        {vocalAlertsEnabled ? 'ON' : 'OFF'}
-                      </span>
-                    </button>
-
-                    <button
-                      id="tools-toggle-simulator-lab-btn"
-                      type="button"
-                      onClick={() => setCitizenState(prev => ({ ...prev, showSimulatorLab: !prev.showSimulatorLab }))}
-                      className={`w-full flex items-center justify-between gap-2 px-2.5 py-2 rounded-xl text-xs font-semibold transition text-left cursor-pointer ${
-                        citizenState.showSimulatorLab
-                          ? 'bg-amber-500/15 text-amber-300 border border-amber-500/30'
-                          : 'text-slate-200 hover:bg-slate-900'
-                      }`}
-                    >
-                      <span className="flex items-center gap-2.5">
-                        <FlaskConical className="w-3.5 h-3.5 text-amber-400 shrink-0" />
-                        <span>Simulator Lab</span>
-                      </span>
-                      <span className={`text-[10px] font-mono ${citizenState.showSimulatorLab ? 'text-amber-300' : 'text-slate-500'}`}>
-                        {citizenState.showSimulatorLab ? 'ON' : 'OFF'}
-                      </span>
-                    </button>
-
-                    <div className="pt-1 border-t border-slate-900">
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setIsQuickToolsOpen(false);
-                          setIsCustomizerExpanded(true);
-                          setIsViewSelectorOpen(true);
-                        }}
-                        className="w-full flex items-center justify-between px-2.5 py-2 rounded-xl text-xs font-bold text-emerald-300 bg-emerald-500/10 hover:bg-emerald-500/20 border border-emerald-500/25 transition cursor-pointer"
-                      >
-                        <span>Customize Boxes &amp; Widgets</span>
-                        <span>→</span>
-                      </button>
-                    </div>
                 </div>
                 )}
               </div>

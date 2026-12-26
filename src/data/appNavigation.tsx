@@ -12,7 +12,6 @@ import {
   Zap,
   Key,
   Building2,
-  Shield,
   Sparkles,
   Award,
   Settings,
@@ -37,6 +36,7 @@ export interface SearchItemsDeps {
   setTechTab: (tab: any) => void;
   setCitizenState: React.Dispatch<React.SetStateAction<CitizenState>>;
   setIsPassportOpen: (open: boolean) => void;
+  setIsViewSelectorOpen?: (open: boolean) => void;
   setIsCustomizerExpanded: (open: boolean) => void;
   setLanguage: (lang: Language) => void;
   setAlertsMuted: React.Dispatch<React.SetStateAction<boolean>>;
@@ -104,15 +104,41 @@ export function buildSearchItems(deps: SearchItemsDeps): SearchItem[] {
     },
     {
       id: 'screen-glasses-models',
-      title: 'Glasses Models & Camouflage Specs',
-      description: 'Inspect supported smart glasses hardware (Ray-Ban Meta, Snap Spectacles, Apple Vision)',
+      title: 'Local Devices Finder (Nearby BLE & Trackers)',
+      description: 'Scan nearby Bluetooth devices, BB-BLE-v1 beacons, AirTags, and smart glasses',
       category: 'Screens',
-      keywords: ['ray-ban', 'meta', 'snap', 'spectacles', 'hardware', 'models', 'glasses', 'apple'],
+      keywords: ['scanner', 'nearby', 'bluetooth', 'ble', 'airtag', 'tile', 'tracker', 'glasses', 'ray-ban', 'meta', 'wifi', 'local devices'],
       icon: <Eye className="w-4 h-4 text-emerald-400" />,
-      badge: 'Smart Glasses',
+      badge: 'Real Today',
       onSelect: () => {
         deps.setActiveView('glasses');
         deps.setGlassesTab('scanner');
+      }
+    },
+    {
+      id: 'screen-audio-lab',
+      title: 'Vocal Scrambler Lab (Audio Simulator)',
+      description: 'Test simulated voice anonymization and acoustic filtering inside Glasses & HUD',
+      category: 'Screens',
+      keywords: ['vocal', 'scrambler', 'audio', 'lab', 'voice', 'filter', 'microphone', 'simulator'],
+      icon: <Volume2 className="w-4 h-4 text-purple-400" />,
+      badge: 'Simulator',
+      onSelect: () => {
+        deps.setActiveView('glasses');
+        deps.setGlassesTab('audio-lab');
+      }
+    },
+    {
+      id: 'screen-privacy-radar-map',
+      title: 'Privacy Radar Map',
+      description: 'Spatial map view with nearby camera markers and safe perimeter zones',
+      category: 'Screens',
+      keywords: ['map', 'radar', 'google maps', 'spatial', 'cameras', 'perimeter', 'location'],
+      icon: <Globe className="w-4 h-4 text-emerald-400" />,
+      badge: 'Real Today',
+      onSelect: () => {
+        deps.setActiveView('citizen');
+        deps.setCitizenTab('google_maps_radar');
       }
     },
     {
@@ -258,6 +284,7 @@ export function buildSearchItems(deps: SearchItemsDeps): SearchItem[] {
       badge: 'Interface Options',
       onSelect: () => {
         deps.setIsCustomizerExpanded(true);
+        deps.setIsViewSelectorOpen?.(true);
       }
     },
     {
@@ -307,38 +334,14 @@ export function buildSearchItems(deps: SearchItemsDeps): SearchItem[] {
     },
     {
       id: 'setting-emergency-calc',
-      title: 'Emergency Disguise Camouflage (Fake Calculator)',
-      description: 'Instantly lock screen into a fully functional stealth calculator mode',
+      title: 'Stealth Home Launcher (Disguise Mode)',
+      description: 'Switch the app into a compact stealth home launcher screen with quick shield toggle',
       category: 'Settings & Controls',
-      keywords: ['emergency', 'disguise', 'camouflage', 'calculator', 'fake', 'lock', 'stealth'],
+      keywords: ['emergency', 'disguise', 'camouflage', 'launcher', 'stealth', 'lock', 'hide'],
       icon: <Calculator className="w-4 h-4 text-amber-400" />,
       badge: 'Camouflage',
       onSelect: () => {
         deps.setCitizenState(prev => ({ ...prev, disguiseUiActive: true }));
-      }
-    },
-    {
-      id: 'action-master-autopilot',
-      title: 'Execute Master Autopilot Suite',
-      description: 'Runs parallel Gemini AI pitching, forum scouting, listing generation & ESP32 C++ setup',
-      category: 'Automations & Tools',
-      keywords: ['autopilot', 'automation', 'run', 'execute', 'pitch', 'forum', 'scout', 'listing', 'firmware', 'c++'],
-      icon: <Zap className="w-4 h-4 text-emerald-400" />,
-      badge: 'Autopilot Suite',
-      onSelect: () => {
-        deps.setActiveView('tech');
-        deps.setTechTab('pitch');
-      }
-    },
-    {
-      id: 'action-emergency-shield',
-      title: 'Trigger Max Emergency Privacy Shield Broadcast',
-      description: 'Immediately set transmission power to maximum meters and broadcast active opt-out',
-      category: 'Automations & Tools',
-      keywords: ['emergency', 'shield', 'broadcast', 'max', 'power', 'radius', 'transmit'],
-      icon: <Shield className="w-4 h-4 text-emerald-400" />,
-      onSelect: () => {
-        deps.setCitizenState(prev => ({ ...prev, isBroadcasting: true, rangeMeters: 50 }));
       }
     },
     {
@@ -361,10 +364,10 @@ export function buildSearchItems(deps: SearchItemsDeps): SearchItem[] {
     },
     {
       id: 'action-voice-emergency-cmd',
-      title: 'Voice Action: "BlurBubble emergency"',
-      description: 'Trigger maximum emergency shield lockdown via voice command',
+      title: 'Trigger Emergency Shield Lockdown',
+      description: 'Immediately escalate to maximum emergency privacy shield (also voice trigger: "BlurBubble emergency")',
       category: 'Automations & Tools',
-      keywords: ['voice', 'emergency', 'lockdown', 'blurbubble emergency'],
+      keywords: ['voice', 'emergency', 'shield', 'lockdown', 'broadcast', 'max', 'power', 'blurbubble emergency'],
       icon: <ShieldAlert className="w-4 h-4 text-rose-400" />,
       onSelect: () => deps.onVoiceEmergency()
     },
@@ -393,14 +396,12 @@ export function buildSearchItems(deps: SearchItemsDeps): SearchItem[] {
 
   if (showSim) return allItems;
   const simulatorIds = new Set([
-    'screen-vibration-engine',
     'screen-acoustic-crawler',
-    'screen-glasses-models',
+    'screen-audio-lab',
     'screen-tech-hardware',
     'screen-tech-oem',
     'screen-tech-pitch',
     'screen-tech-timeline',
-    'action-master-autopilot',
   ]);
   return allItems.filter(item => !simulatorIds.has(item.id));
 }

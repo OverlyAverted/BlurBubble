@@ -1,6 +1,4 @@
 import {
-  Battery,
-  Camera,
   CheckCircle2,
   ChevronDown,
   EyeOff,
@@ -10,13 +8,15 @@ import {
   Sparkles,
 } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
-import { lazy, Suspense, useEffect, useRef, useState } from 'react';
+import { lazy, Suspense, useEffect, useState } from 'react';
 import {
   LifestylePreset,
   MASKING_OPTIONS,
   PRESETS,
   SimpleWidgetKey,
 } from '../data/simpleCitizenPresets';
+import { useOptionalI18n } from '../lib/i18n';
+import { readLocalJson, writeLocalJson } from '../lib/persistenceAdapter';
 import { CitizenState, PrivacyLevel, RegisteredEntity } from '../types';
 import { CitizenOptionalWidgetsSection } from './app/CitizenOptionalWidgetsSection';
 import { QuickStartChecklist } from './app/QuickStartChecklist';
@@ -59,50 +59,32 @@ export default function SimpleCitizenShield({
   onOpenWebcam,
   onOpenCommercialKit,
 }: SimpleCitizenShieldProps) {
+  const { t } = useOptionalI18n();
   const [localPassportOpen, setLocalPassportOpen] = useState(false);
   const [notificationBanner, setNotificationBanner] = useState<string | null>(null);
   const [blePairingBusy, setBlePairingBusy] = useState(false);
   const [bleNotice, setBleNotice] = useState<string | null>(null);
   const [activeDropdown, setActiveDropdown] = useState<SimpleDropdownId>('none');
   const [missionPanel, setMissionPanel] = useState<'none' | 'receiver' | 'discovery' | 'storage'>('none');
-  const topControlsRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     if (activeDropdown === 'none') return;
-    const handlePointerDown = (event: MouseEvent | TouchEvent) => {
-      const target = event.target as Node | null;
-      if (topControlsRef.current && target && !topControlsRef.current.contains(target)) {
-        setActiveDropdown('none');
-      }
-    };
     const handleKeyDown = (event: KeyboardEvent) => {
       if (event.key === 'Escape') setActiveDropdown('none');
     };
-    document.addEventListener('mousedown', handlePointerDown);
-    document.addEventListener('touchstart', handlePointerDown);
     document.addEventListener('keydown', handleKeyDown);
     return () => {
-      document.removeEventListener('mousedown', handlePointerDown);
-      document.removeEventListener('touchstart', handlePointerDown);
       document.removeEventListener('keydown', handleKeyDown);
     };
   }, [activeDropdown]);
 
   const [showQuickStart, setShowQuickStart] = useState<boolean>(() => {
-    try {
-      return typeof localStorage !== 'undefined' && localStorage.getItem('bb_quickstart_done') !== '1';
-    } catch {
-      return false;
-    }
+    return !readLocalJson<boolean>('bb_quickstart_done', false);
   });
 
   const dismissQuickStart = () => {
     setShowQuickStart(false);
-    try {
-      localStorage.setItem('bb_quickstart_done', '1');
-    } catch {
-      // ignore storage errors
-    }
+    writeLocalJson('bb_quickstart_done', true);
   };
 
   const triggerFeedback = (msg: string) => {
@@ -115,7 +97,7 @@ export default function SimpleCitizenShield({
       ...state,
       [key]: false,
     });
-    triggerFeedback(`Closed "${label}" — reopen anytime from Widgets`);
+    triggerFeedback(`Closed "${label}" — reopen anytime in Screen → Settings`);
   };
 
   const toggleWidget = (key: SimpleWidgetKey) => {
@@ -364,17 +346,6 @@ export default function SimpleCitizenShield({
   const activePresetObj = PRESETS.find((p) => p.id === state.activePreset);
   const activeMaskingObj = MASKING_OPTIONS.find((m) => m.level === state.privacyLevel) || MASKING_OPTIONS[0];
 
-  const widgetItems: Array<{ key: SimpleWidgetKey; label: string; desc: string }> = [
-    { key: 'showSimplePresets', label: '1-Click Lifestyle Presets', desc: '5 quick environment cards' },
-    { key: 'showSimpleMasking', label: 'Masking Style Card', desc: 'Blur, Magic Removal, Pixelate' },
-    { key: 'showSimpleRadius', label: 'Protection Radius Card', desc: 'Precision meter slider' },
-    { key: 'showSimpleEntities', label: 'Family & Belongings', desc: 'Devices & BLE tag toggles' },
-    { key: 'showSimpleBackup', label: 'Encrypted Backup Vault', desc: 'AES-256 export & restore' },
-    { key: 'showSimpleEmergency', label: 'Emergency Cloak Bar', desc: 'Bottom max-lockdown bar' },
-  ];
-
-  const openWidgetsCount = widgetItems.filter((w) => !!state[w.key]).length;
-
   return (
     <div className="space-y-5 text-slate-100 font-sans pb-6 relative">
       {/* Top Banner Notice: Feedback Toast */}
@@ -400,21 +371,7 @@ export default function SimpleCitizenShield({
       <SimpleShieldMenusBar
         state={state}
         onChange={onChange}
-        activeDropdown={activeDropdown}
-        setActiveDropdown={setActiveDropdown}
-        topControlsRef={topControlsRef}
-        widgetItems={widgetItems}
-        openWidgetsCount={openWidgetsCount}
-        toggleWidget={toggleWidget}
-        showQuickStart={showQuickStart}
-        setShowQuickStart={setShowQuickStart}
-        triggerFeedback={triggerFeedback}
-        openPassportModal={openPassportModal}
         onSwitchToProMode={onSwitchToProMode}
-        onNavigateToTab={onNavigateToTab}
-        onOpenWebcam={onOpenWebcam}
-        onOpenCommercialKit={onOpenCommercialKit}
-        handleTriggerEmergencyCloak={handleTriggerEmergencyCloak}
       />
 
       {/* Dismissible Quick Start Setup & 3-Step Core Tool Launch Checklist */}
@@ -457,45 +414,45 @@ export default function SimpleCitizenShield({
       >
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-5 sm:gap-6 relative z-10">
           {/* Status Text & Indicators */}
-          <div className="space-y-3 min-w-0">
-            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full text-[11px] sm:text-xs font-mono font-bold border tracking-wider uppercase backdrop-blur-md shadow-sm max-w-full">
-              <span className={`w-2 h-2 rounded-full shrink-0 ${state.isBroadcasting ? 'bg-emerald-400 animate-pulse' : 'bg-rose-400'}`} />
-              <span className={`truncate ${state.isBroadcasting ? 'text-emerald-400' : 'text-rose-400'}`}>
-                {state.isBroadcasting ? 'SHIELD ARMED • PROTECTED' : 'SHIELD MUTED • EXPOSED'}
-              </span>
-            </div>
+          <div className="space-y-2.5 min-w-0">
+            <p className={`text-xs font-medium tracking-wide ${state.isBroadcasting ? 'text-emerald-400' : 'text-rose-400'}`}>
+              {state.isBroadcasting ? t('simple.statusActive') : t('simple.statusPaused')}
+            </p>
 
             <div className="min-w-0">
-              <h1 className="text-xl sm:text-3xl font-black tracking-tight text-white break-words">
-                {state.isBroadcasting ? 'Your Privacy Shield is Active' : 'Privacy Broadcast is Currently Paused'}
+              <h1 className="text-xl sm:text-3xl font-bold tracking-tight text-white break-words">
+                {state.isBroadcasting ? t('simple.heroTitleActive') : t('simple.heroTitlePaused')}
               </h1>
-              <p className="text-xs sm:text-sm text-slate-400 mt-1 max-w-xl leading-relaxed break-words">
+              <p className="text-xs sm:text-sm text-slate-400 mt-1.5 max-w-xl leading-relaxed break-words">
                 {state.isBroadcasting
-                  ? `Broadcasting continuous BB-BLE-v1 open opt-out signal. Compatible smart glasses, drones, and cameras are requested to apply ${state.privacyLevel.replace('_', ' ')} within ${state.rangeMeters} meters.`
-                  : 'Your device is silent. Smart cameras and facial recognition systems will not receive automated blur or opt-out requests.'}
+                  ? t('simple.heroDescActive', {
+                      range: state.rangeMeters,
+                      mode: state.privacyLevel.replace('_', ' '),
+                    })
+                  : t('simple.heroDescPaused')}
               </p>
             </div>
 
-            {/* Quick Metrics Pills */}
-            <div className="flex flex-wrap items-center gap-2 pt-1 text-xs">
-              <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-950/80 border border-slate-800 text-slate-300">
-                <Radio className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
-                <span>
-                  Radius: <strong className="text-cyan-400 font-mono">{state.rangeMeters}m</strong>
-                </span>
-              </div>
-              <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-950/80 border border-slate-800 text-slate-300">
-                <Smartphone className="w-3.5 h-3.5 text-blue-400 shrink-0" />
-                <span>
-                  Devices: <strong className="text-white font-mono">{activeEntitiesCount} active</strong>
-                </span>
-              </div>
-              <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-950/80 border border-slate-800 text-slate-300">
-                <Battery className="w-3.5 h-3.5 text-amber-400 shrink-0" />
-                <span>
-                  Battery: <strong className="text-white font-mono">{avgBattery}% avg</strong>
-                </span>
-              </div>
+            {/* Clean Unboxed Metrics */}
+            <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 pt-1 text-xs text-slate-400 tabular-nums">
+              <span>
+                {t('simple.metricRadius')}{' '}
+                <strong className="text-slate-100 font-mono">{state.rangeMeters}m</strong>
+              </span>
+              <span aria-hidden="true" className="text-slate-600">·</span>
+              <span>
+                {t('simple.metricDevices')}{' '}
+                <strong className="text-slate-100 font-mono">
+                  {activeEntitiesCount} {t('simple.metricActive')}
+                </strong>
+              </span>
+              <span aria-hidden="true" className="text-slate-600">·</span>
+              <span>
+                {t('simple.metricBattery')}{' '}
+                <strong className="text-slate-100 font-mono">
+                  {avgBattery}% {t('simple.metricAvg')}
+                </strong>
+              </span>
             </div>
           </div>
 
@@ -504,13 +461,13 @@ export default function SimpleCitizenShield({
             <button
               type="button"
               onClick={toggleShieldBroadcast}
-              className={`w-full sm:w-auto px-5 sm:px-8 py-4 sm:py-5 rounded-2xl font-black text-sm uppercase tracking-wider font-mono flex items-center justify-center gap-3 transition-all cursor-pointer shadow-2xl active:scale-95 ${
+              className={`w-full sm:w-auto px-5 sm:px-7 py-3.5 sm:py-4 rounded-2xl font-bold text-sm flex items-center justify-center gap-3 transition-colors cursor-pointer shadow-lg active:scale-[0.98] ${
                 state.isBroadcasting
-                  ? 'bg-emerald-500 hover:bg-emerald-400 text-slate-950 shadow-[0_0_30px_rgba(16,185,129,0.4)]'
+                  ? 'bg-emerald-500 hover:bg-emerald-400 text-slate-950'
                   : 'bg-slate-800 hover:bg-slate-700 text-white border border-slate-700'
               }`}
             >
-              <Shield className={`w-6 h-6 shrink-0 ${state.isBroadcasting ? 'fill-current animate-pulse' : ''}`} />
+              <Shield className={`w-5 h-5 shrink-0 ${state.isBroadcasting ? 'fill-current' : ''}`} />
               <div className="text-left min-w-0">
                 <div className="text-xs opacity-75 font-medium leading-none">
                   {state.isBroadcasting ? 'Click to pause' : 'Click to arm'}
@@ -523,17 +480,6 @@ export default function SimpleCitizenShield({
             <span className="text-[10px] text-slate-500 font-mono mt-2 text-center md:text-right">
               100% On-Device &bull; No Internet Required
             </span>
-            {onOpenWebcam && (
-              <button
-                id="hero-open-photo-redactor-btn"
-                type="button"
-                onClick={onOpenWebcam}
-                className="mt-2.5 w-full sm:w-auto px-4 py-2 rounded-xl bg-cyan-500/15 hover:bg-cyan-500/25 border border-cyan-500/40 text-cyan-200 text-xs font-mono font-bold flex items-center justify-center gap-2 transition cursor-pointer"
-              >
-                <Camera className="w-3.5 h-3.5 text-cyan-400 shrink-0" />
-                <span>Blur Photo / Camera (Zero EXIF)</span>
-              </button>
-            )}
           </div>
         </div>
 
@@ -686,20 +632,9 @@ export default function SimpleCitizenShield({
       {/* Focused Street Mission Tools Bar (Two Clean Doors: Citizen Core vs Developers & Venues) */}
       <div className="bg-slate-950/60 border border-slate-800/80 rounded-2xl p-3 space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-2 px-1">
-          <div className="flex items-center gap-3">
-            <span className="text-[11px] font-mono uppercase tracking-wider text-slate-400 font-bold">
-              Street Shield Mission Tools
-            </span>
-            {onOpenCommercialKit && (
-              <button
-                type="button"
-                onClick={onOpenCommercialKit}
-                className="text-[11px] font-mono text-emerald-400 hover:text-emerald-300 underline underline-offset-4 cursor-pointer"
-              >
-                Developers &amp; Venues →
-              </button>
-            )}
-          </div>
+          <span className="text-[11px] font-mono uppercase tracking-wider text-slate-400 font-bold">
+            Street Shield Tools
+          </span>
           <div className="flex flex-wrap items-center gap-1.5">
             {(
               [

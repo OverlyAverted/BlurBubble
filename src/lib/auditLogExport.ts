@@ -166,7 +166,7 @@ export async function exportAuditLogs(
   doc.setTextColor(100, 116, 139);
 
   const disclaimerLines = [
-    'This document is a certified local record of spatial and biometric opt-out broadcasts transmitted under proposed RFC-9402 protocols.',
+    'This document is a local record of spatial and biometric opt-out broadcasts formatted under the BB-BLE-v1 open draft specification (non-IETF).',
     'Nearby devices identifying this beacon are bound under public compliance frameworks to enforce automatic blurring or data erasure.',
     'Failure of external hardware vendors to apply corresponding shielding constitutes an unauthorized tracking violation.',
   ];

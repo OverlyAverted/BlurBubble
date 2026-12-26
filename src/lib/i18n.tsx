@@ -13,7 +13,7 @@ const translations: Record<Language, Record<string, string>> = {
   en: {
     // App Header
     'app.title': 'BlurBubble',
-    'app.subtitle': 'Stop Recording Me - Personal Privacy Shield for Smart Devices',
+    'app.subtitle': 'Digital camouflage for everyday life',
     'app.version': `Privacy Shield ${APP_VERSION_SHORT}`,
     'nav.home': 'HOME',
     'nav.screen': 'Screen',
@@ -54,20 +54,27 @@ const translations: Record<Language, Record<string, string>> = {
     'view.citizen.tags': 'Protected Toys & Bags',
     'view.citizen.signal': 'Shield Broadcast Range',
     'view.citizen.wifi': 'Home WiFi Rules',
+    'view.citizen.audio_shield': 'Acoustic Shield Settings',
+    'view.citizen.google_maps_radar': 'Privacy Radar Map',
+    'view.glasses.audio-lab': 'Vocal Scrambler Lab',
     'view.citizen.experimental': 'Experimental Tech',
 
     // Descs
     'desc.glasses.scanner': 'Scan for nearby active signals and tracking gear',
-    'desc.glasses.webcam': 'See how your screen blurs faces in real-time',
+    'desc.glasses.webcam': 'Blur faces on your camera or local photos with zero EXIF',
+    'desc.glasses.audio-lab': 'Test simulated voice anonymization and acoustic filtering',
     'desc.glasses.heatmap': 'See where cameras are around you',
     'desc.glasses.street': 'See how glasses automatically blur street bystanders',
     'desc.audit.main': 'Check if your shield is working and officially safe',
-    'desc.tech.pitch': 'Simple guide to our goals, ideas, and dreams',
+    'desc.tech.pitch': 'Investment pitch deck, grants, forum scout & startup roadmap',
     'desc.tech.timeline': 'A timeline of how we protect you step-by-step',
-    'desc.tech.hardware': 'Check on your badges and battery levels',
-    'desc.tech.sdk_code': 'Super simple look at the code that does the magic',
+    'desc.tech.hardware': 'Hardware specs, BLE transceiver & protocol test vectors',
+    'desc.tech.sdk_code': 'Open-source code, mobile SDK integration & ESP32 USB flasher',
+    'desc.tech.oem': 'Reference templates for Apple, Google, Meta, and DJI adoption',
     'desc.tech.crypto': 'Inspect real-time browser ECDSA public keys and active signatures',
     'desc.tech.safe_zone': 'Create signed doorway QR placards, commercial coverage plans, and guest privacy notices',
+    'desc.citizen.audio_shield': 'Simulate vocal scrambling, watermarking & mic saturation',
+    'desc.citizen.google_maps_radar': 'Interactive map with nearby camera markers & safe perimeters',
     'desc.citizen.settings': 'Change sounds, pocket buzz alerts, and notifications',
     'desc.citizen.biometric': 'Use your finger scan or code to keep others out',
     'desc.citizen.retention': 'Decide when the app automatically wipes old records',
@@ -134,12 +141,30 @@ const translations: Record<Language, Record<string, string>> = {
     'vision.offlineEngine': 'On-device offline multi-cluster detector',
     'vision.nativeEngine': 'Native FaceDetector',
     'lock.enrollPasskey': 'Enroll Passkey',
-    'lock.passkeyBound': 'Hardware Passkey Enrolled'
+    'lock.passkeyBound': 'Hardware Passkey Enrolled',
+    'simple.modeSimple': 'Simple Mode',
+    'simple.modePro': 'Pro Mode',
+    'simple.actions': 'Actions',
+    'simple.quickTools': 'Quick Tools & Kits',
+    'simple.passport': 'My Privacy Passport',
+    'simple.manageDevices': 'Manage All Devices & Tags',
+    'simple.emergencyCloak': 'Emergency Ghost Cloak (50m)',
+    'simple.statusActive': 'Shield Active · Protected',
+    'simple.statusPaused': 'Shield Paused · Silent',
+    'simple.heroTitleActive': 'Digital Camouflage is Active',
+    'simple.heroTitlePaused': 'Digital Camouflage is Paused',
+    'simple.heroDescActive': 'Your personal privacy shield is broadcasting a BB-BLE-v1 open opt-out signal within {range}m, requesting {mode} from compatible smart glasses, drones, and cameras.',
+    'simple.heroDescPaused': 'Your opt-out broadcast is silent. Nearby cameras and smart glasses will not receive automated blur or privacy requests.',
+    'simple.metricRadius': 'Radius',
+    'simple.metricDevices': 'Devices',
+    'simple.metricActive': 'active',
+    'simple.metricBattery': 'Battery',
+    'simple.metricAvg': 'avg'
   },
   fr: {
     // App Header
     'app.title': 'BlurBubble',
-    'app.subtitle': 'Arrêtez de m\'enregistrer - Bouclier de confidentialité personnel pour appareils intelligents',
+    'app.subtitle': 'Camouflage numérique au quotidien',
     'app.version': `Bouclier de Confidentialité ${APP_VERSION_SHORT}`,
     'nav.home': 'ACCUEIL',
     'nav.screen': 'Écran',
@@ -180,20 +205,27 @@ const translations: Record<Language, Record<string, string>> = {
     'view.citizen.tags': 'Jouets & Sacs Protégés',
     'view.citizen.signal': 'Portée d\'Émission du Bouclier',
     'view.citizen.wifi': 'Règles WiFi Domestiques',
+    'view.citizen.audio_shield': 'Paramètres du Bouclier Acoustique',
+    'view.citizen.google_maps_radar': 'Carte Radar de Confidentialité',
+    'view.glasses.audio-lab': 'Laboratoire de Brouillage Vocal',
     'view.citizen.experimental': 'Tech Expérimentale',
 
     // Descs
     'desc.glasses.scanner': 'Rechercher des signaux actifs et des équipements de suivi à proximité',
-    'desc.glasses.webcam': 'Voyez comment votre écran floute les visages en temps réel',
+    'desc.glasses.webcam': 'Floutez les visages sur votre caméra ou photos locales sans EXIF',
+    'desc.glasses.audio-lab': 'Testez l\'anonymisation vocale simulée et le filtrage acoustique',
     'desc.glasses.heatmap': 'Voyez où se trouvent les caméras autour de vous',
     'desc.glasses.street': 'Voyez comment les lunettes floutent automatiquement les passants',
     'desc.audit.main': 'Vérifiez si votre bouclier fonctionne et est officiellement sûr',
-    'desc.tech.pitch': 'Guide simple de nos objectifs, idées et rêves',
+    'desc.tech.pitch': 'Présentation investisseurs, subventions & feuille de route',
     'desc.tech.timeline': 'Une chronologie de la façon dont nous vous protégeons étape par étape',
-    'desc.tech.hardware': 'Vérifiez vos badges et les niveaux de batterie',
-    'desc.tech.sdk_code': 'Aperçu ultra simple du code qui fait la magie',
+    'desc.tech.hardware': 'Spécifications matérielles, BLE et vecteurs de test du protocole',
+    'desc.tech.sdk_code': 'Code open-source, intégration SDK mobile et flasheur USB ESP32',
+    'desc.tech.oem': 'Modèles de référence pour Apple, Google, Meta et DJI',
     'desc.tech.crypto': 'Inspecter les clés publiques ECDSA et les signatures actives en temps réel',
     'desc.tech.safe_zone': 'Créez des affiches QR signées, estimez la couverture matérielle et exportez vos avis',
+    'desc.citizen.audio_shield': 'Simuler brouillage vocal, filigrane et saturation micro',
+    'desc.citizen.google_maps_radar': 'Carte interactive des caméras et périmètres sûrs',
     'desc.citizen.settings': 'Modifier les sons, les alertes vibrantes et les notifications',
     'desc.citizen.biometric': 'Utilisez votre empreinte ou un code pour restreindre l\'accès',
     'desc.citizen.retention': 'Décidez quand l\'application efface automatiquement l\'historique',
@@ -260,12 +292,30 @@ const translations: Record<Language, Record<string, string>> = {
     'vision.offlineEngine': 'Détecteur multi-zones hors ligne local',
     'vision.nativeEngine': 'FaceDetector natif',
     'lock.enrollPasskey': 'Enregistrer une clé d\'accès',
-    'lock.passkeyBound': 'Clé matérielle enregistrée'
+    'lock.passkeyBound': 'Clé matérielle enregistrée',
+    'simple.modeSimple': 'Mode Simple',
+    'simple.modePro': 'Mode Pro',
+    'simple.actions': 'Actions',
+    'simple.quickTools': 'Outils & Kits Rapides',
+    'simple.passport': 'Mon Passeport Confidentialité',
+    'simple.manageDevices': 'Gérer tous les appareils & balises',
+    'simple.emergencyCloak': 'Voile d\'urgence (50m)',
+    'simple.statusActive': 'Bouclier actif · Protégé',
+    'simple.statusPaused': 'Bouclier en pause · Silencieux',
+    'simple.heroTitleActive': 'Le camouflage numérique est actif',
+    'simple.heroTitlePaused': 'Le camouflage numérique est en pause',
+    'simple.heroDescActive': 'Votre bouclier diffuse un signal ouvert BB-BLE-v1 dans un rayon de {range}m, demandant le mode {mode} aux lunettes, drones et caméras compatibles.',
+    'simple.heroDescPaused': 'Votre diffusion est silencieuse. Les caméras et lunettes intelligentes à proximité ne recevront aucune demande de floutage.',
+    'simple.metricRadius': 'Rayon',
+    'simple.metricDevices': 'Appareils',
+    'simple.metricActive': 'actifs',
+    'simple.metricBattery': 'Batterie',
+    'simple.metricAvg': 'moy.'
   },
   de: {
     // App Header
     'app.title': 'BlurBubble',
-    'app.subtitle': 'Hören Sie auf, mich aufzunehmen - Persönlicher Datenschutzschild für intelligente Geräte',
+    'app.subtitle': 'Digitale Tarnung für den Alltag',
     'app.version': `Datenschutzschild ${APP_VERSION_SHORT}`,
     'nav.home': 'STARTSEITE',
     'nav.screen': 'Bildschirm',
@@ -306,20 +356,27 @@ const translations: Record<Language, Record<string, string>> = {
     'view.citizen.tags': 'Geschützte Spielzeuge & Taschen',
     'view.citizen.signal': 'Schild-Sendereichweite',
     'view.citizen.wifi': 'Heim-WLAN-Regeln',
+    'view.citizen.audio_shield': 'Akustikschild-Einstellungen',
+    'view.citizen.google_maps_radar': 'Datenschutz-Radarkarte',
+    'view.glasses.audio-lab': 'Stimmenverzerrer-Labor',
     'view.citizen.experimental': 'Experimentelle Tech',
 
     // Descs
     'desc.glasses.scanner': 'Nach aktiven Signalen und Tracking-Geräten in der Nähe suchen',
-    'desc.glasses.webcam': 'Sehen Sie, wie Ihr Bildschirm Gesichter in Echtzeit verpixeln',
+    'desc.glasses.webcam': 'Gesichter auf Kamera oder lokalen Fotos ohne EXIF verpixeln',
+    'desc.glasses.audio-lab': 'Simulierte Stimmanonymisierung und akustische Filter testen',
     'desc.glasses.heatmap': 'Sehen Sie, wo sich Kameras in Ihrer Nähe befinden',
     'desc.glasses.street': 'Sehen Sie, wie Brillen Passanten auf der Straße automatisch verpixeln',
     'desc.audit.main': 'Prüfen Sie, ob Ihr Schild funktioniert und offiziell sicher ist',
-    'desc.tech.pitch': 'Einfacher Leitfaden zu unseren Zielen, Ideen und Träumen',
+    'desc.tech.pitch': 'Investor-Deck, Fördermittel & Startup-Roadmap',
     'desc.tech.timeline': 'Eine Chronologie, wie wir Sie Schritt für Schritt schützen',
-    'desc.tech.hardware': 'Überprüfen Sie Ihre Badges und Batteriestände',
-    'desc.tech.sdk_code': 'Super einfacher Blick auf den Code, der die Magie bewirkt',
+    'desc.tech.hardware': 'Hardware-Daten, BLE-Transceiver & Protokoll-Testvektoren',
+    'desc.tech.sdk_code': 'Open-Source-Code, Mobile-SDK & ESP32-USB-Flasher',
+    'desc.tech.oem': 'Referenzvorlagen für Apple, Google, Meta und DJI',
     'desc.tech.crypto': 'Überprüfen Sie aktive ECDSA-Schlüssel und Signaturen in Echtzeit',
     'desc.tech.safe_zone': 'Signierte QR-Türschilder, Flächenabdeckung & Datenschutzhinweise für Gäste erstellen',
+    'desc.citizen.audio_shield': 'Stimmverzerrung, Wasserzeichen & Mikrofonsättigung simulieren',
+    'desc.citizen.google_maps_radar': 'Interaktive Karte mit Kameramarkierungen & Schutzzonen',
     'desc.citizen.settings': 'Töne, Vibrationsalarme und Benachrichtigungen ändern',
     'desc.citizen.biometric': 'Nutzen Sie Ihren Fingerabdruck oder Code, um unbefugten Zugriff zu verhindern',
     'desc.citizen.retention': 'Entscheiden Sie, wann die App alten Verlauf automatisch löscht',
@@ -386,7 +443,25 @@ const translations: Record<Language, Record<string, string>> = {
     'vision.offlineEngine': 'Lokaler Offline-Mehrgesichts-Detektor',
     'vision.nativeEngine': 'Nativer FaceDetector',
     'lock.enrollPasskey': 'Passkey registrieren',
-    'lock.passkeyBound': 'Hardware-Passkey registriert'
+    'lock.passkeyBound': 'Hardware-Passkey registriert',
+    'simple.modeSimple': 'Einfacher Modus',
+    'simple.modePro': 'Pro-Modus',
+    'simple.actions': 'Aktionen',
+    'simple.quickTools': 'Schnellwerkzeuge & Kits',
+    'simple.passport': 'Mein Datenschutz-Pass',
+    'simple.manageDevices': 'Alle Geräte & Tags verwalten',
+    'simple.emergencyCloak': 'Notfall-Tarnung (50m)',
+    'simple.statusActive': 'Schild aktiv · Geschützt',
+    'simple.statusPaused': 'Schild pausiert · Lautlos',
+    'simple.heroTitleActive': 'Digitale Tarnung ist aktiv',
+    'simple.heroTitlePaused': 'Digitale Tarnung ist pausiert',
+    'simple.heroDescActive': 'Ihr persönlicher Datenschutzschild sendet ein offenes BB-BLE-v1 Opt-Out-Signal in {range}m Umkreis und fordert {mode} von kompatiblen Brillen, Drohnen und Kameras an.',
+    'simple.heroDescPaused': 'Ihr Opt-Out-Signal ist stumm. Kameras und Smart Glasses in der Nähe erhalten keine automatischen Unschärfe-Anfragen.',
+    'simple.metricRadius': 'Radius',
+    'simple.metricDevices': 'Geräte',
+    'simple.metricActive': 'aktiv',
+    'simple.metricBattery': 'Akku',
+    'simple.metricAvg': 'Ø'
   }
 };
 
@@ -443,10 +518,31 @@ export const I18nProvider: React.FC<{ children: React.ReactNode }> = ({ children
   );
 };
 
+const fallbackTranslate = (key: string, variables?: Record<string, string | number>): string => {
+  let text = translations['en'][key] || key;
+  if (variables) {
+    Object.entries(variables).forEach(([name, value]) => {
+      text = text.replace(new RegExp(`{${name}}`, 'g'), String(value));
+    });
+  }
+  return text;
+};
+
 export const useI18n = () => {
   const context = React.useContext(I18nContext);
   if (!context) {
     throw new Error('useI18n must be used within an I18nProvider');
   }
   return context;
+};
+
+export const useOptionalI18n = () => {
+  const context = React.useContext(I18nContext);
+  return (
+    context ?? {
+      language: 'en' as Language,
+      setLanguage: () => {},
+      t: fallbackTranslate,
+    }
+  );
 };

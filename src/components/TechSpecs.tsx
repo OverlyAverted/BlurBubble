@@ -212,15 +212,9 @@ export default function TechSpecs({
               ))}
             </div>
           ) : (
-            onUpdateCitizenState && (
-              <button
-                type="button"
-                onClick={() => onUpdateCitizenState((prev) => ({ ...prev, showSimulatorLab: true }))}
-                className="px-3 py-1.5 rounded-lg text-[11px] font-mono font-bold bg-slate-900 hover:bg-slate-800 border border-slate-800 text-amber-300 transition cursor-pointer"
-              >
-                Enable Simulator Lab →
-              </button>
-            )
+            <span className="text-[11px] font-mono text-slate-500">
+              Enable Simulator Lab in Screen → Settings for R&amp;D labs
+            </span>
           )}
         </div>
 

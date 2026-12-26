@@ -28,7 +28,7 @@ Return JSON with an array "forumDiscussions" where each element has:
 - originalPostSummary: string
 - topicCategory: 'bystander_privacy' | 'wearable_cameras' | 'rfc_standards' | 'anti_surveillance'
 - userSentiment: 'concerned' | 'curious' | 'skeptical'
-- automatedRFCResponse: string (a professional, informative comment introducing RFC-9402 and BlurBubble BLE beacon opt-outs)
+- automatedRFCResponse: string (a professional, informative comment introducing the BB-BLE-v1 open draft specification and BlurBubble BLE beacon opt-outs)
 - postingStatus: 'QUEUED' | 'AUTO_DRAFTED'`;
 
       const response = await ai.models.generateContent({
@@ -89,7 +89,7 @@ Return JSON with:
 - platformName: string
 - tagline: string (max 60 chars)
 - shortDescription: string (max 260 chars)
-- fullDescriptionMarkdown: string (detailed breakdown of RFC-9402, BLE beacons, optical censorship HUD)
+- fullDescriptionMarkdown: string (detailed breakdown of BB-BLE-v1 open draft opt-out signals, BLE beacons, and on-device media redaction)
 - targetKeywords: array of strings
 - makerComment: string (first maker comment introducing the project)
 - screenshotCaptions: array of strings (for 4 screenshots)
@@ -147,7 +147,7 @@ Return JSON with:
       const ai = getGeminiClient();
       const { hardwareChip, beaconPowerDb } = parseWithSchema(generateFirmwareSchema, req.body);
 
-      const prompt = `You are BlurBubble's Embedded Hardware AI Engineer. Write production-grade C++ C code for microcontroller chip "${hardwareChip}" that configures a physical Bluetooth Low Energy (BLE) peripheral to broadcast RFC-9402 encrypted privacy opt-out beacons continuously at ${beaconPowerDb} dBm.
+      const prompt = `You are BlurBubble's Embedded Hardware AI Engineer. Write production-grade C++ code for microcontroller chip "${hardwareChip}" that configures a physical Bluetooth Low Energy (BLE) peripheral to broadcast BB-BLE-v1 (open draft, non-IETF) privacy opt-out beacons continuously at ${beaconPowerDb} dBm.
 
 Return JSON with:
 - hardwareChip: string
@@ -195,7 +195,7 @@ Return JSON with:
       const [competitionsRes, forumRes, directoryRes, firmwareRes] = await Promise.all([
         ai.models.generateContent({
           model: GEMINI_MODEL,
-          contents: "Provide top 4 smart wearable companies and privacy grants seeking RFC-9402 BLE beacons.",
+          contents: "Provide top 4 smart wearable companies and privacy grants seeking BB-BLE-v1 open draft BLE opt-out beacons.",
           config: {
             responseMimeType: "application/json",
             responseSchema: {
@@ -238,7 +238,7 @@ Return JSON with:
         }),
         ai.models.generateContent({
           model: GEMINI_MODEL,
-          contents: "Scout recent HackerNews and Reddit threads on wearable cameras and auto-draft RFC-9402 responses.",
+          contents: "Scout recent HackerNews and Reddit threads on wearable cameras and auto-draft BB-BLE-v1 open draft privacy responses.",
           config: {
             responseMimeType: "application/json",
             responseSchema: {
@@ -277,7 +277,7 @@ Return JSON with:
         }),
         ai.models.generateContent({
           model: GEMINI_MODEL,
-          contents: "Draft submission listing package for ProductHunt for BlurBubble RFC-9402 beacon system.",
+          contents: "Draft submission listing package for ProductHunt for BlurBubble BB-BLE-v1 privacy beacon system.",
           config: {
             responseMimeType: "application/json",
             responseSchema: {
@@ -316,7 +316,7 @@ Return JSON with:
         }),
         ai.models.generateContent({
           model: GEMINI_MODEL,
-          contents: "Compile production ESP32 C++ BLE peripheral code for RFC-9402 beacon broadcasting.",
+          contents: "Compile production ESP32 C++ BLE peripheral code for BB-BLE-v1 open draft beacon broadcasting.",
           config: {
             responseMimeType: "application/json",
             responseSchema: {

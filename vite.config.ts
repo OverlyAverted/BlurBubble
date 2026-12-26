@@ -29,10 +29,10 @@ export default defineConfig(() => {
         ],
         manifest: {
           id: '/',
-          name: 'BlurBubble - Privacy Shield & Opt-Out Signal Manager',
+          name: 'BlurBubble — Digital camouflage for everyday life',
           short_name: 'BlurBubble',
           description:
-            'Interactive universal privacy-protection and opt-out signal manager. Protect your face, devices, valuables, art, and intellectual property from unwanted AI recordings and smart camera scans.',
+            'Personal digital camouflage and privacy shield with on-device media redaction, rotating anonymous IDs, tracker detection, and BB-BLE-v1 open opt-out beacons.',
           theme_color: '#020617',
           background_color: '#020617',
           display: 'standalone',
